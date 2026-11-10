@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Hermes Agent、Risuai、OpenClaw、RikkaHub、Codex、OpenOcta
 >
-> 对比更新日期：2026-11-05
+> 对比更新日期：2026-11-10
 >
 > 依据：下列单项目角色笔记及其链接的会话、请求与工具专项；调查日期与源码快照分别以各来源元数据为准
 >
@@ -24,7 +24,7 @@
 | DeepSeek Harness | [DeepSeek-Harness-Agent角色调查笔记.md](DeepSeek-Harness-Agent角色调查笔记.md) | 173 | `master` | `8bd073392eef6f54e921a093b95076248eb08cbb` |
 | Dify | [Dify-Agent角色配置调查笔记.md](Dify-Agent角色配置调查笔记.md) | 94 | `main` | `e568478f8f2b95efc189b698c2f4386a7dbe1c3e` |
 | Jan | [Jan-Agent角色配置调查笔记.md](Jan-Agent角色配置调查笔记.md) | 162 | `main` | `12c59c8b8b0d6831b3f5601799b4e5d3422cf5d9` |
-| LobeHub | [LobeHub-Agent角色配置调查笔记.md](LobeHub-Agent角色配置调查笔记.md) | 254 | `canary` | `67aaf17da1f43f0b5c851794b796a92d3258b86b` |
+| LobeHub | [LobeHub-Agent角色配置调查笔记.md](LobeHub-Agent角色配置调查笔记.md) | 283 | `canary` | `67aaf17da1f43f0b5c851794b796a92d3258b86b` |
 | Manifold Desktop | [Manifold-Desktop-Agent角色配置调查笔记.md](Manifold-Desktop-Agent角色配置调查笔记.md) | 74 | `main` | `3d7448fb2e6053056da6d6c126e08f90b94cda4f` |
 | NextChat | [角色](NextChat-Agent角色配置调查笔记.md)、[输入模板分流](../对话请求与上下文/NextChat-对话请求与上下文调查笔记.md) | 173 | `main` | `1d3dc331512929a4b1d3e82354e72acce33b5c7a` |
 | Open WebUI | [Open-WebUI-Agent角色配置调查笔记.md](Open-WebUI-Agent角色配置调查笔记.md) | 215 | `main` | `c38885a1a737da4968f157092f304f3b5481d0bf` |
@@ -196,7 +196,7 @@ AIO Hub 是运行时引用的混合形态：开始对话前，开场白候选仍
 | DeepSeek Harness | 分层提示 section；persona 前后缀占固定槽位 | Agent、组合、全局就近覆盖，其余按顺序拼接；完整替换可保留单段，工作区指令另作 user 上下文 | 模型选择独立并在每步准备时冻结，该步重试沿用；角色不拥有采样参数 |
 | Dify | AppModelConfig 的 simple/advanced prompt；Agent v2 是版本化 Soul/配置 | simple transform 按模型把预提示、变量、上下文、历史与 query 变为消息或 completion；最终顺序受应用模式影响 | 模型与凭据由租户 Provider 解析；应用配置可选择模型和参数 |
 | Jan | 单段 `instructions`，支持 `{{current_date}}` | 从 thread 快照渲染 system prompt；只有非 `model-only` Assistant 才采用其参数 | Assistant/thread 快照保存模型；web/core 参数形状仍有未确认差异 |
-| LobeHub | `systemRole` + `fewShots`（字段存在）+ opening + input template | 输入模板位置已确认；**fewShots 在 `src/` 与 `packages/agent-runtime/` 无消费点**（仅类型、DB schema、市场导入映射引用），运行时请求只传 `systemRole`，其实际注入效果未确认 | Agent 保存 `provider/model/params` 与大量 chatConfig |
+| LobeHub | 系统提示、开场白、输入模板；少样本字段随角色资产保存 | 少样本字段在导入、复制和评估快照中保留，普通聊天注入入口本次未找到；开场白只在空话题展示 | Agent 保存渠道、模型与采样参数；推理强度按有效话题固定值→个人模型默认值选择，再由显式子 Agent 配置覆盖，普通 Agent 的旧强度字段在解析时剥离 |
 | Manifold Desktop | 全局单段 `systemPrompt` | OpenAI 放消息首部，Anthropic 放顶层 `system`，Gemini 放 `systemInstruction` | 全局 `activeProviderId/model/temperature` |
 | NextChat | 有序示例上下文与输入模板 | 系统提示、记忆、角色示例、历史再接本轮输入；纯文本展开模板，图片输入以原文覆盖展开结果，MCP 回注跳过模板 | 会话 Mask 副本保存模型配置，可继续同步全局默认 |
 | Open WebUI | `params.system`，支持 chat/user/metadata/旧式变量 | 参数为全局默认 < 模型 params < 请求 params；模型 system 在出站时前置到已有 system 内容 | Workspace Model 保存基础模型引用和任意参数；请求仍可覆盖 |

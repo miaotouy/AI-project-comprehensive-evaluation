@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/lobehub/lobehub`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-11-10
 >
 > 代码快照：`67aaf17da1f43f0b5c851794b796a92d3258b86b`（分支：`canary`）
 >
-> 调查方式：只读核对 LobeAgentConfig、LobeAgentChatConfig、MetaData、AgentPlugin 类型定义及 AgentSetting store；未修改被调查仓库源码
+> 调查方式：只读核对角色类型、设置状态、模型实例与话题持久化、共享 Mecha 参数解析及浏览器/服务端请求消费；未运行模型请求或修改被调查仓库源码
 >
 > 调查范围：Agent/角色能配置什么、能力字段、运行时行为与内置预设方向
 >
@@ -60,15 +60,15 @@ schema 把角色档案作为独立 JSONB 列保存：`profile` 的 `AgentProfile
 | `openingMessage` | 用户进入对话时 Agent 显示的开场白文本 |
 | `openingQuestions` | 开场推荐问题列表，UI 作为快捷提问显示 |
 
-**少样本字段的消费缺口**：`fewShots` 在前端 `src/` 与 `packages/agent-runtime/` 内零命中，服务端只有三处读取，且都不落在 UI 编辑或请求注入路径上：
+**少样本字段可存储、导入和复制，普通聊天的注入入口本次未找到。** 对仓库 TypeScript/TSX 中少样本字段及其变体的搜索，命中集中在类型、数据库、会话兼容导入、Agent/群组复制与评估快照；前端源码、Agent Runtime、Mecha 和上下文引擎内未找到对应消费。普通聊天构造上下文时显式交入系统提示、输入模板和历史，少样本字段未进入该参数对象，见[聊天请求构造:225–259](<../../lobehub/src/services/chat/index.ts#L225-L259>)。此结论限定于普通聊天注入面。
 
-| 读取位置 | 用途 |
+| 已确认路径 | 行为与证据 |
 | --- | --- |
-| `globalConfig/parseDefaultAgent.test.ts` | 默认 Agent 解析测试 |
-| `routers/lambda/agentGroup.ts` | 群组 Agent 结构 |
-| `services/agentEvalRun/index.ts` | 评估运行读取配置 |
+| 字段持久化与导入 | [Agent schema:86](<../../lobehub/packages/database/src/schemas/agent.ts#L86>)保存 JSONB；[兼容会话写入:260](<../../lobehub/packages/database/src/models/session.ts#L260>)将旧示例字段映射为 `fewShots` |
+| Agent 与群组复制 | [Agent 复制:145](<../../lobehub/packages/database/src/models/agent/create.ts#L145>)和[群组复制:145](<../../lobehub/packages/database/src/repositories/agentGroup/copy.ts#L145>)保留原字段 |
+| 评估运行快照 | [snapshotAgentConfig:357–378](<../../lobehub/apps/server/src/services/agentEvalRun/createRun.ts#L357-L378>)把字段写进运行快照；该处只保存配置，评估模型请求的具体消费留待评估专题调查 |
 
-DB schema 列与市场导入映射（examples→fewShots）只提供字段定义与导入来源。因此横向比较时该字段只能记为"存在、消费未确认"，服务端也仅在配置与评估侧读取。
+因此，角色资产携带少样本内容与普通聊天真正使用示例需要分别记录；当前确认了前者的保存链路。
 
 `openingMessage`/`openingQuestions` 只存于 agents 表（`packages/database/src/schemas/agent.ts:73`），topics/messages 表无开场白列；展示是运行时实时渲染——空话题才显示（`src/features/Conversation/ChatList/index.tsx:199` 附近）——从不写入消息历史，也不存在 AIO Hub 式"开场白固化"状态机。
 
@@ -124,7 +124,23 @@ interface LobeAgentConfig {
 | 推理强度字段 | `gpt5ReasoningEffort`、`grok4_3ReasoningEffort`、`deepseekV4ReasoningEffort`、`hy3ReasoningEffort`、`codexMaxReasoningEffort`、`opus47Effort`、`glm5_2ReasoningEffort` 等 |
 | 模型专属字段 | `gpt5_1`、`gpt5_2`、`gpt5_2Pro`、`gpt5_6`、`grok4_5`、`grok4_20`、`ring2_6`、`step3_5`、`kimiK3` 等 |
 
-推理强度另有**用户级模型实例默认层**：`ai_models.config.chatConfig`（`AiModelReasoningConfig`，按 userId+providerId+modelId 存储，由 `updateModelReasoningConfig` 维护）。Composer 通过 `useReasoningEffortControl` 把该层与 topic 覆盖解析后并入模型选择器，与 Agent 级 `chatConfig` 字段并存；完整覆盖优先级仍需结合共享 Mecha 参数解析继续核对。
+推理强度采用**用户级模型实例默认值、话题固定值与显式子 Agent 覆盖**三层解析，浏览器和服务端共用 Mecha 规则。已迁移的推理强度字段会先从普通 Agent 配置中删除，再合入有效默认值，最后应用子 Agent 的显式字段；普通 Agent 中残留的旧强度配置随之退出这条解析路径。规则范围由[模型推理字段集合:390–428](<../../lobehub/packages/model-bank/src/types/aiModel.ts#L390-L428>)定义，思考预算、历史、缓存等其他配置继续由 Agent 提供，见[resolveEffectiveReasoningChatConfig:47–58](<../../lobehub/packages/model-runtime/src/utils/modelExtendParams.ts#L47-L58>)。
+
+#### 4.2.1 推理配置的入口、持久化与优先级
+
+| 来源或条件 | 生效方式 | 源码依据 |
+| --- | --- | --- |
+| 未进入具体话题时修改模型强度 | 保存个人模型实例默认值，按用户、渠道、模型定位并跨工作区使用；数据库写入合并已有子字段 | [界面控制:100–121](<../../lobehub/src/features/ChatInput/hooks/useReasoningEffortControl.ts#L100-L121>)；[个人模型配置:225–310](<../../lobehub/packages/database/src/models/aiModel.ts#L225-L310>) |
+| 新建支持推理参数的话题 | 等待个人默认值加载，再保存为话题元数据；默认值为空时保存空对象，固定到模型自身默认行为 | [snapshotAgentReasoning:69–93](<../../lobehub/src/store/chat/utils/snapshotAgentModel.ts#L69-L93>) |
+| 已有话题修改强度 | 只更新话题固定值，首次更新以个人默认值补齐其他推理字段；同话题写入串行化，保存失败回滚并刷新 | [话题修改:737–748](<../../lobehub/src/store/chat/slices/topic/action.ts#L737-L748>)；[串行写入与失败恢复:801–879](<../../lobehub/src/store/chat/slices/topic/action.ts#L801-L879>) |
+| 话题固定值匹配当前渠道与模型 | 整体选用该对象；群组话题还要求回答 Agent 与话题所属 Agent 一致。空对象同样有效，缺字段交由模型默认处理 | [resolveReasoningConfig:105–126](<../../lobehub/packages/mecha/src/modelParams/resolveModelParams.ts#L105-L126>) |
+| 话题固定值缺失或模型/所属 Agent 不匹配 | 回退个人模型实例默认值；子 Agent 显式强度随后按字段覆盖所选结果 | [参数合成:251–263](<../../lobehub/packages/mecha/src/modelParams/resolveModelParams.ts#L251-L263>)；[强度合成:47–58](<../../lobehub/packages/model-runtime/src/utils/modelExtendParams.ts#L47-L58>) |
+
+完整消费链为：输入区选择 → 个人模型配置或话题元数据落库 → 宿主提供模型与话题事实 → Mecha 按上述规则解析 → 模型支持的参数映射 → 请求对象。浏览器在发送前确保个人配置已加载，并把解析结果合入请求参数；服务端把同一结果交给运行时的模型参数接口。两侧入口分别见[浏览器请求:198–271](<../../lobehub/src/services/chat/index.ts#L198-L271>)和[ServerContextBuilder:14–37](<../../lobehub/apps/server/src/modules/AgentRuntime/adapters/ServerContextBuilder.ts#L14-L37>)。
+
+参数是否发出还受模型能力约束。模型扩展参数清单为空时，映射器返回空对象；其他情况按清单进入具体字段映射，见[applyModelExtendParams:202–237](<../../lobehub/packages/model-runtime/src/utils/modelExtendParams.ts#L202-L237>)。个人模型默认值只存个人作用域，工作区切换通过宿主读取事实，群组固定值另有所属 Agent 检查，见[服务端事实提供器:44–64](<../../lobehub/apps/server/src/modules/Mecha/ModelParams/providers.ts#L44-L64>)。
+
+服务端一次运行在初始化时冻结模型事实，后续同模型步骤与重试复用已经解析的话题/个人默认值。运行中修改强度作用于后续新运行；压缩等步骤切到其他模型、或旧 operation 缺快照时，重新读取该模型的事实。冻结入口见[模型事实快照:74–104](<../../lobehub/apps/server/src/services/aiAgent/pipeline/toolDiscovery/modelFacts.ts#L74-L104>)，复用条件见[服务端参数交接:102–142](<../../lobehub/apps/server/src/modules/AgentRuntime/adapters/serverCallLlmContextHints.ts#L102-L142>)。此冻结结论限定于服务端路径，浏览器适配器直接读取当次 store 值。
 
 **上下文与历史**
 

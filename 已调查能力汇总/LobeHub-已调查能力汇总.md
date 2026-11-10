@@ -2,7 +2,7 @@
 
 > 汇总对象：`LobeHub`（远端仓库 `https://github.com/lobehub/lobehub`，monorepo，代码快照 `67aaf17da1f43f0b5c851794b796a92d3258b86b` / canary）
 >
-> 汇总更新日期：2026-11-05
+> 汇总更新日期：2026-11-10
 >
 > 依据：17 份来源笔记，覆盖 Agent 工具、Agent 角色、Chat、Chat UI、LLM 渠道管理、仓库分布、会话与消息管理、主动Agent与后台任务、外部执行体与应用协作、媒体创作、对话导出与分享、对话请求与上下文、应用界面基础设施、消息渲染器、独特功能、生成式输出与运行时、检索增强与认知编排；横向对比文档不在本次汇总范围
 >
@@ -37,9 +37,9 @@ LobeHub 是全栈聊天与 Agent 工作台 monorepo：Web（Next.js SPA）、Ele
 
 - **Agent 配置模型（LobeAgentConfig 四层）**：单个 Agent 对象含人格/元数据（另有 profile 角色档案）、模型偏好（model+provider+params）、对话配置（chatConfig 超过 40 个可选字段）、外部能力（plugins/knowledgeBases/files/tts/agencyConfig）四层；模型参数写在 Agent 内部不在 Session 级，并支持 provider 字段单独覆盖。Graph Agent 的开关和行为图已归入 agencyConfig，而非会话偏好。证据状态：静态源码确认。来源：[Agent 角色配置调查笔记](../Agent角色/LobeHub-Agent角色配置调查笔记.md)
 
-- **人格与开场行为**：核心身份字段（systemRole/title/personalName/avatar/backgroundColor）与少样本、开场白配置完整；开场白不落库，空话题实时渲染。fewShots 消费链未确认，见末尾小节。证据状态：静态源码确认。来源：[Agent 角色配置调查笔记](../Agent角色/LobeHub-Agent角色配置调查笔记.md)
+- **人格与开场行为**：Agent 保存核心身份、少样本和开场配置；开场白在空话题实时渲染，独立于消息历史。少样本字段可随导入、复制和评估快照保存，普通聊天请求注入入口本次未找到。证据状态：静态源码确认。来源：[Agent 角色配置调查笔记 §3.2](<../Agent角色/LobeHub-Agent角色配置调查笔记.md#32-少样本与开场>)
 
-- **模型与推理偏好**：chatConfig 提供推理开关（enableReasoning/thinking/effort 等）、各模型专属推理字段、思考预算与 preserveThinking；推理强度另有用户级模型实例默认层（ai_models.config.chatConfig），Composer 的 Effort 预设读取该层。两层覆盖优先级未走通，见末尾小节。证据状态：静态源码确认。来源：[Agent 角色配置调查笔记](../Agent角色/LobeHub-Agent角色配置调查笔记.md)、[Chat UI 调查笔记](<../Chat UI/LobeHub-ChatUI调查笔记.md>)
+- **模型与推理偏好**：推理强度优先读取匹配渠道与模型的话题固定值，群组中还须匹配所属 Agent；缺失或不匹配时回退个人模型实例默认值；显式子 Agent 强度按字段覆盖所选结果。普通 Agent 的旧强度字段在合成时剥离，其他思考、历史和缓存配置继续由 Agent 提供；模型能力表决定最终发出的字段。浏览器与服务端共用解析规则，服务端同模型运行冻结事实，设置变更在后续新运行生效。证据状态：静态源码确认（已贯通配置、落库与请求交接）。来源：[Agent 角色配置调查笔记 §4.2.1](<../Agent角色/LobeHub-Agent角色配置调查笔记.md#421-推理配置的入口持久化与优先级>)、[Chat UI 调查笔记](<../Chat UI/LobeHub-ChatUI调查笔记.md>)
 
 - **上下文、历史与压缩配置**：chatConfig 控制历史条数（enableHistoryCount/historyCount）、maxTokens、上下文压缩（enableContextCompression/compressionModelId）、上下文缓存开关（disableContextCaching）、搜索（searchMode/useModelBuiltinSearch/searchFCModel）、记忆（memory.enabled/effort/toolPermission）与 toolResultMaxLength（默认 25,000 字符）。证据状态：静态源码确认。来源：[Agent 角色配置调查笔记](../Agent角色/LobeHub-Agent角色配置调查笔记.md)
 
@@ -189,7 +189,7 @@ LobeHub 是全栈聊天与 Agent 工作台 monorepo：Web（Next.js SPA）、Ele
 - **媒体创作**：用户侧取消入口、视频 Agent 工具、工作台→聊天回流入口（sendToChat 类）、recreateImage/recreateVideo 的 UI 调用点均未找到；视频编辑已有来源生成关系，通用图像分支编辑未确认；确认无 generation→Work 关联；未找到 (mobile) 侧 image/video 路由。来源：[媒体创作调查笔记](../媒体创作/LobeHub-媒体创作调查笔记.md)
 - **LLM 渠道管理**：面向用户的 Provider 配置文件、复制渠道、Provider 专用 Web 导入/导出、CLI 的复制/导入导出/TUI 均未找到（本次未找到，非项目级绝对不存在）；连接检测结果不写入调度健康表。来源：[LLM 渠道管理调查笔记](../LLM渠道管理/LobeHub-LLM渠道管理调查笔记.md)
 - **会话与消息**：message.searchMessages 端点存在但未找到聊天 UI 调用；doctor/diagnose 补丁的自动应用路径未读（仅 TopicDoctorModal 人工触发）；全局 messagesMap 是否被 operation 状态选择器之外组件直接订阅未完全排查；多端并发写入合并未覆盖。来源：[会话与消息管理调查笔记](../会话与消息管理/LobeHub-会话与消息管理调查笔记.md)
-- **Agent 角色**：fewShots 消费链未确认（src 与 agent-runtime 零命中，服务端仅配置/评估侧读取）；params 子字段以 model-bank 文档为准未展开；用户级与 Agent 级推理配置覆盖优先级未走通；记忆检索内部机制未覆盖。来源：[Agent 角色配置调查笔记](../Agent角色/LobeHub-Agent角色配置调查笔记.md)
+- **Agent 角色**：普通聊天少样本注入入口本次未找到，评估模型请求如何使用该字段尚未调查；标准采样参数子字段、角色档案逐字段进入提示词或绘图请求的链路尚未展开。记忆检索由检索增强类目承接。推理配置的个人默认值、话题固定值与子 Agent 覆盖已在来源 §4.2.1 贯通。来源：[Agent 角色配置调查笔记](<../Agent角色/LobeHub-Agent角色配置调查笔记.md>)、[检索增强与认知编排调查笔记](<../检索增强与认知编排/LobeHub-检索增强与认知编排调查笔记.md>)
 - **对话请求与上下文**：ModelRuntime 实现、各 provider adapter 最终 HTTP 字段、Gateway resume 服务端逻辑均未覆盖；流式缓冲/合并/节流完整链路未验证。来源：[对话请求与上下文调查笔记](../对话请求与上下文/LobeHub-对话请求与上下文调查笔记.md)
 - **生成式输出**：桌面本地文件全链路与设备网关授权细节未覆盖；diff 节点在 @lobehub/editor 内的生成时机未深挖；Notebook 工具已标记 deprecated（不再注入 LLM 工具）。本地 HTML 发布虽有入口，但依赖开源仓库未提供的业务发布槽。来源：[生成式输出与运行时调查笔记](../生成式输出与运行时/LobeHub-生成式输出与运行时调查笔记.md)、[对话导出与分享调查笔记](../对话导出与分享/LobeHub-对话导出与分享调查笔记.md)
 - **Agent 工具（细节核实缺口）**：多份 manifest 的 humanIntervention 字段未逐条核实（已标注条目）；DiscoverService 内部（速率限制/参数二次校验）未深入；inheritMessages 转发、callSubAgent 默认超时落点待验证；桌面 Local Sandbox 围栏强度（进程/网络隔离、writable roots）未运行验证。来源：[Agent 工具调查笔记](../Agent工具/LobeHub-Agent工具调查笔记.md)

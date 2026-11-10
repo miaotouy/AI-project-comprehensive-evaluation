@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/openai/codex`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-11-10
 >
 > 代码快照：`021fccb046508938c4754982efccfb51d6e8356e`（分支：`main`）
 >
 > 调查方式：只读源码静态梳理工具注册、目录构建、暴露过滤、调用解析、调度、审批、执行与结果回注链路；未运行构建、未实际发起模型请求或工具调用
 >
-> 调查范围：内置工具、MCP 工具、扩展工具、动态客户端工具、托管模型工具、Code Mode 与工具搜索；参数校验、并发模型、审批与沙箱、结果回注与取消；不含 TUI 工具卡呈现、遥测后端与各具体工具的完整业务实现
+> 调查范围：内置工具、MCP 工具、扩展工具、动态客户端工具、托管模型工具、Code Mode 与工具搜索；参数校验、并发模型、审批与沙箱、结果回注与取消；子 Agent 本地控制器的创建、协作、回收与恢复，以及内部 delegate 生命周期；TUI 工具卡呈现、遥测后端与各具体工具完整业务实现留在相邻类目
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -293,9 +293,107 @@ Code Mode 把一组嵌套工具塞进单个 `exec` 工具，由 JS 运行时回�
 
 `direct_only_tool_namespaces`、`code_mode_only_strict_3p_tools` 与 `omit_tools_from` 都会改变 Code Mode 的可用集合，因此“模型能直接调用的工具”和“JS 里能调用的工具”并不总是同一份。
 
-### 8.5 子 Agent
+### 8.5 子 Agent：创建、协作与回收 — 主链确认（静态证据）
 
-多 Agent 工具本身也是工具，受同一套注册、暴露与审批约束。它们的特殊之处在于会派生新线程，并可能携带父会话的工具目录或动态工具快照。子 Agent 的工具权限不会因为 spawn 而扩大。
+本节覆盖本地控制器的模型协作工具，以及内部 delegate 的生命周期交接。证据快照为 `021fccb046508938c4754982efccfb51d6e8356e`（main，2026-11-10 核对），与本文其余章节相同；仓库根为 E:/works/GitStudyNotes/codex，核对时工作树干净。入口、派生配置、输入投递、结果归属和资源收口已贯通，真实模型、并发故障与进程重启均未运行验证。
+
+#### 8.5.1 两代工具表面与完整主链
+
+模型协作有两代协议，版本由线程设置、模型元数据和 feature 共同选择。基础多 Agent 特性默认开启，V2 特性默认关闭，默认值见[特性声明](<../../codex/codex-rs/features/src/lib.rs#L1640-L1651>)。模型元数据也参与有效版本选择，因此实际目录以每步构建结果为准。V1 达到派生深度上限后整组协作工具都停止注册；V2 则按原生工具开关、当前身份与模型的 V2 能力过滤，未使用 V1 的深度门控（[版本选择与容量](<../../codex/codex-rs/core/src/config/mod.rs#L1720-L1740>)、[目录门控](<../../codex/codex-rs/core/src/tools/spec_plan.rs#L762-L818>)）。
+
+| 表面 | 创建与身份 | 协作与等待 | 中断与回收 |
+|---|---|---|---|
+| V1 | `spawn_agent` 返回线程 ID 与昵称；可选全历史分叉 | `send_input` 提交富输入，可先中断；等待指定目标终态 | `close_agent` 显式关闭；`resume_agent` 从历史重新加载 |
+| V2 | 同名创建工具要求任务名，返回规范任务路径；默认继承全历史 | `send_message` 投递邮箱；`followup_task` 提交新任务；等待调用者输入活动 | `interrupt_agent` 停当前任务；空闲 runtime 可卸载并按需重载 |
+
+输入校验由各 handler 解析 JSON 完成。V1 要求消息和结构化输入二选一且非空；V2 创建、消息、等待等参数拒绝未知字段，创建还校验任务名与分叉模式，非法参数作为可回给模型的工具错误返回（[共用输入校验](<../../codex/codex-rs/core/src/tools/handlers/multi_agents_common.rs#L167-L197>)、[V2 创建参数](<../../codex/codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs#L201-L239>)）。
+
+V1 在模型支持工具搜索时采用延迟暴露；V2 默认直接暴露，也可配置为只在模型直接调用面出现。V2 的直接消息和等待各有独立开关，创建、消息与中断还能由特性要求原生复核。两代工具均受注册表白名单和前置 hook 约束；handler 自身没有单独请求人工批准创建线程的分支，实际命令、补丁等权限仍由子线程自己的执行工具判定（[工具装配](<../../codex/codex-rs/core/src/tools/spec_plan.rs#L1488-L1629>)、[白名单准入](<../../codex/codex-rs/core/src/tools/registry.rs#L509-L549>)、[派发与原生复核](<../../codex/codex-rs/core/src/tools/registry.rs#L850-L900>)）。
+
+```text
+模型调用创建工具
+  → 解析参数、生成父子身份和当前 step 配置
+  → AgentControl.spawn
+  → 检查执行容量，预留驻留资源和任务名
+  → 先持久化 Open 父子边，再创建独立线程
+  → 提交初始输入，提交注册表预留，发布线程创建通知
+  → 子线程运行普通模型/工具循环
+  → 邮箱消息或 follow-up 进入线程输入调度
+  → 终态结果回到父线程；等待工具结束或下一采样步消费
+  → V1 显式 close / V2 空闲卸载 / 整棵树关闭
+  → rollout 保留历史；开放父子关系供恢复使用
+```
+
+创建工具完成时返回的是身份与启动结果；子任务答案由后续等待结果或父线程消息交付。V1 还发协作工具开始/完成项，V2 发子 Agent 活动项并记录协作遥测，二者均经常规工具输出回注模型（[V1 创建](<../../codex/codex-rs/core/src/tools/handlers/multi_agents/spawn.rs#L53-L210>)、[V2 创建](<../../codex/codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs#L94-L193>)）。
+
+#### 8.5.2 配置与历史继承
+
+派生从调用工具时捕获的有效 step 设置建立配置，采用当前模型、Provider、推理参数和基础指令，再应用模型覆盖与角色投影。角色允许调整指令和模型类参数，功能与技能仅接受指定的禁用项；最终重新覆盖父回合的审批策略、复核者、cwd 和权限快照。执行环境与禁用插件选择也随创建请求传递，子线程因此沿用发起回合的权限上界（[派生配置](<../../codex/codex-rs/core/src/agent/child_config.rs#L52-L202>)、[角色投影](<../../codex/codex-rs/core/src/agent/role.rs#L36-L127>)）。
+
+两代全历史分叉的默认值和角色规则不同：V1 默认新历史，全分叉时禁止另选角色；V2 默认全分叉，可显式选择新历史，传入旧式正整数轮数仍按全历史处理。V2 可在全分叉时应用所选角色。复制前先 materialize 并 flush 父历史，再按历史模式和保留前缀选项过滤或保留模型上下文；子线程仍按自己的配置重建能力与运行资源（[V2 参数语义](<../../codex/codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs#L201-L239>)、[历史准备](<../../codex/codex-rs/core/src/agent/history.rs#L161-L289>)）。
+
+历史继承与授权继承分别处理。V2 为复制的用户/助手上下文标记祖先来源，清理父线程局部审批证据和累计用量；保留缓存前缀时还注入新子身份提示。实际运行中的工具会话和进程句柄留在各自 runtime。新历史子线程只有在 V2 动态工具特性开启时继承父动态工具定义，其他历史模式按所保存的历史恢复目录声明（[历史来源与审批清理](<../../codex/codex-rs/core/src/agent/history.rs#L279-L439>)、[新历史动态工具](<../../codex/codex-rs/core/src/agent/control/spawn.rs#L80-L108>)）。
+
+#### 8.5.3 启动事务、失败与取消窗口
+
+本地创建先预留容量与唯一任务路径，生成子线程 ID，并在产生子历史前等待开放父子边写入。随后创建线程、投递首条输入、取得状态，最后一次性提交身份和驻留预留并发布创建通知。短暂对象由 `PendingSpawn` 持有到后端能返回结果为止；创建中失败或被取消，会停止并移除子线程、丢弃临时持久化，再等待先前的边写入完成并把它关闭（[创建执行段](<../../codex/codex-rs/core/src/agent/control/spawn.rs#L625-L904>)、[取消清理所有者](<../../codex/codex-rs/core/src/agent/control/spawn_guard.rs#L30-L124>)）。
+
+这一所有权边界结束于创建后端成功返回；之后的工具结果发布属于外层工具循环。父回合被中断时清理该回合任务与待处理输入，已提交的协作子线程拥有独立任务生命周期；整树关闭使用专门的共享取消与等待句柄（[回合中断](<../../codex/codex-rs/core/src/tasks/mod.rs#L615-L643>)、[整树关闭入口](<../../codex/codex-rs/core/src/thread_manager/shutdown.rs#L152-L170>)）。
+
+#### 8.5.4 消息、任务唤醒与结果归属
+
+V1 发送把输入交给目标线程的“开始或插入当前轮”入口，可选先中断目标；返回提交编号。V2 把消息编码为带作者和收件路径的 Agent 通信：普通消息只入邮箱，follow-up 带启动回合标志，并拒绝以根 Agent 为 follow-up 目标。工具侧确认投递成功后返回空成功输出，后续业务答案通过消息或终态通知交付（[V1 发送](<../../codex/codex-rs/core/src/tools/handlers/multi_agents/send_input.rs#L47-L136>)、[V2 投递与重载](<../../codex/codex-rs/core/src/agent/control/api.rs#L100-L178>)）。
+
+邮箱接收与启动回合之间有明确调度边界。消息进入输入队列后，带启动标志的消息会尝试开轮；普通消息可供正在运行的回合消费。默认关闭的消息唤醒特性允许未被中断的根线程在适用协作模式下自动开轮，持久睡眠也提供唤醒条件。投递给已卸载的本地 Agent 时，普通消息可保留在运行树的内存邮箱；follow-up 与冷恢复后的消息会先按需加载目标（[接收与唤醒](<../../codex/codex-rs/core/src/session/handlers.rs#L81-L101>)、[空闲开轮判定](<../../codex/codex-rs/core/src/session/turn_input.rs#L741-L814>)、[卸载目标邮箱](<../../codex/codex-rs/core/src/agent/control.rs#L259-L313>)）。
+
+V2 每次子回合完成或终止时捕获终态，再把可报告的完成/错误结果以只入队消息发给直接父线程；发起 follow-up 的线程另可收到完成活动项。该结果投递采取尽力发送，失败记录日志与指标。普通中断映射为 Interrupted，既不属于等待的最终态，也通常不生成父线程结果消息；安全复核连续拒绝造成的停止会另向父线程报告错误（[终态捕获](<../../codex/codex-rs/core/src/session/mod.rs#L2699-L2767>)、[父结果路由](<../../codex/codex-rs/core/src/agent/control/completion.rs#L25-L154>)、[状态判定](<../../codex/codex-rs/core/src/agent/status.rs#L6-L30>)）。
+
+V1 另启状态订阅 watcher，首次观察到最终态后给父线程注入子任务通知；订阅对状态变化合并，绑定当前 runtime，后续重新加载需重建订阅（[完成 watcher](<../../codex/codex-rs/core/src/agent/control.rs#L441-L570>)、[订阅生命周期](<../../codex/codex-rs/core/src/agent/control/watch.rs#L14-L63>)）。
+
+#### 8.5.5 等待契约
+
+| 场景 | 等待对象与返回 | 超时及取消边界 |
+|---|---|---|
+| V1 指定目标 | 订阅目标状态；有目标已终态则立即返回，否则等首个终态，再合并当下已就绪者；返回状态映射，完成态携带最后答案 | 默认 30 秒，正值被夹到 10 秒至 1 小时；超时返回空映射和超时标记 |
+| V2 输入等待 | 监听调用者邮箱或用户插入活动，保留消息供正常输入消费；返回活动说明与超时标记 | 默认 30 秒、最小 10 秒、最大 1 小时，可由有效配置调整；过小夹到最小，超过最大报参数错误 |
+
+等待超时只结束等待调用，子线程继续按其任务状态运行。V2 等待可被用户新输入唤醒；同一工具名在两代里的参数、返回与等待对象均不同（[V1 等待主段](<../../codex/codex-rs/core/src/tools/handlers/multi_agents/wait.rs#L67-L239>)、[V2 等待主段](<../../codex/codex-rs/core/src/tools/handlers/multi_agents_v2/wait.rs#L52-L171>)、[非消费活动订阅](<../../codex/codex-rs/core/src/thread_input.rs#L32-L63>)）。
+
+#### 8.5.6 中断、关闭与资源回收
+
+| 动作 | 本地行为 | 后续持续性 |
+|---|---|---|
+| V2 中断 | 要求目标为已知派生身份，拒绝根与自身；发送当前任务中断，已卸载/已停止目标按成功处理，该操作不会触发重载 | 保留身份与历史；返回中断前状态，后续任务仍可再次启动 |
+| V1 显式关闭 | 先尝试标记目标父子边 Closed，再停止目标及内存树可达的运行后代；等待终止并释放线程、计数、驻留和邮箱 | rollout 保留；显式恢复可重开目标，开放后代边用于恢复遍历 |
+| V2 驻留卸载 | 容量不足时按最近使用顺序尝试卸载空闲子 runtime；通过独占驻留锁排除发送和重复卸载 | 保留身份、环境绑定和未消费邮件，开放父子边继续存在 |
+| 整树关闭 | 关闭新启动准入、取消共享运行树令牌、关闭树邮箱；所有共享该 runtime 的会话进入常规关闭路径 | 等待句柄统一结算已准入会话与清理；线程注册移除及存储交接由调用者完成 |
+
+V1 关闭已加载目标时，边状态写入失败会记录警告并继续停止；已知但未加载目标的边写入失败则直接返回错误。级联停止只遍历内存可达后代，显式 Closed 标记施加在调用目标，后代的逐条边状态保持各自记录（[中断条件](<../../codex/codex-rs/core/src/agent/control/interrupt.rs#L14-L50>)、[关闭与释放](<../../codex/codex-rs/core/src/agent/control/legacy.rs#L7-L125>)）。
+
+驻留卸载先 materialize 历史，再停止会话、保留队列邮件和有效配置/执行环境绑定，最后移除 runtime。候选需已空闲、没有活动回合、持久睡眠或待触发任务；容量驱动的扫描额外跳过尚未初始化的子线程。会话关闭会取消任务、终止统一执行进程、关闭代码模式与 MCP，并结算历史写入器（[驻留卸载与选择](<../../codex/codex-rs/core/src/agent/control/residency.rs#L35-L115>)、[空闲条件](<../../codex/codex-rs/core/src/agent/control/residency.rs#L229-L341>)、[会话资源关闭](<../../codex/codex-rs/core/src/session/handlers.rs#L310-L397>)）。
+
+整树关闭等待的是所有已准入操作和会话离开共享生命周期，后台清理持有成员凭证至其结束；清理异常以有界报告记录，最多保留 64 条。等待 future 被丢弃后，已发出的关闭仍会继续（[运行树关闭与报告](<../../codex/codex-rs/core/src/agent/control/runtime.rs#L40-L186>)、[准入围栏与取消](<../../codex/codex-rs/core/src/agent/control/runtime.rs#L285-L313>)、[公开等待契约](<../../codex/codex-rs/core/src/thread_manager/shutdown.rs#L108-L170>)）。
+
+#### 8.5.7 并发、权限与恢复边界
+
+- **容量按代际分管。** V1 默认最多六个已注册子线程，默认派生深度一；完成任务后仍占身份名额，close 才释放。V2 默认总并发配置四个，减去根后为三个子执行名额，并以同一数值限制驻留子 runtime；空闲卸载后身份可继续保留，累计身份数可超过驻留容量。执行计数在回合 guard 释放时回收，容量不足的创建或新回合准入返回限制错误（[默认值](<../../codex/codex-rs/core/src/config/mod.rs#L263-L273>)、[版本容量换算](<../../codex/codex-rs/core/src/config/mod.rs#L1727-L1740>)、[执行名额](<../../codex/codex-rs/core/src/agent/control/execution.rs#L17-L88>)）。
+- **控制调用与子任务并行分层。** 创建、消息、等待和中断等原生协作 handler 沿用非并行默认值，同一回合的这些控制调用进入独占段；V2 列表工具明确支持并行。创建成功后的不同线程各自运行模型/工具循环（[默认并行契约](<../../codex/codex-rs/tools/src/tool_executor.rs#L112-L138>)、[V2 列表声明](<../../codex/codex-rs/core/src/tools/handlers/multi_agents_v2/list_agents.rs#L8-L19>)）。
+- **身份预留独立结算。** 任务路径由共享注册表预留，未提交预留在失败时释放；V2 驻留扫描允许保留已卸载身份，身份数与执行、驻留容量分别记账（[身份预留](<../../codex/codex-rs/core/src/agent/registry.rs#L99-L139>)、[V2 创建容量分流](<../../codex/codex-rs/core/src/agent/control/spawn.rs#L650-L684>)）。
+- **文件权限与协作寻址分开。** 角色及派生配置控制文件、网络与审批权限；V2 消息要求收发身份在同一控制器注册表中可知，支持路径寻址，根 follow-up 与自身中断另有禁止条件。这里的路径是协作身份，父子层级用于结果归属和恢复所有权；本地实现的消息接口也可面向已知同树成员（[目标解析](<../../codex/codex-rs/core/src/agent/control/target.rs#L13-L60>)、[消息身份检查](<../../codex/codex-rs/core/src/agent/control/api.rs#L100-L178>)）。
+- **已消费消息与待投递邮件分层保存。** 通信进入模型历史时，保存为 AgentMessage 响应项并附启动标志元数据；此时可随 rollout 恢复。尚未消费的邮件保存在输入队列或运行树内存邮箱，卸载保留仍是同进程语义；进程终止后的待投递邮件重放属于未覆盖部分（[消息落历史](<../../codex/codex-rs/core/src/session/mod.rs#L4485-L4568>)、[内存邮箱](<../../codex/codex-rs/core/src/agent/control/mailbox.rs#L15-L79>)）。
+- **开放关系驱动恢复。** 非临时线程在 AgentGraphStore 记录父子边；V1 显式恢复目标后按开放边广度优先恢复后代（[关系持久化](<../../codex/codex-rs/core/src/agent/control.rs#L639-L670>)、[V1 后代恢复](<../../codex/codex-rs/core/src/agent/control/spawn.rs#L932-L1006>)）。
+- **V2 身份先于 runtime 恢复。** 根恢复先登记开放后代身份和任务路径，runtime 由后续投递按需加载；列表只输出当前已加载线程，因而列表结果只覆盖驻留表面（[V2 身份恢复](<../../codex/codex-rs/core/src/agent/control/spawn.rs#L110-L194>)、[列表过滤](<../../codex/codex-rs/core/src/agent/control.rs#L368-L438>)）。
+- **V2 重新加载重查权限。** 父所有者路径要求父 runtime 存活、共享同一注册表，历史记录的父 ID 必须一致；沿当前父配置重读角色，并恢复保存的模型信息。保留环境权限发生变化时，本地执行器计算当前所有者权限与子权限的交集，远端执行器的变化直接拒绝；发送者驱动的重载另有保留已卸载权限的分支（[身份与配置恢复](<../../codex/codex-rs/core/src/agent/control/spawn.rs#L235-L405>)、[环境权限重校验](<../../codex/codex-rs/core/src/agent/control/spawn.rs#L406-L528>)）。
+
+#### 8.5.8 内部 delegate 与外部宿主边界
+
+内部 delegate 由核心主动建立私有子会话，采用独立的 I/O 转发和取消令牌；入口硬性要求审批策略为 Never，并共享父运行树、执行环境与执行策略，动态工具初始为空，多 Agent 版本固定禁用。当前审查任务调用一次性 delegate 前还关闭网页搜索与两代协作特性（[delegate 启动](<../../codex/codex-rs/core/src/codex_delegate.rs#L48-L202>)、[审查调用方](<../../codex/codex-rs/core/src/tasks/review.rs#L98-L141>)）。
+
+一次性 delegate 首条输入只允许空闲开轮，结束或中止事件经桥接返回调用方后自动发送 Shutdown，并取消子令牌。外部取消或消费通道关闭时，转发器请求 Interrupt 与 Shutdown，再给事件排空 500 毫秒；该时限作用于排空等待。此机制与第 8.4 节代码模式的嵌套工具 delegate 分属不同层（[一次性生命周期](<../../codex/codex-rs/core/src/codex_delegate.rs#L233-L339>)、[取消与排空](<../../codex/codex-rs/core/src/codex_delegate.rs#L342-L427>)）。
+
+宿主可以注入 `AgentControl` 接管子身份、投递和生命周期；本节主链确认范围是本地控制器。宿主预留的子线程仍经过当前调用上下文、控制器身份和继承配置校验，但宿主后端的具体调度、回收与恢复需按实际实现调查。公开的本地空闲卸载接口会拒绝配置了宿主控制器工厂的 manager（[宿主创建边界](<../../codex/codex-rs/core/src/agent/host/spawn.rs#L100-L185>)、[本地卸载限制](<../../codex/codex-rs/core/src/thread_manager/shutdown.rs#L131-L149>)）。
+
+本节未覆盖留言板独立协作协议、宿主自定义控制器实现、审批与多 Agent 并发的故障注入，也未验证真实模型使用两代工具的效果。Agent roles 的完整配置层级仍见[角色配置调查笔记](<../Agent角色/Codex-Agent角色配置调查笔记.md>)；留言板仅保留入口证据。
 
 ## 9. 设计取舍与已确认边界
 
@@ -313,6 +411,7 @@ Code Mode 把一组嵌套工具塞进单个 `exec` 工具，由 JS 运行时回�
 - 未验证 Code Mode 在真实 JS 运行时中的嵌套调用、超时与取消传播。
 - 未验证 app-server 客户端提供的动态工具在断线、重连与多客户端场景下的行为。
 - 未验证各 Provider 对托管工具与 `tool_search` 的实际支持差异。
+- 子 Agent 的真实并发、创建返回与工具结果发布之间的取消窗口、树关闭与历史写入故障，以及进程重启后的待投递邮件恢复未运行验证；留言板独立协议与宿主自定义 Agent 控制器尚未贯通。
 
 ## 关键源码索引
 

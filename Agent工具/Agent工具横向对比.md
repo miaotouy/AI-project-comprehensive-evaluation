@@ -2,9 +2,9 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、OpenClaw、RikkaHub、Codex、OpenOcta
 >
-> 对比更新日期：2026-11-05
+> 对比更新日期：2026-11-10
 >
-> 依据：下表 24 篇单项目笔记及其代码快照；调查日期按各篇元数据区分，采用截至 2026-11-05 的静态证据。源码版本与证据核对日期分别记录，未做运行验证
+> 依据：下表 24 篇单项目笔记及其代码快照；调查日期按各篇元数据区分，采用截至 2026-11-10 的静态证据。源码版本与证据核对日期分别记录，未做运行验证
 >
 > 对比方法：只读源码、类型定义、注册表、执行器、调用入口和单项目调查笔记，逐项核对实现
 >
@@ -38,7 +38,7 @@
 | VCPToolBox | [VCPToolBox-Agent工具调查笔记.md](VCPToolBox-Agent工具调查笔记.md) | 471 | `main` | `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf` |
 | OpenClaw | [OpenClaw-Agent工具调查笔记.md](OpenClaw-Agent工具调查笔记.md) | 117 | `main` | `55a554e78a83af031760ef247e26d5be9e24329d` |
 | RikkaHub | [RikkaHub-Agent工具调查笔记.md](RikkaHub-Agent工具调查笔记.md) | 334 | `master` | `903e058b9361bff71d0b79f4ef2d8ac23d6597e6` |
-| Codex | [Codex-Agent工具调查笔记.md](Codex-Agent工具调查笔记.md) | 329 | `main` | `021fccb046508938c4754982efccfb51d6e8356e` |
+| Codex | [Codex-Agent工具调查笔记.md](Codex-Agent工具调查笔记.md) | 428 | `main` | `021fccb046508938c4754982efccfb51d6e8356e` |
 | OpenOcta | [OpenOcta-Agent工具调查笔记.md](OpenOcta-Agent工具调查笔记.md) | 265 | `main` | `0c7dac2284211facdfc813166fe648d093153bb6` |
 
 ## 调查方法与比较框架
@@ -213,7 +213,7 @@ RikkaHub 的工具体系由 `ai` 模块定义协议、`app` 模块组装工具�
 
 ### Codex
 
-Codex 每步重建分层目录，工具并行按声明取读写锁，结果按调用顺序回注；未找到固定循环轮数。审批与沙箱分别裁决，普通 MCP 可由策略、注解或会话记忆提前放行，需要新决定才进入 hook，严格复核跳过这些捷径。搜索所有者按提供方仲裁，同提供方可共享预留，仲裁本身没有串行化同源搜索（[来源](<Codex-Agent工具调查笔记.md>)）。
+Codex 每步重建分层目录，工具并行按声明取读写锁，结果按调用顺序回注；未找到固定循环轮数。审批与沙箱分别裁决，普通 MCP 可由策略、注解或会话记忆提前放行，需要新决定才进入 hook，严格复核跳过这些捷径。子 Agent 继承发起回合的权限上界；V1 等待目标终态并显式关闭，V2 等待调用者输入活动，中断保留身份、空闲卸载释放 runtime，执行容量与身份持久化分别管理。搜索所有者按提供方仲裁，同提供方可共享预留，仲裁本身没有串行化同源搜索（[来源](<Codex-Agent工具调查笔记.md>)）。
 
 ### OpenOcta
 
