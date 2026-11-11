@@ -1,32 +1,26 @@
 # AI 客户端项目评分
 
-> 对比对象：`AIO Hub`、`AstrBot`、`Chatbox`、`Cherry Studio`、`Codex`、`DeepChat`、`DeepSeek Harness`、`Hermes Agent`、`Jan`、`LobeHub`、`Manifold Desktop`、`NextChat`、`OpenCode`、`OpenClaw`、`OpenOcta`、`Open WebUI`、`Pi`、`RikkaHub`、`Risuai`、`SillyTavern`、`VCPChat`、`VCPMobile`、`VCPToolBox`
+> 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、Codex、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、OpenCode、OpenClaw、OpenOcta、Open WebUI、Pi、RikkaHub、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox
 >
-> 对比更新日期：2026-09-17
+> 对比更新日期：2026-11-10
 >
-> 依据：2026-09-16 快照的各单项目调查笔记（Agent 工具、Agent 角色、会话与消息管理、对话请求与上下文、Chat UI、LLM 渠道管理、仓库分布、消息渲染器等类目）及横向对比，并与 2026-11-04 更新的[特色功能贡献统计](AI客户端特色功能贡献统计.md)交叉读取；当前量表已映射 17 个项目，DeepSeek Harness、OpenClaw、Risuai、VCPMobile、Codex 与 OpenOcta 虽已有全方向或接近全方向笔记，但尚未完成同口径分项复核，因此不进入本轮成熟度排序
+> 依据：第十一节所列 24 个项目的七类专项笔记，结合已调查能力汇总及相关横向对比；笔记更新日期以 2026-11-04 至 2026-11-10 为主，Manifold Desktop 与 SillyTavern 含较早记录。各项目代码快照与证据日期单列；产品特色分引用[特色功能贡献统计](AI客户端特色功能贡献统计.md)中 2026-11-05 标注版本的 23 个项目统计
 >
-> 对比方法：把既有调查项转换为统一的 0-5 分量表，分别计算分项分、场景加权分、证据覆盖率和风险标签；基线成熟度与产品辨识度分轴呈现，不把特色点直接混入质量平均分；所有分数必须能够回链到调查笔记中的源码依据或明确的未验证记录
+> 对比方法：按统一的八维 0–5 分锚点评判已确认的实现与边界，再计算基础权重和四套场景权重；分项是有证据支持的综合判断，加权分可按表复算；成熟度、产品辨识度、证据覆盖与风险分别呈现
 >
-> 对比范围：本地或自托管 AI 客户端、Agent 工作台和相关中间层；成熟度表覆盖已完成量表映射的 17 个项目，特色轴覆盖特色统计中的 23 个项目；比较当前代码快照中的产品与工程机制，不比较品牌、社区热度、提交数量、商业资源和未来路线图
+> 对比范围：本地或自托管 AI 客户端、编码 Agent、机器人框架、应用开发平台和相关中间层；成熟度覆盖 24 个项目，特色轴沿用已有 23 项统计。终端、移动端和平台项目按产品形态标注场景适用性
 >
-> 文档定位：提供可复算的项目评分口径和结果载体，用于选型与架构参考；单一总分表达维度加权结果，绝对值需结合场景分与证据覆盖率阅读，也不作为整改方案
+> 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
 ## 结论摘要
 
-现有调查适合形成评分文档，但不适合只给出一列总分。项目定位差异很大：通用桌面客户端、IM 机器人框架、编码 Agent、角色扮演前端、可执行消息运行时和 LLM 中间层追求的目标并不相同。同一套固定权重会系统性偏向某一种产品。
+本表比较已调查代码快照的实现成熟度。八个分项保留会话、渲染、渠道、角色、工具、工程、安全和生态的差异，四套权重分别服务于通用客户端、Agent 工作台、自由扩展和架构学习。
 
-本评分采用五层结果：
+OpenClaw、DeepSeek Harness、DeepChat 与 Hermes Agent 在运行时及工程维度处于高段；Cherry Studio、AIO Hub、LobeHub 的客户端与扩展能力较完整。编码、移动、运维和应用平台各有不同目标，场景适用性见第七节，具体分数与限制见第八至十节。
 
-1. **八个分项分**：保留项目真实强项和短板。
-2. **四套场景分**：分别回答通用桌面、Agent 工作台、高自由度生态和二次开发参考的选型问题。
-3. **证据覆盖率与置信等级**：避免把“未调查”或“无法确认”计为能力缺失。
-4. **风险标签**：高权限执行、凭据暴露、失效时放行和事实源不一致等问题单独显示，不藏进平均分。
-5. **产品辨识度轴**：引用特色贡献中的产品功能族与机制贡献族，显示项目在共同基线之外留下了什么，不与成熟度分相加。
+结果分为五层：八维分项、场景加权分、证据覆盖与置信等级、具备事实依据的风险标签、独立的产品辨识度轴。特色分用于查找差异化能力的参考项目；成熟度分用于比较共同主链的完整性与可控性。
 
-只有共同口径已经覆盖、证据覆盖率达到门槛的项目才进入同场景排序。其余项目仍展示分项结果，但总分标记为“证据不足”或“不适用”。
-
-这套 0-5 量表有意奖励事实源、恢复、测试、安全和常见主链，因此会让“标准化但辨识度较弱”的项目获得较高成熟度分。该分数回答的是能力能否稳定、可控地运行，不回答产品是否新颖；选型时必须与第九节的产品辨识度轴同时阅读。
+全部评分的置信等级为 B，依据为静态源码调查笔记。100% 覆盖表示适用维度均有足够材料作出分项判断；运行表现、平台隔离效果和性能仍需目标环境数据。Dify 的特色分保留为“待统计”。
 
 ## 一、评分标记
 
@@ -46,7 +40,7 @@
 
 ## 二、基础评分维度
 
-基础权重用于观察一个完整 AI 客户端的综合能力。分项分先按子项等权平均，再乘以基础权重。
+基础权重用于观察一个完整 AI 客户端的综合能力。下表子项是评判清单；每个维度根据主链完整性、关键边界和证据强度综合给出一个分数，按 0.5 步长记录。分项采用锚点判断，加权计算以八维分数为输入。工程分结合模块契约、迁移与测试所保护的行为判断，测试文件数量仅作背景。
 
 | 维度 | 基础权重 | 子项 |
 |---|---:|---|
@@ -125,6 +119,7 @@
 ```text
 场景分 = Σ(分项分 / 5 × 场景权重) / 已评分适用权重 × 100
 证据覆盖率 = 已评分适用权重 / 全部适用权重 × 100%
+基础成熟度使用第二节基础权重，同样移除 N/A 并归一化
 ```
 
 发布规则：
@@ -133,7 +128,9 @@
 - 覆盖率为 `70%-84%`：可显示暂定分，不进入正式排序。
 - 覆盖率达到 `85%`：可进入同场景排序。
 - 场景分按精确值四舍五入到整数，恰好 `0.5` 时向上取整；两个项目相差小于 `2` 分时视为同档，不用小数位制造虚假精度。
-- 排名必须同时显示场景、代码快照日期、覆盖率和风险标签。
+- 场景表与第七节覆盖率、风险标签及第十一节证据日期、代码快照配套阅读。证据日期是笔记复查日期，代码版本以提交标识定位。
+- 同档只作两项目之间的比较，并使用取整前的差值；“相差小于 2 分”严格按 `< 2` 判断。它没有传递性，故场景表列出分数并说明接近关系，避免链式分组。
+- 子项的运行验证缺口在置信等级和限分依据中保留；若证据缺口已使整个维度无法判断，填 U 或 ?，并降低覆盖率。
 
 ## 五、风险标签
 
@@ -143,6 +140,7 @@
 |---|---|
 | `HOST_EXEC` | 模型生成内容或工具可在宿主高权限域执行 |
 | `FAIL_OPEN` | 审批、权限或策略解析异常时默认放行 |
+| `AUTH_OPTIONAL` | 存在显式关闭服务鉴权的配置，关闭时相应接口开放访问 |
 | `NO_ISOLATION` | shell、代码或插件执行缺少与宿主权限相称的隔离 |
 | `SECRET_EXPOSURE` | 凭据明文进入前端、日志、备份或宽读取范围 |
 | `UNTRUSTED_MERGE` | 网页、RAG、MCP、插件或导入资产可获得高信任指令地位 |
@@ -150,7 +148,7 @@
 | `NO_CANCEL` | UI 停止无法贯穿 Provider、Agent loop、工具与终态结算 |
 | `STATIC_ONLY` | 关键视觉、安全、性能或平台行为只有静态代码证据，尚未运行验证 |
 
-同一标签需要在结果表后附一句事实依据和笔记链接。风险是否可接受由目标场景决定，例如 `HOST_EXEC` 对可执行消息项目可能是能力上限，同时也是必须显式处理的信任边界。
+各项目标签的触发路径和来源链接列在第十节。配置允许的宿主执行与策略异常放行分别记录；已明确修复的行为移除标签，待验证项保留在限分依据。风险是否可接受由目标场景决定，例如 `HOST_EXEC` 对可执行消息项目可能是能力上限，同时也是必须显式处理的信任边界。
 
 ## 六、置信等级
 
@@ -165,137 +163,183 @@
 
 ## 七、结果表
 
-以下是第一轮静态源码评分。分项单元格采用 `分数/置信等级`；场景分取整数。所有适用维度均已录入，因此分项覆盖率为 `100%`；这只表示量表没有空项，运行验证缺口由统一的 `B` 级置信度表达。
+分项单元格采用“分数/置信等级”。八个适用维度均有可判分材料，故覆盖率为 100%；VCPToolBox 按六个适用维度归一化。全部项目的 STATIC_ONLY 证据边界统一在此记录，表中标签只列具体执行、凭据或状态风险。
 
 | 项目 | Chat | 渲染 | 渠道 | 角色 | 工具 | 工程 | 安全 | 生态 | 基线成熟度 | 通用桌面 | Agent 工作台 | 高自由度 | 二次开发 | 覆盖/置信 | 风险标签 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | AIO Hub | 4/B | 4.5/B | 4.5/B | 4.5/B | 3.5/B | 4/B | 3.5/B | 4.5/B | 81 | 83 | 80 | 84 | 82 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
 | AstrBot | 4/B | 3.5/B | 4/B | 3.5/B | 3.5/B | 4/B | 3/B | 4/B | 74 | N/A | 72 | 73 | 74 | 100%/B | `HOST_EXEC` `SECRET_EXPOSURE` |
-| Chatbox | 4/B | 4/B | 4/B | 3/B | 4/B | 4/B | 3.5/B | 3.5/B | 77 | 77 | 75 | 75 | 76 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
+| Chatbox | 4.5/B | 4/B | 4/B | 3/B | 4/B | 4/B | 3.5/B | 3.5/B | 78 | 79 | 77 | 76 | 77 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
 | Cherry Studio | 4.5/B | 4.5/B | 4.5/B | 4/B | 4/B | 4.5/B | 3/B | 3.5/B | 83 | 85 | 81 | 82 | 83 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
-| DeepChat | 4.5/B | 4.5/B | 4/B | 4.5/B | 4.5/B | 4.5/B | 4.5/B | 4/B | 88 | 88 | 89 | 88 | 88 | 100%/B | `HOST_EXEC` |
-| Hermes Agent | 4.5/B | 4/B | 4.5/B | 3.5/B | 4.5/B | 4.5/B | 4.5/B | 4.5/B | 87 | 86 | 86 | 85 | 87 | 100%/B | `HOST_EXEC` |
-| Jan | 3.5/B | 4/B | 3.5/B | 3.5/B | 3/B | 3.5/B | 3.5/B | 3/B | 69 | 70 | 68 | 69 | 69 | 100%/B | `HOST_EXEC` `NO_ISOLATION` |
+| Codex | 4.5/B | 4/B | 3/B | 3.5/B | 4.5/B | 4.5/B | 4/B | 4/B | 81 | N/A | 81 | 80 | 82 | 100%/B | `HOST_EXEC` |
+| DeepChat | 4.5/B | 4.5/B | 4/B | 4.5/B | 4.5/B | 4.5/B | 3.5/B | 4/B | 86 | 86 | 86 | 86 | 86 | 100%/B | `HOST_EXEC` |
+| DeepSeek Harness | 4.5/B | 4/B | 3.5/B | 4.5/B | 4.5/B | 4.5/B | 4/B | 4.5/B | 85 | N/A | 86 | 85 | 86 | 100%/B | `HOST_EXEC` |
+| Dify | 4/B | 4/B | 4/B | 4.5/B | 3.5/B | 4.5/B | 3.5/B | 4.5/B | 80 | N/A | 79 | 81 | 82 | 100%/B | `HOST_EXEC` |
+| Hermes Agent | 4.5/B | 4/B | 4.5/B | 3.5/B | 4.5/B | 4.5/B | 3.5/B | 4.5/B | 85 | 85 | 84 | 83 | 85 | 100%/B | `HOST_EXEC` `NO_ISOLATION` |
+| Jan | 3.5/B | 4/B | 3.5/B | 3.5/B | 3/B | 3.5/B | 3.5/B | 3.5/B | 70 | 71 | 68 | 71 | 70 | 100%/B | `HOST_EXEC` `NO_ISOLATION` |
 | LobeHub | 4/B | 4.5/B | 4/B | 4.5/B | 4/B | 4.5/B | 2.5/B | 4.5/B | 81 | 82 | 80 | 83 | 83 | 100%/B | `HOST_EXEC` `FAIL_OPEN` `NO_ISOLATION` `NO_CANCEL` |
 | Manifold Desktop | 0.5/B | 1/B | 2/B | 0.5/B | 0.5/B | 1/B | 0.5/B | 1/B | 17 | 19 | 15 | 17 | 18 | 100%/B | `HOST_EXEC` `NO_CANCEL` |
-| NextChat | 3.5/B | 3.5/B | 3.5/B | 3.5/B | 1.5/B | 3/B | 1.5/B | 2.5/B | 56 | 61 | 52 | 57 | 56 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
-| OpenCode | 4.5/B | 4.5/B | 3.5/B | 4/B | 4/B | 4.5/B | 3/B | 4/B | 81 | N/A | 80 | 82 | 82 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
-| Open WebUI | 4/B | 4/B | 3.5/B | 4/B | 3.5/B | 3/B | 3/B | 4/B | 73 | 74 | 72 | 75 | 71 | 100%/B | `DUAL_TRUTH` `UNTRUSTED_MERGE` |
-| Pi | 4/B | 3.5/B | 3.5/B | 3/B | 3/B | 4.5/B | 2/B | 4/B | 68 | N/A | 65 | 68 | 71 | 100%/B | `HOST_EXEC` `NO_ISOLATION` |
-| RikkaHub | 4/B | 4/B | 3/B | 3.5/B | 4/B | 4/B | 2.5/B | 3.5/B | 73 | 73 | 72 | 73 | 73 | 100%/B | `HOST_EXEC` `FAIL_OPEN` `NO_ISOLATION` `SECRET_EXPOSURE` |
+| NextChat | 3.5/B | 3.5/B | 3.5/B | 3.5/B | 2/B | 3/B | 2/B | 2.5/B | 59 | 63 | 56 | 60 | 58 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
+| OpenCode | 4.5/B | 4.5/B | 3.5/B | 4/B | 4/B | 4.5/B | 3/B | 4/B | 81 | N/A | 80 | 82 | 82 | 100%/B | `HOST_EXEC` `NO_ISOLATION` |
+| OpenClaw | 4.5/B | 4.5/B | 4.5/B | 4/B | 4.5/B | 4.5/B | 4/B | 4.5/B | 88 | N/A | 87 | 88 | 88 | 100%/B | `HOST_EXEC` |
+| OpenOcta | 2.5/B | 2.5/B | 2/B | 3/B | 2.5/B | 2.5/B | 1.5/B | 3.5/B | 49 | N/A | 49 | 52 | 50 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
+| Open WebUI | 4/B | 4/B | 3.5/B | 4/B | 3.5/B | 3/B | 3/B | 4/B | 73 | 74 | 72 | 75 | 71 | 100%/B | `HOST_EXEC` `DUAL_TRUTH` `UNTRUSTED_MERGE` |
+| Pi | 4/B | 3.5/B | 3.5/B | 3/B | 3.5/B | 4.5/B | 2/B | 4.5/B | 71 | N/A | 69 | 71 | 74 | 100%/B | `HOST_EXEC` `NO_ISOLATION` |
+| RikkaHub | 4/B | 4/B | 3.5/B | 3.5/B | 4/B | 4/B | 2.5/B | 3.5/B | 74 | N/A | 73 | 74 | 74 | 100%/B | `HOST_EXEC` `AUTH_OPTIONAL` `NO_ISOLATION` `SECRET_EXPOSURE` |
+| Risuai | 3.5/B | 3.5/B | 3/B | 4.5/B | 2/B | 3/B | 2/B | 4.5/B | 62 | 65 | 60 | 68 | 63 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
 | SillyTavern | 4/B | 3.5/B | 3/B | 4.5/B | 1.5/B | 2.5/B | 1/B | 4.5/B | 59 | 63 | 55 | 65 | 58 | 100%/B | `HOST_EXEC` `UNTRUSTED_MERGE` |
-| VCPChat | 3.5/B | 4/B | 1.5/B | 3/B | 1.5/B | 2.5/B | 0.5/B | 4.5/B | 51 | 54 | 47 | 59 | 51 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` `NO_CANCEL` |
+| VCPChat | 4/B | 4/B | 1.5/B | 3/B | 1.5/B | 2.5/B | 1.5/B | 4.5/B | 55 | 57 | 50 | 62 | 54 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
+| VCPMobile | 4/B | 4.5/B | 1.5/B | 3/B | 3/B | 4/B | 3/B | 3.5/B | 67 | N/A | 65 | 69 | 68 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
 | VCPToolBox | N/A | N/A | 2.5/B | 3/B | 3/B | 2.5/B | 3/B | 4/B | 58 | N/A | 59 | 63 | 58 | 100%/B | `HOST_EXEC` `NO_ISOLATION` `SECRET_EXPOSURE` |
 
-AstrBot、OpenCode 和 Pi 不以通用桌面聊天为产品边界，因此不进入“通用桌面客户端”场景。VCPToolBox 没有独立消息列表和渲染主路径，对应维度为 `N/A`；其余场景按适用权重重新归一化。所有项目当前都带有全局性的 `STATIC_ONLY` 限制，本表不在每行重复。
+“通用桌面”沿用第三节权重，覆盖以普通聊天为主要工作面的桌面与 Web 客户端。AstrBot、OpenClaw 以渠道/Gateway 为主，Codex、DeepSeek Harness、OpenCode、Pi 以编码运行时为主，OpenOcta 以运维为主，Dify 以应用构建和发布为主，均在其余场景比较。RikkaHub、VCPMobile 以移动端为主，该列填 N/A；VCPToolBox 为中间层，Chat 与渲染也填 N/A，其可选 OneRing 历史能力计入编排边界。
+
+移动端与中间层的 N/A 反映场景适用性。其余场景仍可按共同维度比较，但终端渲染、原生移动渲染与 Web 渲染各自的实现代价应结合专项笔记阅读。
 
 ## 八、场景结果
 
-四个场景的档位沿用第四节发布规则（相差 2 分以内视为同档），得分取整数：
+下表列出各场景前六个项目（第六位如遇同分则一并列出），分数按第四节取整；完整结果见第七节。同档判断用取整前差值，显示同分时按项目名排序。
 
-| 场景 | 档位与得分 | 说明 |
+| 场景 | 前列项目与得分 | 主要解释 |
 |---|---|---|
-| 通用桌面客户端 | DeepChat 88 单列第一档；Hermes Agent 86 与 Cherry Studio 85 属同档（差 1 分）；AIO Hub 83 与 LobeHub 82 属同档；Chatbox 77 单列下一档 | AIO 受益于审批超时、文件沙箱加固与会话持久化修复 |
-| Agent 工作台 | DeepChat 89 单列第一档（CLI 本地控制平面与执行契约门补强工具与安全面）；Hermes Agent 86 次之；Cherry Studio 81 单列；OpenCode、AIO Hub 与 LobeHub 同为 80 | Hermes 的失分仍主要来自角色不是版本化聚合实体，DeepChat 的限制主要是仍缺运行验证 |
-| 高自由度与生态 | DeepChat 88 单列第一档；Hermes Agent 85 与 AIO Hub 84 属同档；LobeHub 83 单列；OpenCode 与 Cherry Studio 同为 82 | SillyTavern 和 VCPChat 的生态原始分很高，但工具闭环、安全边界和工程验证拉低了场景总分（VCPChat 59，Scriptorium 与 Loom WebCore 使生态分升至 4.5，安全与工程分未变）；这套场景分评价的是“自由能力能否长期、可控地运行”，不只是玩法数量 |
-| 二次开发与架构参考 | DeepChat 88 与 Hermes Agent 87 属第一档；Cherry Studio 与 LobeHub 同为 83（工具执行面与测试资产补强）；AIO Hub 与 OpenCode 同为 82 | 测试分布、权威事实源、协议边界和迁移能力在这一场景中的权重最高 |
-
-分数差距小于 `2` 时按同档处理。首轮结果最值得保留的是三个明显分组：完整运行时与强工程闭环、能力完整但存在关键边界缺口、定位特殊或主链尚未闭合。
+| 通用桌面客户端 | DeepChat 86；Cherry Studio 85；Hermes Agent 85；AIO Hub 83；LobeHub 82；Chatbox 79 | DeepChat 的会话、渲染与工具较强；Cherry Studio、AIO Hub、Hermes Agent 的差距很小，渠道、角色与执行边界各有取舍。 |
+| Agent 工作台 | OpenClaw 87；DeepChat 86；DeepSeek Harness 86；Hermes Agent 84；Cherry Studio 81；Codex 81 | OpenClaw 与 DeepSeek Harness 接近；DeepChat 的完整工具主链和 Codex 的执行约束同样有参考价值。权限配置与外部工具边界仍需单看。 |
+| 高自由度与生态 | OpenClaw 88；DeepChat 86；DeepSeek Harness 85；AIO Hub 84；Hermes Agent 83；LobeHub 83 | 此场景同时衡量扩展能力及其治理。角色内容生态可再对照 Risuai、SillyTavern；消息与桌面运行时可对照 VCPChat 的特色轴。 |
+| 二次开发与架构参考 | OpenClaw 88；DeepChat 86；DeepSeek Harness 86；Hermes Agent 85；Cherry Studio 83；LobeHub 83 | 权威事实源、模块契约、恢复与迁移占较高权重。静态测试资产只支持工程判断，运行质量需要另有证据。 |
 
 ## 九、基线成熟度与产品辨识度双轴
 
-基线成熟度分评价共同主链的完整性、工程性与可控性；产品特色点评价去掉通用底座后仍具有辨识度的产品功能族；机制族数记录项目在跨能力复用、安全、可靠性或恢复机制中承担主贡献或辅助贡献的族数。三者口径不同，不相加成一个总分。
+基线成熟度按共同八维加权；产品特色点沿用特色统计对产品功能族的计分；机制族数从该统计的主参考、辅助参考列逐族计数，同项目同族只计一次。三列各自表达实现成熟度、产品差异和机制参考价值。
+
+特色统计的证据版本标注为 2026-11-05，其项目范围与本表不同。Dify 尚待统计；OpenClaw 的零特色点沿用该文档的归口口径，已确认能力可从它的专项笔记检索。
 
 | 项目 | 基线成熟度 | 产品特色点 | 机制族数 | 双轴解读 |
 |---|---:|---:|---:|---|
-| AIO Hub | 81 | 39 | 8 | 辨识度最宽，成熟度也处于高档；高权限执行与凭据边界仍需结合风险标签阅读 |
-| AstrBot | 74 | 10 | 4 | IM/事件框架的产品定位清楚，成熟度中上，特色集中在跨平台事件与主动 Agent |
-| Chatbox | 77 | 7 | 1 | 共同主链较稳，特色贡献较少，属于“标准化完成度高于产品差异度”的样本 |
-| Cherry Studio | 83 | 14 | 3 | 成熟度高，差异点集中在消息树、workspace、小程序和全局搜索 |
-| DeepChat | 88 | 21 | 1 | 成熟度与辨识度同时较高，特色集中在可操控 Agent turn、ACP、外部控制与轨迹审计 |
-| Hermes Agent | 87 | 24 | 4 | 持续 Agent 后端的成熟度和产品辨识度均高，角色版本化仍是已确认边界 |
-| Jan | 69 | 9 | 3 | 本地推理器与 Artifact 边界清楚，整体成熟度和特色覆盖均属中段 |
-| LobeHub | 81 | 22 | 2 | 平台成熟度高，异构 Agent 托管、连接治理、目标与协作文档形成较宽辨识度 |
-| Manifold Desktop | 17 | 0 | 0 | 当前主链未闭合；零特色点与低成熟度来自不同检查口径，但结论方向一致 |
-| NextChat | 56 | 3 | 0 | 轻量聊天底座可用，差异能力主要是 fork、隔离 Artifact 与固定分享模板 |
-| OpenCode | 81 | 15 | 4 | 编码 Agent 基线成熟，文件/Git 事实源、CodeMode 与会话档案提供清晰辨识度 |
-| Open WebUI | 73 | 25 | 1 | 产品表面和协作能力很宽，但工程、安全与事实源边界使成熟度未同步升至同档 |
-| Pi | 68 | 11 | 1 | 终端编码工作流辨识度明确，审批、隔离和角色实体边界限制成熟度 |
-| RikkaHub | 73 | 6 | 0 | Android 单机主链较完整，特色集中在端侧 Linux 工作区和手机即服务端 |
-| SillyTavern | 59 | 18 | 0 | 角色内容生态辨识度高，但工具、安全与工程边界显著拉低成熟度 |
-| VCPChat | 51 | 30 | 5 | 特色贡献很高，安全、渠道、取消与测试边界使共同基线成熟度偏低 |
-| VCPToolBox | 58 | 27 | 4 | 记忆与插件编排辨识度很高；作为中间层缺少最终用户 Chat/渲染主链，成熟度需按适用维度解读 |
+| AIO Hub | 81 | 39 | 8 | 桌面工具与上下文召回覆盖较宽，渠道健康与角色配置也较完整。 |
+| AstrBot | 74 | 10 | 4 | 跨 IM 消息与事件框架；平台适配是主要比较边界。 |
+| Chatbox | 78 | 7 | 1 | 消息树、共享领域层与常用工具形成均衡客户端。 |
+| Cherry Studio | 83 | 14 | 3 | 桌面消息树、工作区与多种 Agent 执行链。 |
+| Codex | 81 | 10 | 2 | 终端编码、可回放线程与受约束的本机执行。 |
+| DeepChat | 86 | 21 | 1 | 可操控会话、执行契约、轨迹与外部控制。 |
+| DeepSeek Harness | 85 | 6 | 4 | 插件组合和日志重放较完整，特色集中于自引用运行时与会话目标。 |
+| Dify | 80 | 待统计 | 待统计 | 应用发布、工作流和版本化 Agent；特色族尚待纳入统一统计。 |
+| Hermes Agent | 85 | 24 | 4 | 持续 Agent 后端、会话谱系、学习与后台任务。 |
+| Jan | 70 | 9 | 3 | 本地推理、隔离 Artifact 与受控扩展贡献。 |
+| LobeHub | 81 | 22 | 2 | 异构 Agent 托管与多用户平台，权限和执行模式影响安全分。 |
+| Manifold Desktop | 17 | 0 | 0 | 聊天持久化与工具回注主链仍有明确缺口。 |
+| NextChat | 59 | 3 | 0 | 轻量聊天、会话 fork、隔离 Artifact 与模板分享。 |
+| OpenCode | 81 | 15 | 4 | 编码会话、持久事件投影、工具插件和 Code Mode。 |
+| OpenClaw | 88 | 0 | 2 | Gateway 运行时成熟度较高；原特色统计把准入和分发信任归入机制。 |
+| OpenOcta | 49 | 8 | 1 | 运维触发与蜂群有辨识度，会话、审批和渠道闭环限制成熟度。 |
+| Open WebUI | 73 | 25 | 1 | 多用户协作与应用表面较宽，双写和工具信任影响基线。 |
+| Pi | 71 | 11 | 1 | 终端编码与可组合扩展，宿主执行和审批策略仍是主要边界。 |
+| RikkaHub | 74 | 6 | 0 | 原生 Android、端侧 Linux 工作区与手机服务端。 |
+| Risuai | 62 | 6 | 1 | 角色资产与提示词生态较强，通用工具治理较弱。 |
+| SillyTavern | 59 | 18 | 0 | 角色、世界书与内容脚本突出，工程和权限治理分较低。 |
+| VCPChat | 55 | 30 | 5 | 可执行消息、桌面与文档创作有辨识度，宿主权限和单网关限制基线。 |
+| VCPMobile | 67 | 4 | 1 | 移动恢复与预渲染较完整，模型与工具编排依赖远端 VCP。 |
+| VCPToolBox | 58 | 27 | 4 | 记忆与插件编排生态丰富，基线按中间层适用维度计算。 |
 
-这张表用来纠正单看成熟度时的“标准化偏好”：Chatbox、Cherry Studio 等项目的高分主要说明常见主链完成度；VCPChat、VCPToolBox、SillyTavern 等项目即使成熟度较低，仍可能提供更稀缺的产品契约。反过来，特色点高也不抵消宿主执行、明文凭据、取消缺口或低测试覆盖等风险。
+## 十、评分依据与风险路径
 
-以下项目已进入特色统计，但尚未完成本量表的逐项复核，因此不以空白或零分代替成熟度：
+### 10.1 分项判断
 
-| 项目 | 产品特色点 | 机制族数 | 当前处理 |
-|---|---:|---:|---|
-| Codex | 10 | 2 | 全方向笔记已具备，待按八维量表复核后再进入场景排序 |
-| DeepSeek Harness | 6 | 4 | 全方向笔记已具备，待按八维量表复核后再进入场景排序 |
-| OpenClaw | 0 | 2 | 零产品特色点来自归口口径：已确认差异化计入准入与分发信任机制，产品能力见机制表与单项目笔记 |
-| OpenOcta | 8 | 1 | 全方向笔记已具备（媒体创作 N/A），待按八维量表复核后再进入场景排序 |
-| Risuai | 6 | 1 | 角色媒体、翻译、批量发送与实时共享已进入特色统计，成熟度尚未同口径映射 |
-| VCPMobile | 4 | 1 | 远端日记工作区与手机设备节点已进入特色统计，成熟度尚未同口径映射 |
+下表保留决定分数的主要实现和限分因素。C/X/R/P/A/T/E 的完整专项来源在第十一节逐项目列出，安全判断综合 T、P 与 C/X 的执行、凭据和恢复证据；生态结合 A/T/R 的扩展契约。
 
-## 十、评分依据
+| 项目 | 主要支撑 | 限分与适用边界 |
+|---|---|---|
+| AIO Hub | 消息树原子写、revision 与损坏隔离支撑会话 4；稳定前缀渲染、多 Key 健康闭环、角色和世界书子集支撑渲染/渠道/角色各 4.5。统一发现和执行侧复核支撑工具 3.5。 | 工具仍含宿主执行，协议当前只有 VCP 实现；画布并发写按最后写入者收口，凭据明文落盘。安全 3.5，生态 4.5。 |
+| AstrBot | 会话、Provider 与多来源工具构成完整消息框架；工程 4 来自核心/平台分层和主链测试，工具 3.5 体现统一执行与有限权限粒度。 | 平台消息转换有分叉，普通错误的 fallback 范围有限；Dashboard 可向有权限前端返回完整 Key，安全 3。 |
+| Chatbox | 权威消息树、staging 与 revision guard 支撑 Chat 4.5；结构化 parts、Provider 注册、进程树取消与暂停恢复支撑渲染/渠道/工具各 4。 | MCP 名称碰撞会显式失败。角色仍偏预设，Windows 执行缺少 OS 沙箱，自动配置备份保留敏感字段；角色 3、安全 3.5。 |
+| Cherry Studio | SQLite 消息树、流式覆盖层与 Provider 分层支撑 Chat/渲染/渠道各 4.5；工具审批、取消与轮次上限支撑工具 4。 | 普通聊天与 SDK Agent 各有执行链；acceptEdits 命令首词白名单及带凭据数据库备份限制安全至 3。可配置重试默认关闭，跨 Provider 故障转移未确认。 |
+| Codex | 追加 rollout 与可重建索引、分支/回退和压缩支撑 Chat 4.5；每步工具目录、分层审批与原生沙箱支撑工具 4.5、安全 4。工程 4.5 来自协议、迁移和跨平台测试组织。 | 终端增量渲染为 4；渠道主要沿 Responses，凭据默认文件存储，多 Key 与跨渠道 failover 未找到，渠道 3。角色是配置预设，版本化实体有限，角色 3.5。 |
+| DeepChat | SQLite/Tape、事务摘要锚点、结构化块和冻结执行契约支撑 Chat/渲染/工具各 4.5；角色绑定与外部控制形成较完整工作台。 | 普通 API Key 按原值写数据库字段，数据库级密钥配置尚未确认；OAuth 使用 safeStorage 并有文件回退。宿主工具与外部 ACP 各有执行边界，安全取 3.5；公共 DTO 和日志已有脱敏。 |
+| DeepSeek Harness | 事件日志派生模型历史、迁移和恢复支撑 Chat 4.5；preset 修订、scope 继承、执行端一次性审批与单调守卫支撑角色/工具各 4.5。插件生命周期、契约和回放资产支撑工程/生态各 4.5。 | Web 增量块解析与帧合并较完整，聊天列表为分页而非虚拟列表，渲染 4。凭据引用明确，但多 Key 与跨渠道 failover 缺失，渠道 3.5；沙箱效果依 provider 和平台，安全 4。 |
+| Dify | 服务端会话事实、结构化渲染、租户渠道与多凭据冷却分别为 4；Agent v2 不可变 revision 与工作流版本绑定支撑角色/生态各 4.5，工程契约与迁移组织支撑工程 4.5。 | 传统 Agent 与 Agent v2 的执行链分别评判；通用逐调用审批未找到，外部工具取消和厂商插件内部行为尚待确认，工具/安全各 3.5。 |
+| Hermes Agent | SQLite 权威会话、回执与重启结算支撑 Chat 4.5；凭据池和分层 fallback 支撑渠道 4.5；预算、子 Agent 和工具输出留存支撑工具/生态各 4.5。 | 人格主要为命名模板，角色 3.5。local 后端按宿主权限执行，代码沙箱 RPC 子工具可绕过编排层审批；安全 3.5，容器后端按其配置另行判断。 |
+| Jan | AI SDK parts、Artifact 隔离、线程助手快照与 OS keyring 形成稳定底座；受控 worker 扩展支撑生态 3.5。 | 桌面消息整文件重写且未完成回合不恢复，Chat 3.5；MCP 的循环预算与模型侧结果预算证据有限，工具 3。Key 链可应对认证/限流失败，跨 Provider failover 缺失，渠道 3.5。 |
+| LobeHub | 会话流、注册式渲染、Agent 配置和多执行面支撑渲染/角色/工程/生态各 4.5；服务端 Provider 加密与多协议运行时支撑渠道 4。 | 部分内建工具默认自动执行，connector 权限查询异常可放行，stdio 和用户设备执行有宿主边界，服务端取消主要在步骤边界检查；安全 2.5。 |
+| Manifold Desktop | Provider 注册和 WebView2 流式桥已存在，渠道 2、渲染 1；存储和工具模块只有部分入口进入正常聊天。 | 新对话未接持久化，助手回复未回写上下文，MCP 只展示调用而未执行回注；Chat/工具各 0.5。Markdown 缺少清洗，停止不能主动中止阻塞读取，安全 0.5。 |
+| NextChat | 会话 store、Mask 副本、协议适配与隔离 Artifact 支撑 Chat/渲染/渠道/角色各 3.5；MCP 端点受功能开关和访问码保护，工具/安全各 2。 | 单次工具缺少统一审批、沙箱和步数上限，Key 可进入客户端及配置备份。MCP 子进程环境由 SDK 默认环境叠加服务器配置生成；其权限边界仍由部署承担。 |
+| OpenCode | 2.x 由 durable 事件驱动 SQLite 投影，自有协议层与每步工具快照分工清楚；消息渲染结合 Worker、增量块和虚拟列表，Chat/渲染/工程各 4.5。 | 权限由工具叶子执行，shell 未找到额外沙箱；凭据已迁到 SQLite，静态保护仍有限。工具 4、渠道 3.5、安全 3；Code Mode 的受控解释器与宿主 shell 分开评判。 |
+| OpenClaw | SQLite/PostgreSQL store 契约、transcript 世代与生命周期比较、共享显示投影支撑 Chat/渲染各 4.5；凭据冷却/fallback 和执行前策略复核支撑渠道/工具各 4.5。 | 角色由配置和 workspace 文件共同决定，完整角色快照与通用版本号有限，角色 4。宿主、sandbox、MCP 与设备执行域依配置选择；审批失败关闭和外部结果信任标记支撑安全 4。 |
+| OpenOcta | 会话转录、运行编号、工具结果回注与 50 次循环上限已闭合，Chat/工具各 2.5；员工模板和蜂群扩展支撑角色 3、生态 3.5。 | 同键运行时超时驱逐可能并发追加，消息级编辑/分支缺失；审批恢复 UI 未接通，shell 按宿主权限运行，Provider 原始配置带 Key 返回。渠道 2、安全 1.5，渲染和工程各 2.5。 |
+| Open WebUI | 服务端协作会话、多模型分支、token 级渲染和 Workspace Model 支撑 Chat/渲染/角色/生态各 4。工具按来源和权限装配，工具 3.5。 | history JSON 与消息行双写、外部内容注入与宿主 Python 工具执行需单列；LLM 普通请求缺少通用重试，工程测试覆盖较有限，工程/安全各 3。 |
+| Pi | 追加会话树与恢复支撑 Chat 4，终端渲染 3.5；统一校验、取消、MCP 与 Code Mode 扩展支撑工具 3.5、生态 4.5。 | 项目资源信任与单次 shell 授权分属不同边界；通用常驻审批策略和循环上限未找到，文件/命令默认按宿主权限执行，安全 2。harness 的 FTS 和 durable 重放按独立装配理解。 |
+| RikkaHub | Room 节点候选、FTS5、结构化原生渲染和工具状态机支撑 Chat/渲染/工具/工程各 4；五类配置、能力目录刷新与网络重试支撑渠道 3.5。 | 密钥型渠道仍以 LRU 轮换而无健康闭环；PRoot 主要重映射路径和身份，内嵌 Web 在 JWT 关闭时开放访问，二维码与备份可带 Key，安全 2.5。 |
+| Risuai | 角色卡、世界书、记忆及多种导入资产支撑角色/生态各 4.5；块编码存档、备份回退与窗口化消息使 Chat/渲染各 3.5。 | reroll 候选只在内存，工具分散于 Provider 循环且仅部分内部写操作审批；凭据随主存档、备份和同步流转，工具/安全各 2。插件 iframe 沙箱只覆盖该插件执行面。 |
+| SillyTavern | 角色卡、世界书、swipe 和内容扩展支撑角色/生态各 4.5；完整聊天编辑路径支撑 Chat 4，渲染 3.5。 | 整文件会话和较少核心回归资产限制工程 2.5；工具立即执行、导入内容可注册脚本工具，工具 1.5、安全 1。Secret 默认从全量 ZIP 排除，显式开启密钥暴露配置时才进入归档。 |
+| VCPChat | Topic/群聊、按文件写入队列和临时文件提交支撑 Chat 4；稳定区/尾区与可执行消息支撑渲染 4、生态 4.5。单聊中断请求失败后有本地流取消兜底。 | 整份 replace 仍可覆盖并发变化；默认分布式工具、宿主脚本与 Desktop Push 权限较宽，凭据备份及单网关限制仍在。工具/渠道各 1.5、安全 1.5；主请求挂起超时和远端副作用收束另需运行观察。 |
+| VCPMobile | SQLite 消息与生成恢复、事务终态、Rust AST 预渲染和帧级 DOM 更新支撑 Chat 4、渲染 4.5；模块与迁移/测试组织支撑工程 4。 | 单网关渠道为 1.5，角色实时读取而无版本快照，角色 3。设备工具默认禁用、启用白名单异常关闭且可取消，工具/安全各 3；PRoot CLI 和凭据配置仍有本机边界。 |
+| VCPToolBox | 统一协议、审批等待、分布式结果与语义模型路由支撑工具/角色/安全各 3；插件和记忆编排支撑生态 4。OneRing 提供可选 Agent 历史和回合状态。 | 上游单出口单 Key 使渠道 2.5；审批身份共用全局 Key，管理员验证码的强制校验由各插件承担，宿主与插件隔离强度有差异，工程 2.5。 |
 
-以下摘要说明各项目主要拉分项和限分项。每条结论对应的类目笔记链接不再逐条内联，集中放在第十一节末尾的项目级索引表中。
+### 10.2 标签触发路径
 
-- **AIO Hub**：stable/pending AST、iframe 型 HTML/SVG/JS/Canvas 可执行消息与 Action Button、Key 健康状态、富 Agent 配置，以及带独立编辑和实际条件注入运行时的 ST 世界书兼容子集共同拉高渲染、渠道、角色与生态分；其消息宿主 SDK 的完整度与 VCPChat 仍有差距，SillyTavern 扩展协议按子集实现。文件沙箱已由 Rust 真实路径解析 + `isPathWithinRoot` 边界判断加固，审批支持可配置超时且执行端只认显式批准（fail-closed），`internal_request_file` 外部传输收紧为沙箱/审批区 + 速率窗口 + 审计，会话持久化补齐原子写、revision 校验、损坏隔离与崩溃恢复，Key 不再回退已知坏 Key；凭据明文落盘仍是主要安全限制。
-- **AstrBot**：九阶段 IM 流水线、统一消息组件、多能力 Provider 实例和四路工具注册形成完整机器人框架；桌面场景不适用，平台转换分叉、默认成员权限和 Dashboard 返回完整 Key 构成主要限制。
-- **Chatbox**：typed parts、虚拟列表、Provider 注册表、会话快照和不可绕过的高风险审批类别使主路径均衡；工具取消可精确定位进程树（`killProcessTree`/按 `toolCallId` 取消）、暂停恢复保留已完成工具上下文、25 步确认点可按会话或全局关闭、MCP 日志剔除疑似密钥；Windows 无 OS 隔离、工具名静默冲突、Copilot 能力边界较窄和完整配置备份含凭据仍是限制上限。
-- **Cherry Studio**：SQLite 消息树、流式 overlay、结构化 parts、Provider/Endpoint/Adapter 分层和大规模测试资产形成完整客户端底座；工具轮次上限默认 100、MCP 在途调用可随流中止、同轮审批可连续推进、分支草稿持久化为空叶子、备份 v7 已覆盖 SQLite（凭据随备份扩散，命中 `SECRET_EXPOSURE` 触发条件）；普通聊天与 Agent 双链、主进程工具执行、`acceptEdits` 首词匹配仍是限分项，跨 Provider 高可用仅以默认关闭的可配置重试/fallback 部分缓解。
-- **DeepChat**：主进程权威 transcript、结构化 blocks、窗口化渲染、Provider 与能力元数据分层、Agent descriptor 和参数哈希绑定审批形成较完整闭环；新增执行契约门（违反冻结契约 fail-closed）、可配置命令 shell（posix/cmd/powershell/git-bash）与输出上限、一次性命令授权（可撤销）和 CLI 本地控制平面（token scope + 审批 broker）；Agent revision、凭据静态保护及部分崩溃和乱序行为仍缺确认。
-- **Hermes Agent**：后端 SQLite 唯一事实源、跨界面事件协议、多层渠道 fallback、fail-closed 审批、工具预算和大规模测试使综合分最高；人格选择收敛为 `display.personality` 权威名称 + 单一所有者渲染模块（新增 AGENTS.md 目录链），新增 gpt-5.6 直连路由的 native 服务端压缩、HUD 浮动聊天窗与 turn lease；人格仍是命名模板而非版本化实体，host 工具仍在主进程执行，`execute_code` RPC 子工具旁路不重复走编排层审批。
-- **Jan**：AI SDK parts、严格 Artifact 沙箱、线程 Assistant 快照、OS keyring 与失败换 Key 使客户端主链较稳；桌面消息整文件重写、不恢复未完成回合、工具执行缺少强隔离和角色类型往返未完全确认限制得分。
-- **LobeHub**：conversation-flow、工具渲染注册表、Provider 加密、丰富 Agent 配置和大型 monorepo 测试构成明显强项；工具注册表扩至 35 项并新增群组 supervisor 编排工具集，桌面端新增 Local Sandbox 执行形态与统一本地执行运行时，任务工具补齐客户端执行面，chat 模式图像生成改为 pinned 才注入；多数内建工具未声明审批即自动执行、connector 权限异常方向和服务端中断只在步骤边界检查仍拉低安全分。
-- **Manifold Desktop**：实现边界简单，Provider 注册和 WebView2 流式桥已存在；正常聊天不持久化、assistant 不回写上下文、Markdown 无 sanitizer、MCP 只展示不执行、取消不能主动中止阻塞读取且没有测试树，主链尚未闭合。
-- **NextChat**：客户端会话 store、Mask 完整副本、Provider adapters 和 opaque-origin Artifact 足以支撑轻量聊天；工具没有统一审批、沙箱或步数上限，MCP 子进程继承完整环境，用户 Key 明文持久化且服务端日志可打印 Key，工程与安全上限较低。
-- **OpenCode**：SQLite 权威会话、SSE 事件投影、Worker Markdown、虚拟列表、配置化 Agent、AI SDK 工具循环和包级测试使 Agent 与二次开发得分突出；压缩请求改为文本序列化、会话级重试上限 5 次（指数退避带 0.25 抖动）、消息排序改时间序键；shell 无沙箱、审批无超时、凭据明文和消息全文搜索缺失仍限制安全与渠道分。
-- **Open WebUI**：服务端协同聊天、多模型分支、token 级 Svelte 渲染、连接行渠道、Workspace Model 和多来源工具形成完整 Web 平台；history JSON 与消息行双写、普通 LLM 请求无重试、仓内测试极少及外部内容注入边界限制工程与安全分。
-- **Pi**：JSONL 追加型会话树、终端安全渲染、多 Provider 包、项目文件提示词、统一 agent-loop 和高测试密度适合本地编码工作流；harness 侧新增 sqlite FTS 搜索后端与 JSONL 原子发布（torn-tail 修复），CLI 新增 `auth check`；没有 MCP、逐次审批、迭代上限、角色实体和提示词快照，bash 在宿主进程权限下执行。
-- **RikkaHub**：Room 消息节点加候选下标把分支表达为同节点备选，独立 FTS5 虚表配自定义 jieba 分词扩展承担应用内、内嵌 Web 与模型工具共用的中文检索，消息部件模型驱动 GFM 原生渲染与随包代码高亮（含回归 fixture），助手纯数据类支持会话级覆盖与两级提示词注入，工具审批状态机、32KB 结果落盘与工作区 shell 默认审批使工具链较完整，多模块 Gradle 与 193 个测试文件（约 21% 源码文件）支撑工程分；限分项是渠道侧只有三类协议、多 Key 仅做最近最少使用轮换且无健康检查与跨渠道故障转移，PRoot 工作区是用户态路径与 root 身份重映射而非内核级隔离，二维码渠道配置与备份明文携带凭据，内嵌 Web 未开启 JWT 时整组 API 与静态资源不鉴权。
-- **SillyTavern**：角色卡、World Info、swipe、Connection Profile、HTML/CSS 兼容和扩展事件构成样本中最强的角色内容生态；累计全文重渲染、整文件会话、核心测试较少、工具无逐次审批以及导入内容可注册 STscript 工具明显压低工具、安全和工程分。
-- **VCPChat**：稳定区/尾区渲染、可执行富消息、Topic/群聊和 VCP 生态把渲染与扩展能力推到很高；新增 Scriptorium 共笔文坊（VDOC/VPPTX 工程 + 文脉 PR 审批）与 Loom v1.4.0/VCP Agent WebCore（页面快照/图片/标准动作/串行指令），生态面进一步上升；单网关、宿主脚本执行、宽本机工具、明文凭据备份、单聊无本地 abort 和极少自动测试仍是安全、渠道与工程分的主要限制。
-- **VCPToolBox**：VCP 协议、语义虚拟模型、AgentAssistant、插件和分布式执行形成有特色的编排生态；它没有最终用户 Chat/渲染主链，核心仍是单上游单 Key，审批身份共用全局 Key，插件安全强度不一致且测试资产较少。ChromeBridge 2.4 增加正文图片 IMG* 语义与 `get_page_image`、Popup 人工 Managed 选择（agent 不再隐式控制托管运行时），插件进程终止跨平台化（Windows taskkill 回退、Unix 进程组 SIGKILL）。
+NO_ISOLATION 记录已读执行路径的隔离边界；外部 MCP 自有沙箱、用户选配容器和操作系统保护按部署另行确认。SECRET_EXPOSURE 的具体落点逐项写明。显式关闭认证用 AUTH_OPTIONAL，策略异常放行用 FAIL_OPEN。
+
+| 项目 | 触发路径 | 直接来源 |
+|---|---|---|
+| AIO Hub | 本地工具与可执行消息可进入宿主能力域，部分执行面缺少 OS 隔离；Profile 凭据明文保存在设置中。 | [T](Agent工具/AIO-Hub-Agent工具调查笔记.md) [P](LLM渠道管理/AIO-Hub-LLM渠道管理调查笔记.md) |
+| AstrBot | 本地/插件工具使用服务进程权限；Dashboard 列表可向获权前端返回完整 Key。 | [T](Agent工具/AstrBot-Agent工具调查笔记.md) [P](LLM渠道管理/AstrBot-LLM渠道管理调查笔记.md) |
+| Chatbox | 桌面代码执行、MCP 可启动宿主进程；Windows 无 OS 沙箱，自动配置备份携带凭据。 | [T](Agent工具/Chatbox-Agent工具调查笔记.md) [P](LLM渠道管理/Chatbox-LLM渠道管理调查笔记.md) |
+| Cherry Studio | 主进程、MCP 与 SDK 二进制承接工具；命令授权有首词匹配边界，SQLite 备份包含明文 Provider 凭据。 | [T](Agent工具/Cherry-Studio-Agent工具调查笔记.md) [P](LLM渠道管理/Cherry-Studio-LLM渠道管理调查笔记.md) |
+| Codex | 授权后的执行工具可操作宿主环境；实际范围由沙箱、网络和提权配置决定，原生沙箱限制单独计入安全分。 | [T](Agent工具/Codex-Agent工具调查笔记.md) |
+| DeepChat | ToolService 与 MCP 在主进程或外部进程执行，full_access 可放行模型来源调用；执行契约和审批约束具体请求。 | [T](Agent工具/DeepChat-Agent工具调查笔记.md) |
+| DeepSeek Harness | 工具/provider 与宿主同进程；文件和 shell 通过所选本地、沙箱或远端 provider 执行，权限预设决定范围。 | [T](Agent工具/DeepSeek-Harness-Agent工具调查笔记.md) |
+| Dify | 传统 ToolEngine 可在 API 服务进程调用工具实现；Agent v2、插件 daemon 与远端 MCP 各有执行位置。 | [T](Agent工具/Dify-Agent工具调查笔记.md) |
+| Hermes Agent | local 后端没有强制沙箱，工具使用宿主权限；execute_code 的 RPC 子调用可绕过编排层审批。 | [T](Agent工具/Hermes-Agent-Agent工具调查笔记.md) |
+| Jan | MCP 经 Rust/Tauri 桥启动本地进程；已有审批，但该路径未确认额外 OS 级沙箱。 | [T](Agent工具/Jan-Agent工具调查笔记.md) |
+| LobeHub | 宿主/stdio 执行缺少统一隔离；connector 权限数据库异常可放行，服务端中断主要在步骤边界检查。 | [T](Agent工具/LobeHub-Agent工具调查笔记.md) |
+| Manifold Desktop | 未清洗 Markdown 进入 WebView2 宿主页面；停止标记无法主动打断阻塞流读取。HOST_EXEC 指该消息执行面。 | [R](消息渲染器/Manifold-Desktop-消息渲染调查笔记.md) [X](对话请求与上下文/Manifold-Desktop-对话请求与上下文调查笔记.md) |
+| NextChat | MCP 在服务端启动子进程，单次工具缺少统一隔离；Access store 和配置备份包含 API Key。 | [T](Agent工具/NextChat-Agent工具调查笔记.md) [P](LLM渠道管理/NextChat-LLM渠道管理调查笔记.md) |
+| OpenCode | shell 以启动用户权限执行，未找到额外沙箱；凭据以普通数据库记录持久化，其保护取决于本机访问范围。 | [T](Agent工具/OpenCode-Agent工具调查笔记.md) [P](LLM渠道管理/OpenCode-LLM渠道管理调查笔记.md) |
+| OpenClaw | 文件、shell 和插件可按配置在 Gateway 主机执行；sandbox 与设备执行按各自运行配置收窄。 | [T](Agent工具/OpenClaw-Agent工具调查笔记.md) |
+| OpenOcta | shell 在 Gateway 宿主执行且无 OS 沙箱；config.get 可返回带 Provider Key 的原始配置。 | [T](Agent工具/OpenOcta-Agent工具调查笔记.md) [P](LLM渠道管理/OpenOcta-LLM渠道管理调查笔记.md) |
+| Open WebUI | 数据库本地 Python 工具在服务进程执行；history JSON 与消息行双写，检索内容可经模板进入高信任提示。 | [T](Agent工具/Open-WebUI-Agent工具调查笔记.md) [C](会话与消息管理/Open-WebUI-会话与消息管理调查笔记.md) [X](对话请求与上下文/Open-WebUI-对话请求与上下文调查笔记.md) |
+| Pi | shell/文件工具按宿主权限运行；审批依赖扩展钩子，默认本地路径缺少 OS 隔离。 | [T](Agent工具/Pi-Agent工具调查笔记.md) |
+| RikkaHub | 端侧 PRoot shell 与应用共用宿主权限边界；关闭 JWT 后内嵌 Web API 开放访问，二维码配置和备份可带凭据。 | [T](Agent工具/RikkaHub-Agent工具调查笔记.md) [P](LLM渠道管理/RikkaHub-LLM渠道管理调查笔记.md) |
+| Risuai | 桌面 MCP 启动本地进程，通用工具审批覆盖有限；API Key 随数据库、请求日志、备份及云同步流转。 | [T](Agent工具/Risuai-Agent工具调查笔记.md) [P](LLM渠道管理/Risuai-LLM渠道管理调查笔记.md) |
+| SillyTavern | 导入内容和扩展可注册 STscript 工具，调用在当前聊天权限下立即执行；内容与工具注册的信任边界相连。 | [T](Agent工具/SillyTavern-Agent工具调查笔记.md) |
+| VCPChat | 默认分布式节点暴露本机工具，Desktop Push 直接进入桌面画布；宿主脚本、宽本机权限和明文凭据备份仍可达。 | [T](Agent工具/VCPChat-Agent工具调查笔记.md) [P](LLM渠道管理/VCPChat-LLM渠道管理调查笔记.md) |
+| VCPMobile | 用户启用后设备节点可启动本机 PRoot CLI；Key 随全局设置读写并进入配置管理路径，平台级保护待验证。 | [T](Agent工具/VCPMobile-Agent工具调查笔记.md) [P](LLM渠道管理/VCPMobile-LLM渠道管理调查笔记.md) |
+| VCPToolBox | 插件以宿主权限执行且隔离强度不一；全局 Key 承担节点与审批身份，配置及插件环境可持有明文凭据。 | [T](Agent工具/VCPToolBox-Agent工具调查笔记.md) [P](LLM渠道管理/VCPToolBox-LLM渠道管理调查笔记.md) |
 
 ## 十一、依据索引
 
 - [AI 客户端特色功能贡献统计](AI客户端特色功能贡献统计.md)
-- [DeepSeek Harness 已调查能力汇总](已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md)
-- [OpenClaw 已调查能力汇总](已调查能力汇总/OpenClaw-已调查能力汇总.md)
-- [Risuai 已调查能力汇总](已调查能力汇总/Risuai-已调查能力汇总.md)
-- [VCPMobile 已调查能力汇总](已调查能力汇总/VCPMobile-已调查能力汇总.md)
 - [Agent 工具横向对比](Agent工具/Agent工具横向对比.md)
 - [Agent 角色横向对比](Agent角色/Agent角色横向对比.md)
 - [会话与消息管理横向对比](会话与消息管理/会话与消息管理横向对比.md)
 - [对话请求与上下文横向对比](对话请求与上下文/对话请求与上下文横向对比.md)
-- [Chat UI 横向对比](<Chat UI/ChatUI横向对比.md>)
-- [Chat 横向对比（概览与跨类目导航）](Chat/Chat横向对比.md)
+- [消息渲染器横向对比](消息渲染器/消息渲染器横向对比.md)
 - [LLM 渠道管理横向对比](LLM渠道管理/LLM渠道管理横向对比.md)
 - [仓库分布横向对比](仓库分布/仓库分布横向对比.md)
-- [消息渲染器横向对比](消息渲染器/消息渲染器横向对比.md)
 
-下表为第十节各项目结论对应的类目笔记（C=会话管理，X=请求与上下文，R=消息渲染，P=渠道，A=Agent 角色，T=Agent 工具，E=仓库分布）：
+C=会话与消息管理，X=对话请求与上下文，R=消息渲染器，P=LLM 渠道管理，A=Agent 角色，T=Agent 工具，E=仓库分布。以下日期取七类专项元数据的最早与最晚记录；提交标识取同一组笔记声明的代码快照，完整 SHA 保留在链接目标。汇总用于导航，具体分项和标签以专项主链为依据。
 
-| 项目 | 类目笔记 |
-|---|---|
-| AIO Hub | [C](会话与消息管理/AIO-Hub-会话与消息管理调查笔记.md) [X](对话请求与上下文/AIO-Hub-对话请求与上下文调查笔记.md) [R](消息渲染器/AIO-Hub-消息渲染器调查笔记.md) [P](LLM渠道管理/AIO-Hub-LLM渠道管理调查笔记.md) [A](Agent角色/AIO-Hub-Agent角色配置调查笔记.md) [T](Agent工具/AIO-Hub-Agent工具调查笔记.md) [E](仓库分布/AIO-Hub-仓库分布调查笔记.md) |
-| AstrBot | [C](会话与消息管理/AstrBot-会话与消息管理调查笔记.md) [X](对话请求与上下文/AstrBot-对话请求与上下文调查笔记.md) [R](消息渲染器/AstrBot-消息渲染器调查笔记.md) [P](LLM渠道管理/AstrBot-LLM渠道管理调查笔记.md) [A](Agent角色/AstrBot-Agent角色配置调查笔记.md) [T](Agent工具/AstrBot-Agent工具调查笔记.md) [E](仓库分布/AstrBot-仓库分布调查笔记.md) |
-| Chatbox | [C](会话与消息管理/Chatbox-会话与消息管理调查笔记.md) [X](对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md) [R](消息渲染器/Chatbox-消息渲染调查笔记.md) [P](LLM渠道管理/Chatbox-LLM渠道管理调查笔记.md) [A](Agent角色/Chatbox-Agent角色配置调查笔记.md) [T](Agent工具/Chatbox-Agent工具调查笔记.md) [E](仓库分布/Chatbox-仓库分布调查笔记.md) |
-| Cherry Studio | [C](会话与消息管理/Cherry-Studio-会话与消息管理调查笔记.md) [X](对话请求与上下文/Cherry-Studio-对话请求与上下文调查笔记.md) [R](消息渲染器/Cherry-Studio-消息渲染调查笔记.md) [P](LLM渠道管理/Cherry-Studio-LLM渠道管理调查笔记.md) [A](Agent角色/Cherry-Studio-Agent角色配置调查笔记.md) [T](Agent工具/Cherry-Studio-Agent工具调查笔记.md) [E](仓库分布/Cherry-Studio-仓库分布调查笔记.md) |
-| DeepChat | [C](会话与消息管理/DeepChat-会话与消息管理调查笔记.md) [X](对话请求与上下文/DeepChat-对话请求与上下文调查笔记.md) [R](消息渲染器/DeepChat-消息渲染器调查笔记.md) [P](LLM渠道管理/DeepChat-LLM渠道管理调查笔记.md) [A](Agent角色/DeepChat-Agent角色配置调查笔记.md) [T](Agent工具/DeepChat-Agent工具调查笔记.md) [E](仓库分布/DeepChat-仓库分布调查笔记.md) |
-| Hermes Agent | [C](会话与消息管理/Hermes-Agent-会话与消息管理调查笔记.md) [X](对话请求与上下文/Hermes-Agent-对话请求与上下文调查笔记.md) [R](消息渲染器/Hermes-Agent-消息渲染器调查笔记.md) [P](LLM渠道管理/Hermes-Agent-LLM渠道管理调查笔记.md) [A](Agent角色/Hermes-Agent-Agent角色配置调查笔记.md) [T](Agent工具/Hermes-Agent-Agent工具调查笔记.md) [E](仓库分布/Hermes-Agent-仓库分布调查笔记.md) |
-| Jan | [C](会话与消息管理/Jan-会话与消息管理调查笔记.md) [X](对话请求与上下文/Jan-对话请求与上下文调查笔记.md) [R](消息渲染器/Jan-消息渲染器调查笔记.md) [P](LLM渠道管理/Jan-LLM渠道管理调查笔记.md) [A](Agent角色/Jan-Agent角色配置调查笔记.md) [T](Agent工具/Jan-Agent工具调查笔记.md) [E](仓库分布/Jan-仓库分布调查笔记.md) |
-| LobeHub | [C](会话与消息管理/LobeHub-会话与消息管理调查笔记.md) [X](对话请求与上下文/LobeHub-对话请求与上下文调查笔记.md) [R](消息渲染器/LobeHub-消息渲染调查笔记.md) [P](LLM渠道管理/LobeHub-LLM渠道管理调查笔记.md) [A](Agent角色/LobeHub-Agent角色配置调查笔记.md) [T](Agent工具/LobeHub-Agent工具调查笔记.md) [E](仓库分布/LobeHub-仓库分布调查笔记.md) |
-| Manifold Desktop | [C](会话与消息管理/Manifold-Desktop-会话与消息管理调查笔记.md) [X](对话请求与上下文/Manifold-Desktop-对话请求与上下文调查笔记.md) [R](消息渲染器/Manifold-Desktop-消息渲染调查笔记.md) [P](LLM渠道管理/Manifold-Desktop-LLM渠道管理调查笔记.md) [A](Agent角色/Manifold-Desktop-Agent角色配置调查笔记.md) [T](Agent工具/Manifold-Desktop-Agent工具调查笔记.md) [E](仓库分布/Manifold-Desktop-仓库分布调查笔记.md) |
-| NextChat | [C](会话与消息管理/NextChat-会话与消息管理调查笔记.md) [X](对话请求与上下文/NextChat-对话请求与上下文调查笔记.md) [R](消息渲染器/NextChat-消息渲染器调查笔记.md) [P](LLM渠道管理/NextChat-LLM渠道管理调查笔记.md) [A](Agent角色/NextChat-Agent角色配置调查笔记.md) [T](Agent工具/NextChat-Agent工具调查笔记.md) [E](仓库分布/NextChat-仓库分布调查笔记.md) |
-| OpenCode | [C](会话与消息管理/OpenCode-会话与消息管理调查笔记.md) [X](对话请求与上下文/OpenCode-对话请求与上下文调查笔记.md) [R](消息渲染器/OpenCode-消息渲染调查笔记.md) [P](LLM渠道管理/OpenCode-LLM渠道管理调查笔记.md) [A](Agent角色/OpenCode-Agent角色配置调查笔记.md) [T](Agent工具/OpenCode-Agent工具调查笔记.md) [E](仓库分布/OpenCode-仓库分布调查笔记.md) |
-| Open WebUI | [C](会话与消息管理/Open-WebUI-会话与消息管理调查笔记.md) [X](对话请求与上下文/Open-WebUI-对话请求与上下文调查笔记.md) [R](消息渲染器/Open-WebUI-消息渲染器调查笔记.md) [P](LLM渠道管理/Open-WebUI-LLM渠道管理调查笔记.md) [A](Agent角色/Open-WebUI-Agent角色配置调查笔记.md) [T](Agent工具/Open-WebUI-Agent工具调查笔记.md) [E](仓库分布/Open-WebUI-仓库分布调查笔记.md) |
-| Pi | [C](会话与消息管理/Pi-会话与消息管理调查笔记.md) [X](对话请求与上下文/Pi-对话请求与上下文调查笔记.md) [R](消息渲染器/Pi-消息渲染器调查笔记.md) [P](LLM渠道管理/Pi-LLM渠道管理调查笔记.md) [A](Agent角色/Pi-Agent角色配置调查笔记.md) [T](Agent工具/Pi-Agent工具调查笔记.md) [E](仓库分布/Pi-仓库分布调查笔记.md) |
-| RikkaHub | [C](会话与消息管理/RikkaHub-会话与消息管理调查笔记.md) [X](对话请求与上下文/RikkaHub-对话请求与上下文调查笔记.md) [R](消息渲染器/RikkaHub-消息渲染器调查笔记.md) [P](LLM渠道管理/RikkaHub-LLM渠道管理调查笔记.md) [A](Agent角色/RikkaHub-Agent角色配置调查笔记.md) [T](Agent工具/RikkaHub-Agent工具调查笔记.md) [E](仓库分布/RikkaHub-仓库分布调查笔记.md) |
-| SillyTavern | [C](会话与消息管理/SillyTavern-会话与消息管理调查笔记.md) [X](对话请求与上下文/SillyTavern-对话请求与上下文调查笔记.md) [R](消息渲染器/SillyTavern-消息渲染调查笔记.md) [P](LLM渠道管理/SillyTavern-LLM渠道管理调查笔记.md) [A](Agent角色/SillyTavern-Agent角色配置调查笔记.md) [T](Agent工具/SillyTavern-Agent工具调查笔记.md) [E](仓库分布/SillyTavern-仓库分布调查笔记.md) |
-| VCPChat | [C](会话与消息管理/VCPChat-会话与消息管理调查笔记.md) [X](对话请求与上下文/VCPChat-对话请求与上下文调查笔记.md) [R](消息渲染器/VCPChat-消息渲染器调查笔记.md) [P](LLM渠道管理/VCPChat-LLM渠道管理调查笔记.md) [A](Agent角色/VCPChat-Agent角色配置调查笔记.md) [T](Agent工具/VCPChat-Agent工具调查笔记.md) [E](仓库分布/VCPChat-仓库分布调查笔记.md) |
-| VCPToolBox | [C](会话与消息管理/VCPToolBox-会话与消息管理调查笔记.md) [X](对话请求与上下文/VCPToolBox-对话请求与上下文调查笔记.md) [P](LLM渠道管理/VCPToolBox-LLM渠道管理调查笔记.md) [A](Agent角色/VCPToolBox-Agent角色配置调查笔记.md) [T](Agent工具/VCPToolBox-Agent工具调查笔记.md) [E](仓库分布/VCPToolBox-仓库分布调查笔记.md) |
+| 项目 | 证据更新日期 | 代码快照 | 专项来源 | 能力汇总 |
+|---|---|---|---|---|
+| AIO Hub | 2026-11-04 至 2026-11-05 | `03cf4b6e02` | [C](会话与消息管理/AIO-Hub-会话与消息管理调查笔记.md) [X](对话请求与上下文/AIO-Hub-对话请求与上下文调查笔记.md) [R](消息渲染器/AIO-Hub-消息渲染器调查笔记.md) [P](LLM渠道管理/AIO-Hub-LLM渠道管理调查笔记.md) [A](Agent角色/AIO-Hub-Agent角色配置调查笔记.md) [T](Agent工具/AIO-Hub-Agent工具调查笔记.md) [E](仓库分布/AIO-Hub-仓库分布调查笔记.md) | [汇总](已调查能力汇总/AIO-Hub-已调查能力汇总.md) |
+| AstrBot | 2026-11-04 至 2026-11-05 | `f926af99ec` | [C](会话与消息管理/AstrBot-会话与消息管理调查笔记.md) [X](对话请求与上下文/AstrBot-对话请求与上下文调查笔记.md) [R](消息渲染器/AstrBot-消息渲染器调查笔记.md) [P](LLM渠道管理/AstrBot-LLM渠道管理调查笔记.md) [A](Agent角色/AstrBot-Agent角色配置调查笔记.md) [T](Agent工具/AstrBot-Agent工具调查笔记.md) [E](仓库分布/AstrBot-仓库分布调查笔记.md) | [汇总](已调查能力汇总/AstrBot-已调查能力汇总.md) |
+| Chatbox | 2026-11-04 至 2026-11-05 | `d17455c5ca` | [C](会话与消息管理/Chatbox-会话与消息管理调查笔记.md) [X](对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md) [R](消息渲染器/Chatbox-消息渲染调查笔记.md) [P](LLM渠道管理/Chatbox-LLM渠道管理调查笔记.md) [A](Agent角色/Chatbox-Agent角色配置调查笔记.md) [T](Agent工具/Chatbox-Agent工具调查笔记.md) [E](仓库分布/Chatbox-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Chatbox-已调查能力汇总.md) |
+| Cherry Studio | 2026-11-04 至 2026-11-05 | `e2fd716e56` | [C](会话与消息管理/Cherry-Studio-会话与消息管理调查笔记.md) [X](对话请求与上下文/Cherry-Studio-对话请求与上下文调查笔记.md) [R](消息渲染器/Cherry-Studio-消息渲染调查笔记.md) [P](LLM渠道管理/Cherry-Studio-LLM渠道管理调查笔记.md) [A](Agent角色/Cherry-Studio-Agent角色配置调查笔记.md) [T](Agent工具/Cherry-Studio-Agent工具调查笔记.md) [E](仓库分布/Cherry-Studio-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Cherry-Studio-已调查能力汇总.md) |
+| Codex | 2026-11-04 至 2026-11-10 | `021fccb046` | [C](会话与消息管理/Codex-会话与消息管理调查笔记.md) [X](对话请求与上下文/Codex-对话请求与上下文调查笔记.md) [R](消息渲染器/Codex-消息渲染器调查笔记.md) [P](LLM渠道管理/Codex-LLM渠道管理调查笔记.md) [A](Agent角色/Codex-Agent角色配置调查笔记.md) [T](Agent工具/Codex-Agent工具调查笔记.md) [E](仓库分布/Codex-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Codex-已调查能力汇总.md) |
+| DeepChat | 2026-11-04 至 2026-11-05 | `3db91f876a` | [C](会话与消息管理/DeepChat-会话与消息管理调查笔记.md) [X](对话请求与上下文/DeepChat-对话请求与上下文调查笔记.md) [R](消息渲染器/DeepChat-消息渲染器调查笔记.md) [P](LLM渠道管理/DeepChat-LLM渠道管理调查笔记.md) [A](Agent角色/DeepChat-Agent角色配置调查笔记.md) [T](Agent工具/DeepChat-Agent工具调查笔记.md) [E](仓库分布/DeepChat-仓库分布调查笔记.md) | [汇总](已调查能力汇总/DeepChat-已调查能力汇总.md) |
+| DeepSeek Harness | 2026-11-04 至 2026-11-05 | `8bd073392e` | [C](会话与消息管理/DeepSeek-Harness-会话与消息管理调查笔记.md) [X](对话请求与上下文/DeepSeek-Harness-对话请求与上下文调查笔记.md) [R](消息渲染器/DeepSeek-Harness-消息渲染器调查笔记.md) [P](LLM渠道管理/DeepSeek-Harness-LLM渠道管理调查笔记.md) [A](Agent角色/DeepSeek-Harness-Agent角色调查笔记.md) [T](Agent工具/DeepSeek-Harness-Agent工具调查笔记.md) [E](仓库分布/DeepSeek-Harness-仓库分布调查笔记.md) | [汇总](已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md) |
+| Dify | 2026-11-04 至 2026-11-05 | `e568478f8f` | [C](会话与消息管理/Dify-会话与消息管理调查笔记.md) [X](对话请求与上下文/Dify-对话请求与上下文调查笔记.md) [R](消息渲染器/Dify-消息渲染器调查笔记.md) [P](LLM渠道管理/Dify-LLM渠道管理调查笔记.md) [A](Agent角色/Dify-Agent角色配置调查笔记.md) [T](Agent工具/Dify-Agent工具调查笔记.md) [E](仓库分布/Dify-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Dify-已调查能力汇总.md) |
+| Hermes Agent | 2026-11-04 至 2026-11-05 | `71736c9f32` | [C](会话与消息管理/Hermes-Agent-会话与消息管理调查笔记.md) [X](对话请求与上下文/Hermes-Agent-对话请求与上下文调查笔记.md) [R](消息渲染器/Hermes-Agent-消息渲染器调查笔记.md) [P](LLM渠道管理/Hermes-Agent-LLM渠道管理调查笔记.md) [A](Agent角色/Hermes-Agent-Agent角色配置调查笔记.md) [T](Agent工具/Hermes-Agent-Agent工具调查笔记.md) [E](仓库分布/Hermes-Agent-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Hermes-Agent-已调查能力汇总.md) |
+| Jan | 2026-11-04 至 2026-11-05 | `12c59c8b8b` | [C](会话与消息管理/Jan-会话与消息管理调查笔记.md) [X](对话请求与上下文/Jan-对话请求与上下文调查笔记.md) [R](消息渲染器/Jan-消息渲染器调查笔记.md) [P](LLM渠道管理/Jan-LLM渠道管理调查笔记.md) [A](Agent角色/Jan-Agent角色配置调查笔记.md) [T](Agent工具/Jan-Agent工具调查笔记.md) [E](仓库分布/Jan-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Jan-已调查能力汇总.md) |
+| LobeHub | 2026-11-04 至 2026-11-10 | `67aaf17da1` | [C](会话与消息管理/LobeHub-会话与消息管理调查笔记.md) [X](对话请求与上下文/LobeHub-对话请求与上下文调查笔记.md) [R](消息渲染器/LobeHub-消息渲染调查笔记.md) [P](LLM渠道管理/LobeHub-LLM渠道管理调查笔记.md) [A](Agent角色/LobeHub-Agent角色配置调查笔记.md) [T](Agent工具/LobeHub-Agent工具调查笔记.md) [E](仓库分布/LobeHub-仓库分布调查笔记.md) | [汇总](已调查能力汇总/LobeHub-已调查能力汇总.md) |
+| Manifold Desktop | 2026-08-06 至 2026-11-05 | `3d7448fb2e` | [C](会话与消息管理/Manifold-Desktop-会话与消息管理调查笔记.md) [X](对话请求与上下文/Manifold-Desktop-对话请求与上下文调查笔记.md) [R](消息渲染器/Manifold-Desktop-消息渲染调查笔记.md) [P](LLM渠道管理/Manifold-Desktop-LLM渠道管理调查笔记.md) [A](Agent角色/Manifold-Desktop-Agent角色配置调查笔记.md) [T](Agent工具/Manifold-Desktop-Agent工具调查笔记.md) [E](仓库分布/Manifold-Desktop-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Manifold-Desktop-已调查能力汇总.md) |
+| NextChat | 2026-11-04 至 2026-11-05 | `1d3dc33151` | [C](会话与消息管理/NextChat-会话与消息管理调查笔记.md) [X](对话请求与上下文/NextChat-对话请求与上下文调查笔记.md) [R](消息渲染器/NextChat-消息渲染器调查笔记.md) [P](LLM渠道管理/NextChat-LLM渠道管理调查笔记.md) [A](Agent角色/NextChat-Agent角色配置调查笔记.md) [T](Agent工具/NextChat-Agent工具调查笔记.md) [E](仓库分布/NextChat-仓库分布调查笔记.md) | [汇总](已调查能力汇总/NextChat-已调查能力汇总.md) |
+| OpenCode | 2026-11-04 至 2026-11-05 | `7864a94152` | [C](会话与消息管理/OpenCode-会话与消息管理调查笔记.md) [X](对话请求与上下文/OpenCode-对话请求与上下文调查笔记.md) [R](消息渲染器/OpenCode-消息渲染调查笔记.md) [P](LLM渠道管理/OpenCode-LLM渠道管理调查笔记.md) [A](Agent角色/OpenCode-Agent角色配置调查笔记.md) [T](Agent工具/OpenCode-Agent工具调查笔记.md) [E](仓库分布/OpenCode-仓库分布调查笔记.md) | [汇总](已调查能力汇总/OpenCode-已调查能力汇总.md) |
+| OpenClaw | 2026-11-04 至 2026-11-05 | `55a554e78a` | [C](会话与消息管理/OpenClaw-会话与消息管理调查笔记.md) [X](对话请求与上下文/OpenClaw-对话请求与上下文调查笔记.md) [R](消息渲染器/OpenClaw-消息渲染器调查笔记.md) [P](LLM渠道管理/OpenClaw-LLM渠道管理调查笔记.md) [A](Agent角色/OpenClaw-Agent角色配置调查笔记.md) [T](Agent工具/OpenClaw-Agent工具调查笔记.md) [E](仓库分布/OpenClaw-仓库分布调查笔记.md) | [汇总](已调查能力汇总/OpenClaw-已调查能力汇总.md) |
+| OpenOcta | 2026-11-04 至 2026-11-05 | `0c7dac2284` | [C](会话与消息管理/OpenOcta-会话与消息管理调查笔记.md) [X](对话请求与上下文/OpenOcta-对话请求与上下文调查笔记.md) [R](消息渲染器/OpenOcta-消息渲染器调查笔记.md) [P](LLM渠道管理/OpenOcta-LLM渠道管理调查笔记.md) [A](Agent角色/OpenOcta-Agent角色配置调查笔记.md) [T](Agent工具/OpenOcta-Agent工具调查笔记.md) [E](仓库分布/OpenOcta-仓库分布调查笔记.md) | [汇总](已调查能力汇总/OpenOcta-已调查能力汇总.md) |
+| Open WebUI | 2026-11-04 至 2026-11-05 | `c38885a1a7` | [C](会话与消息管理/Open-WebUI-会话与消息管理调查笔记.md) [X](对话请求与上下文/Open-WebUI-对话请求与上下文调查笔记.md) [R](消息渲染器/Open-WebUI-消息渲染器调查笔记.md) [P](LLM渠道管理/Open-WebUI-LLM渠道管理调查笔记.md) [A](Agent角色/Open-WebUI-Agent角色配置调查笔记.md) [T](Agent工具/Open-WebUI-Agent工具调查笔记.md) [E](仓库分布/Open-WebUI-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Open-WebUI-已调查能力汇总.md) |
+| Pi | 2026-11-04 至 2026-11-05 | `ff33ef42c4` | [C](会话与消息管理/Pi-会话与消息管理调查笔记.md) [X](对话请求与上下文/Pi-对话请求与上下文调查笔记.md) [R](消息渲染器/Pi-消息渲染器调查笔记.md) [P](LLM渠道管理/Pi-LLM渠道管理调查笔记.md) [A](Agent角色/Pi-Agent角色配置调查笔记.md) [T](Agent工具/Pi-Agent工具调查笔记.md) [E](仓库分布/Pi-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Pi-已调查能力汇总.md) |
+| RikkaHub | 2026-11-04 至 2026-11-05 | `903e058b93` | [C](会话与消息管理/RikkaHub-会话与消息管理调查笔记.md) [X](对话请求与上下文/RikkaHub-对话请求与上下文调查笔记.md) [R](消息渲染器/RikkaHub-消息渲染器调查笔记.md) [P](LLM渠道管理/RikkaHub-LLM渠道管理调查笔记.md) [A](Agent角色/RikkaHub-Agent角色配置调查笔记.md) [T](Agent工具/RikkaHub-Agent工具调查笔记.md) [E](仓库分布/RikkaHub-仓库分布调查笔记.md) | [汇总](已调查能力汇总/RikkaHub-已调查能力汇总.md) |
+| Risuai | 2026-11-04 至 2026-11-05 | `39f1ac1472` | [C](会话与消息管理/Risuai-会话与消息管理调查笔记.md) [X](对话请求与上下文/Risuai-对话请求与上下文调查笔记.md) [R](消息渲染器/Risuai-消息渲染调查笔记.md) [P](LLM渠道管理/Risuai-LLM渠道管理调查笔记.md) [A](Agent角色/Risuai-Agent角色配置调查笔记.md) [T](Agent工具/Risuai-Agent工具调查笔记.md) [E](仓库分布/Risuai-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Risuai-已调查能力汇总.md) |
+| SillyTavern | 2026-09-16 至 2026-11-05 | `06bde939fb` | [C](会话与消息管理/SillyTavern-会话与消息管理调查笔记.md) [X](对话请求与上下文/SillyTavern-对话请求与上下文调查笔记.md) [R](消息渲染器/SillyTavern-消息渲染调查笔记.md) [P](LLM渠道管理/SillyTavern-LLM渠道管理调查笔记.md) [A](Agent角色/SillyTavern-Agent角色配置调查笔记.md) [T](Agent工具/SillyTavern-Agent工具调查笔记.md) [E](仓库分布/SillyTavern-仓库分布调查笔记.md) | [汇总](已调查能力汇总/SillyTavern-已调查能力汇总.md) |
+| VCPChat | 2026-11-04 至 2026-11-05 | `ce98822667` | [C](会话与消息管理/VCPChat-会话与消息管理调查笔记.md) [X](对话请求与上下文/VCPChat-对话请求与上下文调查笔记.md) [R](消息渲染器/VCPChat-消息渲染器调查笔记.md) [P](LLM渠道管理/VCPChat-LLM渠道管理调查笔记.md) [A](Agent角色/VCPChat-Agent角色配置调查笔记.md) [T](Agent工具/VCPChat-Agent工具调查笔记.md) [E](仓库分布/VCPChat-仓库分布调查笔记.md) | [汇总](已调查能力汇总/VCPChat-已调查能力汇总.md) |
+| VCPMobile | 2026-11-04 至 2026-11-05 | `5fa2eb09e4` | [C](会话与消息管理/VCPMobile-会话与消息管理调查笔记.md) [X](对话请求与上下文/VCPMobile-对话请求与上下文调查笔记.md) [R](消息渲染器/VCPMobile-消息渲染器调查笔记.md) [P](LLM渠道管理/VCPMobile-LLM渠道管理调查笔记.md) [A](Agent角色/VCPMobile-Agent角色配置调查笔记.md) [T](Agent工具/VCPMobile-Agent工具调查笔记.md) [E](仓库分布/VCPMobile-仓库分布调查笔记.md) | [汇总](已调查能力汇总/VCPMobile-已调查能力汇总.md) |
+| VCPToolBox | 2026-11-04 至 2026-11-05 | `018cd7fae1` | [C](会话与消息管理/VCPToolBox-会话与消息管理调查笔记.md) [X](对话请求与上下文/VCPToolBox-对话请求与上下文调查笔记.md) N/A [P](LLM渠道管理/VCPToolBox-LLM渠道管理调查笔记.md) [A](Agent角色/VCPToolBox-Agent角色配置调查笔记.md) [T](Agent工具/VCPToolBox-Agent工具调查笔记.md) [E](仓库分布/VCPToolBox-仓库分布调查笔记.md) | [汇总](已调查能力汇总/VCPToolBox-已调查能力汇总.md) |
