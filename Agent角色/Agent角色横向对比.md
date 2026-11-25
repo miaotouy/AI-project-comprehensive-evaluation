@@ -1,8 +1,8 @@
 # Agent 角色配置横向调查与对比
 
-> 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Hermes Agent、Risuai、OpenClaw、RikkaHub、Codex、OpenOcta
+> 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Hermes Agent、Risuai、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-11-10
+> 对比更新日期：2026-11-23
 >
 > 依据：下列单项目角色笔记及其链接的会话、请求与工具专项；调查日期与源码快照分别以各来源元数据为准
 >
@@ -40,10 +40,11 @@
 | OpenClaw | [OpenClaw-Agent角色配置调查笔记.md](OpenClaw-Agent角色配置调查笔记.md) | 609 | `main` | `55a554e78a83af031760ef247e26d5be9e24329d` |
 | Codex | [Codex-Agent角色配置调查笔记.md](Codex-Agent角色配置调查笔记.md) | 277 | `main` | `021fccb046508938c4754982efccfb51d6e8356e` |
 | OpenOcta | [OpenOcta-Agent角色配置调查笔记.md](OpenOcta-Agent角色配置调查笔记.md) | 271 | `main` | `0c7dac2284211facdfc813166fe648d093153bb6` |
+| Octopus-SI-OS | [Octopus-SI-OS-Agent角色配置调查笔记.md](Octopus-SI-OS-Agent角色配置调查笔记.md) | 85 | `main` | `e21d88b6ae536da3f701c9debe73f15807b3fdd6` |
 
 ## 比较口径
 
-本文比较的是“哪一层拥有配置，以及运行时怎样消费配置”，不按字段数量给项目排名。二十四个项目中，“角色”至少有十五种不同含义：可执行 Agent、助手配置、人格模板、角色卡、自定义模型、应用发布配置、全局 system prompt、文件约定的提示词资源、编码 Agent 的配置对象、插件行组合的 preset、移动端 SQLite Agent，以及 Hermes 的分层提示词机制、OpenClaw 的配置条目加 workspace 文件组合、Codex 的 spawn 子 Agent 预设加 AGENTS.md 指令层、OpenOcta 的数字员工模板加 `agents.list` 运行主体。只有先确定载体，模型绑定、工具权限和历史快照才有可比性。
+本文比较的是“哪一层拥有配置，以及运行时怎样消费配置”，不按字段数量给项目排名。当前样本中，“角色”至少有十五种不同含义：可执行 Agent、助手配置、人格模板、角色卡、自定义模型、应用发布配置、全局 system prompt、文件约定的提示词资源、编码 Agent 的配置对象、插件行组合的 preset、移动端 SQLite Agent，以及 Hermes 的分层提示词机制、OpenClaw 的配置条目加 workspace 文件组合、Codex 的 spawn 子 Agent 预设加 AGENTS.md 指令层、OpenOcta 的数字员工模板加 `agents.list` 运行主体。只有先确定载体，模型绑定、工具权限和历史快照才有可比性。
 
 矩阵使用以下表述：
 
@@ -58,13 +59,13 @@
 
 ## 结论摘要
 
-二十四个项目没有一个共同的“Agent 角色”抽象，主要差异在配置所有权和会话继承方式。
+当前样本没有一个共同的“Agent 角色”抽象，主要差异在配置所有权和会话继承方式。
 
 1. **配置聚合型 Agent：AIO Hub、Cherry Studio、LobeHub、DeepChat、RikkaHub。** 角色同时拥有提示词、模型或模型引用、生成参数和外部能力。AIO Hub 还把可分组切换的消息树、资产、世界书、会话变量和工具审批放进同一实例；消息组支持多选、单选和组级开关，并在聊天侧边栏直接呈现。LobeHub 把长期记忆、图编排和插件模式纳入 Agent；DeepChat 把项目目录、权限、MCP、Skills、subagent slot 和 memory policy 放进 descriptor；Cherry Studio 的范围相对收敛，以模型、单段 prompt、MCP 和知识库关联为主。RikkaHub 聚合人格与能力，会话复制模型、搜索和工具接入等执行配置，其余人格、采样与记忆继续读取助手当前值。
 2. **模板与会话分层：Chatbox、AstrBot。** Chatbox 的 Copilot、Soul 与记忆共同提供身份，模型和运行能力留在会话/全局；首次需要时冻结提示上下文，工作目录与记忆作用域变化另行刷新对应切片。AstrBot Persona 拥有提示词与工具/Skills 白名单，但模型不属于 Persona；运行时按会话规则、对话绑定和全局默认逐轮解析。
 3. **会话副本型：Jan、NextChat。** Jan 把 Assistant 的 name/model/instructions/tools 复制进 thread；NextChat 为 session 和 fork 复制顶层 Mask 与模型配置，嵌套数组仍可能共享；fork 重置摘要并重分配消息 id。两者都使历史会话脱离模板的后续修改，但 NextChat 还保留全局模型配置同步开关。Jan 另有 CLI 项目 Agent 与 Cowork 子 Agent 两条配置边界：Cowork 的 task 可在一轮中并行派发子 Agent，派发 schema 与 Rust 侧 `subagent.rs` 同源（`{subagents:[{name, task, phase?, allowed_tools?}]}`），`name` 命中已保存的子 Agent 定义即复用其角色与工具，带 `phase` 时按阶段成组串行，每个子 Agent 的写域另有 git worktree 隔离。
 4. **模型即角色：Open WebUI。** Workspace Model 同时是上游模型别名、system prompt、参数包、知识和工具绑定、访问控制对象。请求按 model id 重新读数据库，角色生命周期直接复用模型目录和权限体系。
-5. **可移植内容型：SillyTavern。** Character Card 的边界是人格、场景、示例对话、开场白、世界书和扩展字段；模型与生成 Preset 分离。它在当前二十四个项目中拥有最明确的社区角色卡格式和很细的提示词语义分区，但角色卡本身不承担模型和工具权限，实际配置还分散在角色卡、推理 Preset、Prompt Manager、Advanced Formatting、World Info 与扩展层。AIO Hub 对这套生态的支持不止角色卡导入：它有独立世界书编辑器、持久化与导入导出服务，受支持字段会进入真实上下文管道；两者的差距主要落在社区资产、扩展协议与完整语义覆盖。
+5. **可移植内容型：SillyTavern。** Character Card 的边界是人格、场景、示例对话、开场白、世界书和扩展字段；模型与生成 Preset 分离。它在当前样本中拥有最明确的社区角色卡格式和很细的提示词语义分区，但角色卡本身不承担模型和工具权限，实际配置还分散在角色卡、推理 Preset、Prompt Manager、Advanced Formatting、World Info 与扩展层。AIO Hub 对这套生态的支持不止角色卡导入：它有独立世界书编辑器、持久化与导入导出服务，受支持字段会进入真实上下文管道；两者的差距主要落在社区资产、扩展协议与完整语义覆盖。
 6. **文件/服务编排型：VCPChat、VCPToolBox。** VCPChat 每个 Agent 一个目录，模型和基础参数随 Agent 保存，工具策略留给 VCP 服务端。VCPToolBox 同时存在提示词文件和 AgentAssistant 配置两层，前者参与变量替换，后者承担具名多 Agent 通信和任务派发。
 7. **无角色实体：Manifold Desktop。** 只有全局 system prompt、温度、Provider/模型和文本提示词库；会话不保存发送时配置。因此它应作为“全局配置基线”比较，不能记成一个功能较少的 Agent 实现。
 8. **移动端持久化 Agent：VCPMobile。** SQLite `agents` 表的 Agent 同时拥有名称、双层系统提示词、裸模型 ID 和生成参数，并拥有多个话题；发送前实时读取当前 Agent 配置。网关 URL/Key 是全局单值，工具、知识、记忆与 Provider 绑定不在 Agent 内；角色包导入导出和版本字段仍未确认，但 Agent 级本机设置可导出与导入（带哈希与更新时间校验），语音配置（发音人、语音库、朗读规则与预览）也是本机扩展。
@@ -159,6 +160,7 @@ RikkaHub 的 Assistant 在设置中聚合人格、模型参数、工具、注入
 | RikkaHub | Assistant UUID；无完整角色版本 | 设置 JSON 保存助手，会话数据库保存部分执行配置；记忆为独立文件库 | 会话绑定助手 id，模型/搜索/能力子集由会话配置覆盖 | **混合**：部分创建时快照可在会话内修改，其余每轮读取助手；消息保存模型与响应，无法还原完整旧配置 |
 | Codex | 角色名；无不可变版本 | 配置声明与角色 TOML；线程记录角色来源 | 常规 spawn 缺省应用 default，全历史 fork 缺省跳过；隐式 default 来源仅 V2 非全历史且有用户配置时记录 | **派生/冷读投影**：spawn 重读文件，V2 冷加载按保存来源再应用；已驻留线程复用运行态，历史无完整角色快照 |
 | OpenOcta | 员工 `id`（目录名，创建时直接取名称）与 `agents.list` 条目的 `id`；均无版本字段 | 每员工一个 `employees/<id>/manifest.json` 加独占技能目录；Agent 配置在主配置文件；会话条目存技能快照与指针 | 员工身份编码进 sessionKey（`agent:main:employee:<id>` 及兼容前缀），Agent ID 取键的第二段 | **运行时引用 + 技能快照**：每轮按 sessionKey 重读 Manifest 与 Agent 配置，运行时按指纹复用；会话只稳定写技能快照，系统提示报告与工具列表未找到填充点；删除员工连带删除其会话 |
+| Octopus-SI-OS | Project 内 Agent 模板绑定源 worker | 客户端目录保存展示身份，注册表保存模板和任务专属声明 | 首次发送按所选 Agent 生成任务 run 与专属声明 | 任务保留模板引用与 run 声明；名称和图标仍按当前目录解析 |
 
 这里可以明确区分四种继承模型：
 
@@ -212,6 +214,7 @@ AIO Hub 是运行时引用的混合形态：开始对话前，开场白候选仍
 | RikkaHub | 单段 `systemPrompt`（支持占位变量）+ `messageTemplate` + `presetMessages` + 模式/正则注入 | systemPrompt 作为首条合成 system 消息；会话覆盖开关允许时用 `customSystemPrompt` 整体替换助手版本；注入按 `priority` 降序、按位置枚举（系统提示词前后、对话首尾、深度）分组插入；占位变量与 Pebble 模板发送前替换 | 模型和推理等优先取会话固定值，失效时回退助手/全局；采样参数读助手当前值，null 表示不发送 |
 | Codex | 角色文件里的 `developer_instructions` 单段文本；无结构化人格、示例对话、开场白或变量字段 | 角色层替换子线程的开发者指令，并排在开发者片段最前；随后是世界状态片段（含 AGENTS.md、权限、环境与工具清单）和多 Agent 模式消息；AGENTS.md 以 user 角色注入，默认总预算 32768 字节 | 角色可固定模型、推理强度、推理摘要、输出详略、人格与服务档位；温度、`top_p` 和最大输出 token 不在角色可用字段中（本次未找到） |
 | OpenOcta | 员工 Prompt 单段纯文本；无模板变量、示例对话、独立 Persona、开场白或角色级参数 | 非空时替换内置基础系统提示，之后依次追加技能说明（无 Eino 技能中间件时）、知识库说明与演进段落；另按消息内容追加本地 CLI 提示 | 模型归 `agents.list[].model`，请求 `modelRef` 优先、defaults 兜底；员工不参与；无角色级采样参数 |
+| Octopus-SI-OS | worker 引用绑定的角色制品 | Codex 路径先取 worker 角色列表，再接 Provider 指令列表，去重后展开选中正文 | 模板给默认项，任务专属 Provider 保存本次选择；运行时核对授权 |
 
 提示词“优先级”在不同项目中有三种动作，不能统一写成覆盖关系：
 
@@ -251,6 +254,7 @@ AIO Hub 是运行时引用的混合形态：开始对话前，开场白候选仍
 | RikkaHub | 会话配置与助手实时字段共同决定本轮能力，工具执行边界见 Agent 工具 | 未确认角色级向量知识库；注入与 Lorebook 按配置参与 | 按助手隔离的 Markdown 记忆库；目录/核心文件注入，其他按需读取，可后台整理 |
 | Codex | 只能在五项白名单 feature 内关闭能力，并削减 skills；不能新增工具、放宽沙箱或提高审批等级，工具目录由父会话策略与模型能力决定 | 无角色级知识库；项目指令文件、skills 与 MCP 资源分别属指令或工具通道 | 无角色级记忆字段；子 Agent 数量与深度由 `agents` 表其他字段控制，不随角色变化 |
 | OpenOcta | 员工只有 `skillIds` 与专属 `mcpServers`（与全局合并、同 key 员工覆盖）；无工具白名单或审批配置，工具取运行时默认集合与请求资源过滤 | `agents.list[].knowledge` 字段存在，但 `chat.send` 主链未找到读取点；员工无知识字段 | 无角色级记忆字段；会话按员工 ID 聚合，网页、IM 与 OpenAPI 共享同一员工会话 |
+| Octopus-SI-OS | 应用和执行环境默认值由 Agent 模板提供；EE、worker 和 run 合成授权 | 按所选应用形成制品绑定 | 记忆、知识和技能以绑定制品可见；实际检索由相应接口负责 |
 
 能力绑定可分成三种强度：
 
@@ -326,6 +330,7 @@ SillyTavern 的角色卡和 AIO Hub 的 Agent 包覆盖面最接近“可分享�
 | RikkaHub | 助手详情聚合人格与能力；聊天页修改模型、推理、搜索等会话配置 | 会话已复制字段随后独立更新，其余读取绑定助手当前值；进行中生成保留已捕获对象，历史不保存完整角色版本 |
 | Codex | 派生工具说明与线程记录携带角色名；TUI 子 Agent 选择器也消费角色来源，实际交互未运行观察 | 后续 spawn 和 V2 冷加载会重新应用角色文件，已驻留线程保留运行态；全历史 fork 的默认角色与指令回填另有分支，实际恢复交互未运行验证 |
 | OpenOcta | `employees.list` 摘要给出名称、描述、Prompt、启停、技能名与 MCP key；实际模型、workspace 与合并后的 MCP 不随列表返回，会话条目只见技能快照 | 每轮按 sessionKey 重读 Manifest 与 Agent 配置，运行时指纹变化即重建；`enabled` 不构成门禁，禁用员工仍可用已知 key 起会话；删除员工连带清理会话 |
+| Octopus-SI-OS | 项目展示 Agent 身份和默认能力；任务投影读取绑定的模型和档位 | 展示读当前目录，既有任务按各自专属声明运行；桌面实际刷新与重启后行为未实测 |
 
 ## 适用边界
 
@@ -338,7 +343,7 @@ SillyTavern 的角色卡和 AIO Hub 的 Agent 包覆盖面最接近“可分享�
 - **需要角色内容交换**：SillyTavern 的社区规范最明确，AIO Hub 的包覆盖资产和运行配置更广。Risuai 是第三个角色卡生态入口，覆盖 Tavern V2/V3、PNG、JSON、CharX、Chub 与自有 Hub，但对 ST 扩展字段做内联装饰符转译而非原结构保留。三者之间仍需处理模型参数、消息位置和权限语义的差异。
 - **需要服务端多 Agent 编排**：DeepChat、LobeHub、VCPToolBox 和 AstrBot 都有相关入口，但 subagent slot、异构 Agent、AgentAssistant 委托和 Persona router 是不同机制，不能只用“支持多 Agent”合并评价。
 - **只需要所有聊天共用一条指令**：Manifold Desktop 的全局模型足够直接，但缺乏角色选择、会话级复现和能力隔离；Hermes Agent 也以全局提示词为基础，但 `agent.system_prompt`/`SOUL.md` 有 personalities 选择与 Profile 级隔离作为补充。
-- **提示词即文件、随项目分发**：Pi 是二十四个项目中唯一把整条角色链路做成普通 Markdown 文件的项目——SYSTEM.md/AGENTS.md 可进 git、按目录作用域天然隔离，代价是没有角色选择、导入格式、字段校验或运行时可见性（Codex 的 AGENTS.md 同样可进 git，但它的角色本体是 TOML 配置，在 spawn 与 V2 冷加载时投影）。OpenCode 同样支持 `{agent,agents}/**/*.md`（frontmatter 角色文件，可进 git），但它是配置对象，不是纯文件约定：还接受 opencode.json 字段、提供角色选择 UI 与权限/参数绑定，markdown 只是载体之一。OpenClaw 是同一方向的混合形态：结构化 identity、模型与工具/memory 策略留在配置条目，workspace 的人格与规则文件只承担提示词内容，可编辑文本不能授予工具。
+- **提示词即文件、随项目分发**：Pi 是当前样本中唯一把整条角色链路做成普通 Markdown 文件的项目——SYSTEM.md/AGENTS.md 可进 git、按目录作用域天然隔离，代价是没有角色选择、导入格式、字段校验或运行时可见性（Codex 的 AGENTS.md 同样可进 git，但它的角色本体是 TOML 配置，在 spawn 与 V2 冷加载时投影）。OpenCode 同样支持 `{agent,agents}/**/*.md`（frontmatter 角色文件，可进 git），但它是配置对象，不是纯文件约定：还接受 opencode.json 字段、提供角色选择 UI 与权限/参数绑定，markdown 只是载体之一。OpenClaw 是同一方向的混合形态：结构化 identity、模型与工具/memory 策略留在配置条目，workspace 的人格与规则文件只承担提示词内容，可编辑文本不能授予工具。
 
 ## 已确认边界与证据缺口
 

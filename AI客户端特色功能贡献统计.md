@@ -1,8 +1,8 @@
 # AI 客户端特色功能贡献统计
 
-> 对比对象：`AIO Hub`、`AstrBot`、`Chatbox`、`Cherry Studio`、`Codex`、`DeepChat`、`DeepSeek Harness`、`Hermes Agent`、`Jan`、`LobeHub`、`Manifold Desktop`、`NextChat`、`OpenCode`、`OpenClaw`、`OpenOcta`、`Open WebUI`、`Pi`、`RikkaHub`、`Risuai`、`SillyTavern`、`VCPChat`、`VCPMobile`、`VCPToolBox`
+> 对比对象：`AIO Hub`、`AstrBot`、`Chatbox`、`Cherry Studio`、`Codex`、`DeepChat`、`DeepSeek Harness`、`Hermes Agent`、`Jan`、`LobeHub`、`Manifold Desktop`、`NextChat`、`OpenCode`、`OpenClaw`、`OpenOcta`、`Open WebUI`、`Pi`、`RikkaHub`、`Risuai`、`SillyTavern`、`VCPChat`、`VCPMobile`、`VCPToolBox`、`Octopus-SI-OS`
 >
-> 对比更新日期：2026-11-05
+> 对比更新日期：2026-11-23
 >
 > 依据：各项目独特功能、通用专项与已调查能力汇总中的静态源码证据；具体来源及快照按各单篇记录。功能族按完整产品契约归并，工程、安全和可靠性机制另表记录；外部生态材料只补充已确认主链的可迁移性证据。
 >
@@ -14,7 +14,7 @@
 
 ## 结论摘要
 
-二十三个项目的专项笔记共归并出 **105 个产品功能族**，另整理 **22 个机制贡献族**。产品族覆盖角色与长期认知、会话连续性、生成式输出、外部执行体与应用协作、Agent 运行时、模型调度及对话交付等方向。应用界面基础设施和仓库分布主要反映实现质量与工程边界，不转化为产品特色分。
+二十四个项目的专项笔记共归并出 **106 个产品功能族**，另整理 **22 个机制贡献族**。产品族覆盖角色与长期认知、会话连续性、生成式输出、外部执行体与应用协作、Agent 运行时、模型调度及对话交付等方向。应用界面基础设施和仓库分布主要反映实现质量与工程边界，不转化为产品特色分。
 
 > 覆盖说明：全部计分项均已达到静态源码意义上的 `主链确认`，但大量能力尚未运行验证。`入口确认`、外部依赖和声明不符项不计分；默认关闭的已确认能力仍可计入，但在理由中保留边界。
 
@@ -108,8 +108,9 @@
 | 19 | Risuai | 1 | 4 | 5 | 6 | 模型指令标签驱动的角色媒体、多后端结构保留翻译、批量发送流水线、实时房间共享与 Risu Hub 角色市场 |
 | 20 | VCPMobile | 2 | 0 | 2 | 4 | 远端日记知识工作区与可治理的手机设备工具节点 |
 | 21 | NextChat | 0 | 3 | 3 | 3 | 轻量 fork、opaque-origin Artifact 与固定模板对话分享 |
-| 22 | OpenClaw | 0 | 0 | 0 | 0 | 外部主体显式准入与第三方扩展分发信任治理；差异化均属机制，按机制单列不并入产品分 |
-| 23 | Manifold Desktop | 0 | 0 | 0 | 0 | 当前作为未闭合聊天主链的下限样本 |
+| 22 | Octopus-SI-OS | 1 | 0 | 1 | 2 | 以可验证、可恢复的制品证据推进持续目标下的检查点 |
+| 23 | OpenClaw | 0 | 0 | 0 | 0 | 外部主体显式准入与第三方扩展分发信任治理；差异化均属机制，按机制单列不并入产品分 |
+| 24 | Manifold Desktop | 0 | 0 | 0 | 0 | 当前作为未闭合聊天主链的下限样本 |
 
 排序先看产品特色点，再看主贡献数和覆盖功能族。分数相近的项目，能力构成仍可能差别很大：DeepChat 偏向可观测 Agent 会话，VCPChat 偏向消息与桌面运行时，选型时要结合使用场景。本轮 AstrBot 与 Codex 同分且主贡献、覆盖族数相同，差别在形态：前者以跨 IM 平台事件为单位，后者以终端编码闭环和 headless 事件契约为主。
 
@@ -233,6 +234,7 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | F99 | 异构外部 Agent runtime 的发现、托管与会话续接 | LobeHub | DeepChat、Cherry Studio | LobeHub 统一多种 CLI/平台任务的发现、原生会话、工作目录、事件投影、干预与取消；DeepChat 补 ACP runtime 安装和会话，Cherry Studio 补 Claude Agent SDK 会话与工作区 |
 | F100 | 业务应用账号连接、作用域与逐动作治理 | LobeHub | - | Connector/Composio 把外部账号、凭据、工具目录和 `auto / needs_approval / disabled` 权限组织成可持久协作对象，不是普通 MCP 或单次 API 调用 |
 | F107 | Agent 自检查、定义和管理自身插件运行时 | DeepSeek Harness | - | 模型可查询当前 Cordis 服务目录，定义 host/browser 插件包并在同一进程运行、停止或删除；定义仅会话可见且重启即失，Node vm 明确不是安全边界，但从检查到删除的主链完整 |
+| F114 | 以可重放制品证据推进检查点 | Octopus-SI-OS | - | 用户为持续目标下的 run 声明必需证据；验证结果与具体到达配对，满足同代要求才推进下游，重启可依据账本补记转交 |
 
 ### 渠道、模型调度与评估
 
@@ -321,6 +323,7 @@ AstrBot、Codex、DeepSeek Harness、OpenCode、OpenOcta、Pi、VCPToolBox 本�
 - [VCPMobile 已调查能力汇总](已调查能力汇总/VCPMobile-已调查能力汇总.md)
 - [DeepSeek Harness 已调查能力汇总](已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md)
 - [VCP-Disco-Elysium-Mod（公开第三方思维簇模组）](https://github.com/biyuqingtan-lab/VCP-Disco-Elysium-Mod)
+- [Octopus-SI-OS 独特功能调查笔记](独特功能/Octopus-SI-OS-独特功能调查笔记.md)
 - [Agent 角色横向对比](Agent角色/Agent角色横向对比.md)
 - [Agent 工具横向对比](Agent工具/Agent工具横向对比.md)
 - [会话与消息管理横向对比](会话与消息管理/会话与消息管理横向对比.md)

@@ -1,10 +1,10 @@
 # 主动 Agent 与后台任务横向对比
 
-> 对比对象：VCPChat、VCPToolBox、Hermes Agent、Open WebUI、LobeHub、AstrBot、OpenClaw、RikkaHub
+> 对比对象：VCPChat、VCPToolBox、Hermes Agent、Open WebUI、LobeHub、AstrBot、OpenClaw、RikkaHub、Octopus-SI-OS
 >
-> 对比更新日期：2026-11-05
+> 对比更新日期：2026-11-23
 >
-> 依据：同目录八份单项目调查笔记；调查更新日期、代码快照和静态确认范围以各篇元数据为准，未运行真实调度、模型或平台投递
+> 依据：同目录九份单项目调查笔记；调查更新日期、代码快照和静态确认范围以各篇元数据为准，未运行真实调度、模型或平台投递
 >
 > 对比方法：先按运行对象是否隔离、触发来源和结果归属划分运行形态，再比较状态权威、并发、取消、失败和恢复；不按定时器名称、模型能力或任务数量排名
 >
@@ -14,7 +14,7 @@
 
 ## 结论摘要
 
-八个样本均已确认至少一条主动运行主链，工作单元各异。RikkaHub 的回合后记忆整理符合条件唤醒：它有独立模型循环、运行状态和记忆写回，用户日程与系统级定时唤醒仍未在其已查范围找到。Hermes、Open WebUI、LobeHub、VCPToolBox 与 OpenClaw 都有独立日程或任务对象；VCPChat、Hermes、AstrBot 与 OpenClaw 还能把触发重新接入既有会话；VCPToolBox、Open WebUI 与 AstrBot 另有邮件、日历或群聊等条件唤醒，OpenClaw 另有 hook/webhook 外部事件唤醒。比较时，触发脱离用户回合是共同条件；耐久性、取消能力与结果可见性需按各样本分别比较。
+九个样本均已确认至少一条主动运行主链，工作单元各异。RikkaHub 的回合后记忆整理符合条件唤醒：它有独立模型循环、运行状态和记忆写回，用户日程与系统级定时唤醒仍未在其已查范围找到。Hermes、Open WebUI、LobeHub、VCPToolBox 与 OpenClaw 都有独立日程或任务对象；VCPChat、Hermes、AstrBot 与 OpenClaw 还能把触发重新接入既有会话；VCPToolBox、Open WebUI 与 AstrBot 另有邮件、日历或群聊等条件唤醒，OpenClaw 另有 hook/webhook 外部事件唤醒。比较时，触发脱离用户回合是共同条件；耐久性、取消能力与结果可见性需按各样本分别比较。
 
 隔离日程运行可比较持久认领与结果交付。Hermes 保存 profile 级执行账本，LobeHub 保存任务、运行话题和 Brief，VCPToolBox 保存任务定义与派发历史；OpenClaw 以日程 receipt 管理运行权威，另持久化日程历史。
 
@@ -48,7 +48,8 @@
   |- AstrBot: background tool or handoff -> follow-up Agent turn
   |- VCPChat: 桌宠闲时条件 -> 旁路生成 -> 闲聊话题与气泡
   |- RikkaHub: 回合后空闲/轮数/生命周期 -> 独立整理 -> 记忆文件与结果
-  `- OpenClaw: hook/webhook -> 一次性 cron run 或 wake -> heartbeat/isolated run
+  |- OpenClaw: hook/webhook -> 一次性 cron run 或 wake -> heartbeat/isolated run
+  `- Octopus-SI-OS: 账本活动进入静默期 -> 时钟制品 -> 已绑定 Task 续作
 ```
 
 同一项目可落入多个分型。例如 Hermes 同时具有会话 heartbeat 与隔离 cron；VCPToolBox 的邮件投递不是 TaskAssistant 的任务记录；AstrBot 的后台工具有运行 ID，却没有可恢复的持久任务对象。OpenClaw 的分型差异由 sessionTarget 决定：同一份 cron 定义既可回主会话（main）也可走独立 run session（isolated/current），heartbeat 的调度与状态判断分布在 auto-reply 主题模块与 gateway state owner 两处。
@@ -65,6 +66,7 @@
 | [AstrBot](AstrBot-主动Agent与后台任务调查笔记.md) | 会话内 cron、进程内后台工作 | 数据库定义和最近派发状态；后台工具为内存协程 | 两者均排队唤醒普通流水线，回复回原会话；dispatched 只证明入队 | cron 启动重装，错过触发的实况未确认；后台任务无持久查询或恢复链 |
 | [OpenClaw](OpenClaw-主动Agent与后台任务调查笔记.md) | 隔离日程、会话续作、事件唤醒、后台进程与子 Agent | cron 定义/receipt/日程历史、子 Agent 与更新账本分别持久化；后台进程由 registry 托管 | main 回主会话，其他目标走独立 run session；经 durable channel 或 requester wake 交付 | cron 有 owner fence 与有界补跑，子 Agent 有恢复链；后台进程部分 durable 句柄的重启接管尚未下钻 |
 | [RikkaHub](RikkaHub-主动Agent与后台任务调查笔记.md) | 回合后记忆维护的条件唤醒 | 内存调度与运行状态；记忆文件、整理进度与历史落库 | 独立模型循环写记忆库，界面显示改动、耗时与错误 | 启动按数据库进度重建待整理列表；进程被杀期间无系统唤醒，聊天 Job 本身不恢复 |
+| Octopus-SI-OS | 条件唤醒、同一 Task 续作 | 时钟私有状态记录触发进度；run 文件与账本支撑任务、回合和投递投影 | 时钟交付输入，Provider 推进模型回合；Triggers 与 Tasks 分别显示投递和运行结果 | 账本准入序号配合消费水位补交或补记；回合失败与时钟补发分开 |
 
 ## 调度、并发与控制
 
@@ -78,6 +80,7 @@
 | AstrBot | APScheduler 注册有五分钟宽限，未确认跨副本锁；群聊列表共享、私聊按创建者过滤 | 删除仅取消 cron 派发阶段；会话停止信号可取消后台工具并挡迟到唤醒 | Agent 回合失败不回写 cron 行；一次性任务派发后删除，失败无内置重试；后台任务不恢复 |
 | OpenClaw | cron 默认并发八项；marker、receipt 和配置 revision 分别约束本进程、跨进程及旧定义；heartbeat 同目标单运行 | 禁用/删除/编辑请求取消真实 controller；超时向 Agent 传播 abort，后台进程经 supervisor 或 durable 句柄取消 | cron 退避及阈值停用，启动按失主 receipt 恢复并有界补跑；子 Agent 和消息有持久交付链，进程接管需按执行模式另查 |
 | RikkaHub | 自动记忆整理默认开启；按记忆库互斥，回合后由空闲、轮数或生命周期触发 | 关闭自动整理后只积累待办，供手动消费；运行中统一取消入口未在本篇确认 | 自动失败不立即重试，留待后续回合或手动处理；重启重建待办，不接管旧模型循环 |
+| Octopus-SI-OS | 静默期到期；按合格活动序号消费，忙碌检查读 run 文件 | 可停 Provider 回合、关闭后续触发或归档任务，三条路径分离 | 时钟进程可退避重启；账本用于补记准入，重叠触发的实际时序待实测 |
 
 取消需按 owner 分层理解：Hermes 与 OpenClaw 已追到执行取消信号，AstrBot 可取消已登记后台任务并挡住迟到唤醒，LobeHub 删除会请求关联运行中断；这些静态接线仍需按真实模型、工具与进程观察完成情况。停止未来派发、请求中断和确认执行终止是三种状态。
 
@@ -108,3 +111,4 @@
 - [AstrBot 单项目笔记](AstrBot-主动Agent与后台任务调查笔记.md)：active-agent cron 与进程内后台工具。
 - [OpenClaw 单项目笔记](OpenClaw-主动Agent与后台任务调查笔记.md)：cron、heartbeat、hooks、后台 exec、detached subagent 与 durable delivery。
 - [RikkaHub 单项目笔记](RikkaHub-主动Agent与后台任务调查笔记.md)：回合后记忆整理的条件唤醒、运行与待办恢复；会话和媒体任务的后台保活边界。
+- [Octopus-SI-OS 单项目笔记](Octopus-SI-OS-主动Agent与后台任务调查笔记.md)：空闲触发、同一 Task 续作与持久交付。

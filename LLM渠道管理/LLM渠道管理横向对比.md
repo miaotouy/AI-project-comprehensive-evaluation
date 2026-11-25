@@ -1,10 +1,10 @@
 # LLM 渠道管理横向对比
 
-> 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、OpenClaw、RikkaHub、Codex、OpenOcta
+> 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-11-05
+> 对比更新日期：2026-11-23
 >
-> 依据：同目录二十四份源码调查笔记及各自代码快照；笔记更新日期与代码提交日期分别记录，以单篇元数据为准。来源索引见文末，OpenClaw 依据 [OpenClaw LLM 渠道管理调查笔记](OpenClaw-LLM渠道管理调查笔记.md)
+> 依据：同目录二十五份源码调查笔记及各自代码快照；笔记更新日期与代码提交日期分别记录，以单篇元数据为准。来源索引见文末，OpenClaw 依据 [OpenClaw LLM 渠道管理调查笔记](OpenClaw-LLM渠道管理调查笔记.md)
 >
 > 对比方法：统一比较渠道数据模型、配置生命周期与管理入口、协议适配、SDK 使用与请求组装、模型目录、多 Key、重试与故障转移、凭据、备份、检测和可观测性；未运行跨项目 benchmark
 >
@@ -14,7 +14,7 @@
 
 ## 结论摘要
 
-二十四个项目表面上都有 Provider、模型和 API Key 设置，实际承担的职责并不相同。AIO Hub、Cherry Studio、DeepChat、Dify、LobeHub 和 Open WebUI 把连接或 Provider 作为稳定实体；Chatbox、NextChat、Pi 与 OpenCode 以代码注册表加用户覆盖组织渠道；AstrBot 按“来源 + 能力实例”拆分；Jan 将远程 Provider 与本地推理引擎统一到本地 router；Hermes Agent 以声明式 Profile、端点配置和凭据池运行；SillyTavern 保存整套 Connection Profile；VCPChat 与 VCPMobile 都是单网关客户端，VCPToolBox 是单上游编排层；Risuai 把渠道摊薄到模型条目加全局设置字段，没有独立渠道实体；OpenClaw 以 Provider 名、协议注册表与模型目录/凭据快照表达渠道，同样没有用户可管理的渠道实例；Codex 把渠道写成配置文件里的 Provider 表并收敛到 Responses 单一协议，OpenOcta 用单 Endpoint 的 provider 条目表达渠道，两者也没有独立渠道实例。因而，“支持多少 Provider”统计的是可配置的 Provider 条目数量；多实例、故障转移与凭据治理能力需分别看渠道实体、失败切换链路和凭据存储的组织方式。
+这些样本表面上都有 Provider、模型和 API Key 设置，实际承担的职责并不相同。AIO Hub、Cherry Studio、DeepChat、Dify、LobeHub 和 Open WebUI 把连接或 Provider 作为稳定实体；Chatbox、NextChat、Pi 与 OpenCode 以代码注册表加用户覆盖组织渠道；AstrBot 按“来源 + 能力实例”拆分；Jan 将远程 Provider 与本地推理引擎统一到本地 router；Hermes Agent 以声明式 Profile、端点配置和凭据池运行；SillyTavern 保存整套 Connection Profile；VCPChat 与 VCPMobile 都是单网关客户端，VCPToolBox 是单上游编排层；Risuai 把渠道摊薄到模型条目加全局设置字段，没有独立渠道实体；OpenClaw 以 Provider 名、协议注册表与模型目录/凭据快照表达渠道，同样没有用户可管理的渠道实例；Codex 把渠道写成配置文件里的 Provider 表并收敛到 Responses 单一协议，OpenOcta 用单 Endpoint 的 provider 条目表达渠道，两者也没有独立渠道实例。因而，“支持多少 Provider”统计的是可配置的 Provider 条目数量；多实例、故障转移与凭据治理能力需分别看渠道实体、失败切换链路和凭据存储的组织方式。
 
 横向核验后的主要结论如下：
 
@@ -42,7 +42,7 @@
 - **成本、延迟和配额数据普遍没有进入调度。** 模型定价、连接延迟、NewAPI 监控或批量检测即使存在，也主要用于展示和人工判断，不直接决定下一次请求走哪条渠道。
 - **凭据保护差异明显。** LobeHub 对数据库 Provider 凭据做 AES-GCM 加密；Jan 与 Manifold Desktop 分别使用 OS keyring 和 Windows Credential Manager。Hermes Agent 以 `.env`/`auth.json` 分层存储并在日志、UI、备份和子进程环境中脱敏，但底层文件不是密文库。其余多项目仍有明文配置或客户端持久化边界。备份是否包含 Key 必须单独核对。
 - **SDK 使用分三类：AI SDK 统一抽象、官方 SDK 直用、自研协议实现。** 凡项目级重试与 SDK 重试并存的项目都显式分权——Chatbox、Cherry Studio 与 DeepSeek Harness 关闭 SDK 内层 retry，Pi 镜像官方 SDK 判定；SDK 只承担协议层，渠道决策、Key 选择与平台传输都在 SDK 之外。
-- **不适合给二十四个项目排一个总名次。** 桌面多模型客户端、服务端 Agent 平台、IM 机器人、角色扮演前端、单网关客户端、AI 中间层和终端编码 Agent 面对的管理边界不同。更有用的比较是判断能力位于哪一层，以及失败时是否真的改变 Provider、URL、Key 或模型。
+- **不适合给这些样本排一个总名次。** 桌面多模型客户端、服务端 Agent 平台、IM 机器人、角色扮演前端、单网关客户端、AI 中间层和终端编码 Agent 面对的管理边界不同。更有用的比较是判断能力位于哪一层，以及失败时是否真的改变 Provider、URL、Key 或模型。
 
 AstrBot 的 SSYCloud 与 MiraRouter 接入、默认 `astrbot/<version>` User-Agent、元数据备用端点与推理强度预设，继续落在来源实例、模型目录和请求预设三层；Local Agent 的默认聊天模型改由 `agent_runner.config.model.provider_id` 解析，为空才回退实例列表；Cherry Studio 则补充了 DeepSeek V4 的路由与图像目录，并让 Pi/DeepSeek Harness 的模型选择经过独立兼容性解析。渠道目录、运行时可选模型和实际请求协议应分开比较。
 
@@ -74,6 +74,7 @@ AstrBot 的 SSYCloud 与 MiraRouter 接入、默认 `astrbot/<version>` User-Age
 | RikkaHub | `ProviderSetting` 实例（OpenAI/Google/Claude 三个密封子类） | 模型对象 Uuid `model.id` + 所属渠道（可 `providerOverwrite`） | 渠道 Key 字段拆分做 LRU 轮询 / 当前请求不换 | 应用层 `IOException` 最多 3 次（可全局关闭） | 无 | DataStore 单键 JSON 明文，随二维码/备份/请求日志外流 |
 | Codex | 配置文件中的 Provider 定义 + 六个内置 ID | provider ID + 模型 slug（目录独立于 Provider） | 单凭据 / 不换 | HTTP 重试预算默认 4（含首发最多 5 次）+ 流式重连 5 次 + 401 刷新重放 | 无；仅同一 Provider 内 WebSocket→HTTP 回退 | `auth.json` 明文（0600），可选 keyring |
 | OpenOcta | `models.providers` 的 provider 条目 | `provider/modelId`，裸名默认 anthropic | 单 Key / 不换 | 无重试层 | 无；`fallbacks` 只有 schema | 状态目录 `openocta.json` 明文（0600） |
+| Octopus-SI-OS | 已安装 Provider 接口；任务专属接口复用源连接 | 目录 slug 与上游 Model ID 分开 | Custom 路径单 Key，未见轮换 | 同连接多层重试；运行预算来自接口策略 | Custom 路径未见跨渠道接管 | 按源接口保存明文私有环境 JSON；Unix 所有者权限检查 |
 
 矩阵中的“重试次数”沿用各项目自己的配置语义，横向比较需区分总尝试数、失败重试次数与流式重连预算这几类口径。Chatbox 计总 attempt，LobeHub 配置 retry 次数，VCPToolBox 的 `ApiRetries` 表示总尝试数；AIO Hub 的渠道层不重试，重试在聊天应用层（默认最多 2 次、可配置间隔与模式）并重新选 Key；Pi、OpenCode、AstrBot 与 Hermes Agent 还各自叠加多层重试；Risuai 的 `requestRetrys` 是同一模型内的最多重试次数，fallback 候选链推进会整体重发请求。Hermes Agent 的静态 fallback 链是本次确认最完整的跨 Provider/端点通用链路，Risuai 的模型 fallback 候选链也能沿用户配置的模型 ID 跨 Provider 切换，但两者都不是按实时健康动态选择。Codex 的 4 是重试预算而非总尝试数，流式重连另有一套预算；OpenOcta 的矩阵值表示没有重试层，而不是重试次数为零。
 
@@ -302,6 +303,7 @@ Cherry Studio 的 Endpoint Type、AIO Hub 的 `customEndpoints` 和 VCPToolBox �
 | RikkaHub | 自研三协议 provider 实现（`ai/` 模块）+ OkHttp SSE | 协议请求体、Header 与流式解析由各协议实现负责 | 多 Key 轮询、应用层重试、模型→渠道线性查找、连接测试与余额查询 |
 | Codex | 自研 `codex-api` Responses 客户端（另有 WebSocket 传输） | 请求体编码、SSE/WS 事件解析与认证 Header 注入 | Provider 合并、凭据解析、重试预算、流重连与传输回退 |
 | OpenOcta | eino-ext 的 Anthropic claude 组件与 OpenAI 组件 | 协议请求体、鉴权与流式；Eino 迭代器转成会话事件 | 引用解析、会话运行时池、上下文窗口预算；组装只传 Key、模型、baseUrl 与最大输出 |
+| Octopus-SI-OS | 通用 HTTP 路径复用 Codex app-server 与本机 OpenCodex 桥 | 桥做上游 Chat Completions 转换，响应转回回合事件 | 任务接口、模型授权、制品准入、投影由 Octopus 管理 |
 
 请求构造层决定协议兼容面与流式词汇的归属。自研实现的协议覆盖同样可以很宽：SillyTavern 的 26 个 Chat Completion source 与 Risuai 的 24 个 LLMFormat 分支都是自研，覆盖面反而最宽；官方 SDK 直用者获得协议兼容与原生错误类型，却要在 SDK 之外叠加重试与 Key 逻辑；AI SDK 使用者把协议差异压缩进 provider 抽象，代价是协议行为受 SDK 版本约束。
 
@@ -323,7 +325,7 @@ SDK 依赖的固定方式影响渠道层的升级一致性。OpenCode 对未收�
 
 ## 模型目录与元数据
 
-模型目录在二十四个项目中承担三种不同职责：发现可用模型、补充展示与能力信息、决定运行时请求行为。
+模型目录在这些样本中承担三种不同职责：发现可用模型、补充展示与能力信息、决定运行时请求行为。
 
 | 项目 | 主要来源 | 模型归属 | 元数据对运行时的作用 |
 |---|---|---|---|
@@ -457,7 +459,7 @@ Hermes Agent 覆盖第 1、2、3、4、5 项的较大部分：fallback 候选显
 
 ## 路由依据：显式绑定仍是主流
 
-二十四个项目的普通聊天大多采用显式绑定：用户或 Agent 先选定 Provider 或网关模型，运行时据此调用。Dify 由应用或节点预设模型引用并在 tenant 侧解析。Hermes Agent 会在错误后按预配置链推进，AstrBot 有少量按能力/空输出触发的 fallback，Open WebUI 的 Ollama 会在请求前随机选同名模型后端，Risuai 的模型 fallback 链也由用户按任务模式静态配置；这些例外仍不以实时成本、延迟和持续健康数据动态选路。
+这些样本的普通聊天大多采用显式绑定：用户或 Agent 先选定 Provider 或网关模型，运行时据此调用。Dify 由应用或节点预设模型引用并在 tenant 侧解析。Hermes Agent 会在错误后按预配置链推进，AstrBot 有少量按能力/空输出触发的 fallback，Open WebUI 的 Ollama 会在请求前随机选同名模型后端，Risuai 的模型 fallback 链也由用户按任务模式静态配置；这些例外仍不以实时成本、延迟和持续健康数据动态选路。
 
 | 路由依据 | 已确认项目 | 实际作用 |
 |---|---|---|
@@ -564,6 +566,7 @@ VCPChat 的 temp、回读校验、旧文件备份和原子替换提高了配置�
 | RikkaHub | 详情页三段式连接测试（非流式/流式/假工具，走真实实现与真实调用） | 请求日志、token 用量、OpenAI 余额、错误信息；未找到花费/价格/延迟聚合 | 无 |
 | Codex | `codex doctor` 的认证检查与 `/models`、基础 URL 可达性探测；`codex debug models` 打印目录 | 限流窗口与 credits 快照、token 用量、请求 span 只带模型与传输类型 | 无；doctor 是一次性诊断，不形成健康状态 |
 | OpenOcta | 无渠道级测试；只有内嵌模型的“测试对话” | `token_usage` JSONL 与 usage 聚合（provider 字段为空、cost 通常为零）、CozeLoop 默认开启并导出输入输出 | 无；上游 429 不转成冷却状态 |
+| Octopus-SI-OS | Applications 检查必填值与配置冲突；桥健康检查确认本机就绪 | 真实回合另有错误、用量与状态投影 | 应用配置状态未探测远端模型可用性 |
 
 检测覆盖面最丰富的是 AIO Hub、Cherry Studio 和 VCPToolBox，但三者的用途不同。AIO Hub 的 Key 请求结果会进入局部状态；Cherry Studio 的逐模型、逐 Key 检测适合人工诊断；VCPToolBox 能分别验证目录、真实生成和语义路由。后两者的结果仍不改变下一次生产请求。
 
@@ -643,7 +646,7 @@ OpenOcta 把渠道压到一个 provider 条目，配置、凭据和模型清单�
 
 ## 组合式参考架构
 
-二十四个项目没有提供一套完整答案，但可以组合出一条较清楚的实现路径：
+这些样本没有提供一套完整答案，但可以组合出一条较清楚的实现路径：
 
 1. **渠道实体采用 Cherry Studio/AIO Hub 的稳定实例 ID。** Provider 预设与用户实例分离，模型身份始终包含渠道 ID。
 2. **协议选择采用 Cherry Studio 的 Endpoint Type + Adapter Family 或 LobeHub 的显式 SDK Type。** 不从 URL 猜协议，也不把多 Endpoint 宣称为容灾。
@@ -711,7 +714,7 @@ OpenOcta 把渠道压到一个 provider 条目，配置、凭据和模型清单�
 
 ## 横向结论
 
-二十四个项目大体展示了九条清晰路线：
+现有样本可以按以下实现路线比较：
 
 1. AIO Hub、Cherry Studio、DeepChat、LobeHub 和 Open WebUI 在应用内建立稳定 Provider/连接实体，差别集中在实例模型、多 Key、限流、重试和凭据保护；
 2. SillyTavern 用活动设置和 Profile 服务于完整创作环境切换，渠道自动化让位于兼容性和用户控制；
@@ -729,7 +732,7 @@ Codex 与 OpenOcta 不再通过实体或覆盖层管理渠道：前者是配置�
 
 如果只比较“配置多少 Provider”，会错过真正影响可靠性和安全性的边界。更有效的审查顺序是：先确定运行时实际选中的 URL、凭据、协议和模型，再跟踪错误发生后其中哪一项会改变，最后核对失败状态能否跨请求保存、何时恢复，以及这些过程是否留下可解释记录。
 
-在本次代码快照中，Hermes Agent 的静态跨端点 fallback 链最完整，Dify 的 tenant 级凭据加密与同模型多 Key 冷却、AIO Hub 的本地 Key 健康状态、Jan 的请求内 Key 链、Cherry Studio 的 Provider/Endpoint 数据模型、LobeHub 的静态加密与可观察重试、Open WebUI 的连接行模型、VCPToolBox 的模型编排和 OpenCode 的目录/凭据组装各有清晰边界。Risuai 的“模型 ID 即渠道 + 全局活动设置”形态则是渠道实体较薄的样本，OpenOcta 用单文件里的一个 provider 条目保留最小实体，VCPMobile 则是单网关移动客户端。持续健康感知的跨 Provider 调度、成本/延迟路由和一致的凭据备份恢复，仍是二十四个项目共同未闭合的部分。
+在本次代码快照中，Hermes Agent 的静态跨端点 fallback 链最完整，Dify 的 tenant 级凭据加密与同模型多 Key 冷却、AIO Hub 的本地 Key 健康状态、Jan 的请求内 Key 链、Cherry Studio 的 Provider/Endpoint 数据模型、LobeHub 的静态加密与可观察重试、Open WebUI 的连接行模型、VCPToolBox 的模型编排和 OpenCode 的目录/凭据组装各有清晰边界。Risuai 的“模型 ID 即渠道 + 全局活动设置”形态则是渠道实体较薄的样本，OpenOcta 用单文件里的一个 provider 条目保留最小实体，VCPMobile 则是单网关移动客户端。持续健康感知的跨 Provider 调度、成本/延迟路由和一致的凭据备份恢复，在已对照的主链中仍缺少完整案例。
 
 ## 依据与范围
 
@@ -757,5 +760,6 @@ Codex 与 OpenOcta 不再通过实体或覆盖层管理渠道：前者是配置�
 - [RikkaHub LLM 渠道管理调查笔记](RikkaHub-LLM渠道管理调查笔记.md)
 - [Codex LLM 渠道管理调查笔记](Codex-LLM渠道管理调查笔记.md)
 - [OpenOcta LLM 渠道管理调查笔记](OpenOcta-LLM渠道管理调查笔记.md)
+- [Octopus-SI-OS LLM 渠道管理调查笔记](Octopus-SI-OS-LLM渠道管理调查笔记.md)
 
 本文只比较上述笔记记录的代码快照，不把 README 宣称、未接线模块、框架扩展点、托管版私有配置或外部聚合网关能力直接计入当前实现。未运行真实账号下的限流、断网、重复计费、跨平台凭据读取和恢复演练；涉及这些行为的结论以源码可确认边界为限。

@@ -1,10 +1,10 @@
 # Agent 工具横向调查与对比
 
-> 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、OpenClaw、RikkaHub、Codex、OpenOcta
+> 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-11-10
+> 对比更新日期：2026-11-23
 >
-> 依据：下表 24 篇单项目笔记及其代码快照；调查日期按各篇元数据区分，采用截至 2026-11-10 的静态证据。源码版本与证据核对日期分别记录，未做运行验证
+> 依据：下表 25 篇单项目笔记及各自代码快照；调查日期与源码版本以各篇元数据为准，证据来自静态源码走读
 >
 > 对比方法：只读源码、类型定义、注册表、执行器、调用入口和单项目调查笔记，逐项核对实现
 >
@@ -40,6 +40,7 @@
 | RikkaHub | [RikkaHub-Agent工具调查笔记.md](RikkaHub-Agent工具调查笔记.md) | 334 | `master` | `903e058b9361bff71d0b79f4ef2d8ac23d6597e6` |
 | Codex | [Codex-Agent工具调查笔记.md](Codex-Agent工具调查笔记.md) | 428 | `main` | `021fccb046508938c4754982efccfb51d6e8356e` |
 | OpenOcta | [OpenOcta-Agent工具调查笔记.md](OpenOcta-Agent工具调查笔记.md) | 265 | `main` | `0c7dac2284211facdfc813166fe648d093153bb6` |
+| Octopus-SI-OS | [Octopus-SI-OS-Agent工具调查笔记.md](Octopus-SI-OS-Agent工具调查笔记.md) | 81 | `main` | `e21d88b6ae536da3f701c9debe73f15807b3fdd6` |
 
 ## 调查方法与比较框架
 
@@ -61,7 +62,7 @@
 
 ## 结论摘要
 
-二十四个项目的差异集中在工具是否真正形成执行闭环、目录如何按会话收窄、编排循环由谁驱动、审批绑定强度和执行域。Manifold Desktop 只完成“发现、注入、展示”；VCPMobile 会执行远端调度的设备工具，但本地没有 LLM 工具循环。这两者不能与其余二十二个具有“LLM -> 工具 -> LLM”执行回环的项目视为同等工具运行时。Dify 是租户服务端运行时：工具由发布应用或 Agent/workflow 配置决定，传统 Agent 串行执行并把结果回注下一轮。其余项目又分为服务端/主进程 Agent 运行时、普通聊天上的工具回环、VCP 文本协议链和本地编码 Agent 等不同形态。可按以下十七条观察：
+这些样本的差异集中在工具是否真正形成执行闭环、目录如何按会话收窄、编排循环由谁驱动、审批绑定强度和执行域。Manifold Desktop 只完成“发现、注入、展示”；VCPMobile 会执行远端调度的设备工具，但本地没有 LLM 工具循环。两者的运行边界与完整的“LLM → 工具 → LLM”执行回环不同。Dify 是租户服务端运行时：工具由发布应用或 Agent/workflow 配置决定，传统 Agent 串行执行并把结果回注下一轮。其余项目又分为服务端/主进程 Agent 运行时、普通聊天上的工具回环、VCP 文本协议链和本地编码 Agent 等不同形态。可按以下十七条观察：
 
 1. **策略层完整但默认放行面大：LobeHub。** LobeHub 的 `humanIntervention` 审批状态机在七个项目中实现最完整，支持四种模式，`always` 档不会被 auto-run 绕过。多数内建工具没有声明该字段，缺省即按 `never` 自动执行，凭证、浏览器、消息与代理四类插件全部零声明。
 2. **三家均有逐次审批：Chatbox、Cherry Studio、DeepChat。** Chatbox 计费与状态变更不可绕过，Windows 无 OS 隔离；Cherry Studio `acceptEdits` 只看首词；DeepChat 绑定会话与参数 hash，MCP 传输未核验。
@@ -249,6 +250,7 @@ OpenOcta 把工具循环交给 Eino ADK 的 DeepAgent 与 Runner，自身负责�
 | RikkaHub | `ChatToolFactory.createTools` 固定七来源：记忆、搜索、本地、会话、工作区、Skill、MCP | 原生 tools 字段（OpenAI 兼容：模型 abilities 含 TOOL 且列表非空）；参数 schema 为自定义对象形态，为空退化为空对象 | 助手记忆与搜索开关、本地工具列表、工作区 shell 状态 READY、已启用 Skill、MCP 服务器启用/助手订阅/单工具开关三重条件；目录每轮现算不缓存 |
 | Codex | 每个 step 由 `build_tool_router` 合并内置分组、MCP 绑定、扩展、线程动态工具与托管 specs | 原生 FunctionCall、CustomToolCall 与 ToolSearchCall；按暴露级别筛出模型可见定义，工具搜索单列入口 | 模型能力与工具搜索支持、feature、MCP 服务器与单工具开关、命名空间 direct-only 名单、第三方工具严格模式 |
 | OpenOcta | 网关装配候选，DeepAgent 提供文件/Shell，toolsearch 按需暴露 | Eino 原生工具调用 | 技能名单只参与目录选择；MCP 非空筛选结果又补回全局启用项，请求资源选择不构成严格白名单 |
+| Octopus-SI-OS | 按运行授权从注册表形成目录，驱动再结合路由和可见性筛选 | Codex 路径使用动态函数定义；调用、结果以制品在驱动与工具房间交付 | 按 run 授权与 checkpoint 绑定收窄，工具房执行前复核 |
 
 工具集稳定性有三种不同做法：AIO Hub 将稳定定义与逐轮动态上下文拆开；Jan 对智能路由结果签名并冻结；Hermes Agent 则不缓存 tools 数组，为维持 system prompt cache 而主动缩小全量工具集。Cherry Studio 的 `exposure` 三态（`user`/`internal`/`disabled`）决定工具是给用户看、仅内部调用，还是硬禁用；Manifold Desktop 虽能注入目录，却不应被误计为可执行工具集。
 
@@ -404,6 +406,7 @@ Chatbox 的 `AppActionApprovalPausedError` 让计费与应用状态变更类操�
 | RikkaHub | Android 应用进程；系统集成经 Android ContentResolver/UsageStatsManager 或事件总线；工作区经 PRoot 沙箱执行命令 | PRoot `--root-id`/`--link2symlink`/`--kill-on-exit` 加 Rootfs 根与最小环境变量；读文件上限 8MB、输出流保留 128KB | 仅 Android；PRoot 与内核伪文件系统挂载未在真机验证 |
 | Codex | 会话绑定的执行环境（本地或远端）；命令走子进程；MCP 按服务器配置的 `environment_id` 选择执行环境 | 审批与沙箱分离，沙箱级别由 `sandboxing` 决策层给出；部分工具另走原生复核 | 未展开平台差异（未调查）；Windows 沙箱级别在沙箱决策中单独选择 |
 | OpenOcta | Gateway 宿主进程；Shell 为当前用户 cmd/sh 子进程；MCP 服务器进程；外部 CLI Agent 进程 | 无容器、命名空间或用户切换；只有写入路径重定向，读取与命令不受限；检查点落状态目录 | Windows 用 `cmd.exe /c` 并把多行折叠为空格，Unix 交给 Eino 后端以 `&&` 连接 |
+| Octopus-SI-OS | 已追踪的文件读取由系统房启动本机工具进程 | 描述符声明权限；进程受限，读取实现再检查规范化路径 | 平台隔离效果未实测 |
 
 Cherry Studio 这一行的"不持有执行本身"是理解它的关键：Claude Code 的 Bash/Read/Write 由 SDK 自带原生二进制执行，Cherry 只能通过禁用列表、`canUseTool` 回调和 hook 去拦，无法在执行点上加沙箱。这与 Chatbox 自己起沙箱进程、LobeHub 自己控制云沙箱是不同的权力位置。
 
@@ -435,6 +438,7 @@ AIO Hub 的路径策略按操作覆盖范围区分：文件工具收集五类路
 | RikkaHub | 文本超过 32KB 且工具集含 `workspace_shell` 时，全文落盘、消息仅留 4KB 预览 | 结果内联写回触发它的助手消息 parts（不建 TOOL 消息），序列化时按工具边界重组为 `tool_calls` 加 `role:"tool"` | 无 |
 | Codex | 按模型信息的字节或 token 截断策略，并预留序列化开销 | FunctionCallOutput、CustomToolCallOutput 与 ToolSearchOutput；失败结果带 `success: false` | 无 |
 | OpenOcta | 聊天层无统一上限，长度控制交给上下文压缩 | transcript 的 `role: toolResult` 加附件块，缺结果的调用补占位 | 无 |
+| Octopus-SI-OS | 文件读取设原始字节上限；Codex 大结果转入预算内投影 | 结果保留关联 ID；裁剪投影附证据 | 普通文件读取的内容随获准结果交付；自动内容脱敏未在该路径确认 |
 
 截断长度控制结果体积，隐私脱敏与信任标记则要看各自的处理代码。OpenClaw 的 MCP 结果带有不可信标记，Hermes 的预算存储层未确认统一标记，VCPToolBox 有可选隐私掩码。Manifold Desktop 未接执行回注，不参与这一维度。
 
