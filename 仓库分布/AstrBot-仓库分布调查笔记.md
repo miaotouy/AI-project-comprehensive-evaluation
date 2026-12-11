@@ -2,48 +2,83 @@
 
 > 调查对象：`https://github.com/AstrBotDevs/AstrBot`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`f926af99ec5f8bd85b64413f8bfad55da76ef73b`（分支：`master`）
+> 代码快照：`85a038657f539b358ca9174d80ce910ae88a316d`（分支：`master`）
 >
-> 调查方式：Git 跟踪文件机械统计，并复核 Python 打包、Dashboard 构建、部署说明与主要目录
+> 调查方式：对照既有笔记与 Git 差异，静态复查当前入口、状态、执行与持久化路径
 >
-> 调查范围：模块、语言、文档、测试和跨平台代码组织；未运行服务与测试
+> 调查范围：Git 跟踪文件统一统计、模块和依赖边界、语言、文档、测试、CI 与跨平台组织；未运行项目构建
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-最新快照（2026-11-04）：Git 跟踪文件 1926 个；可识别源码 1149 文件 / 385408 行；文档 465 文件 / 36052 行；测试 287 文件 / 101839 源码行。主线提交节奏：浅克隆可见 109 天共 496 次，折算 136.5 次/30 天，近 90 天 396 次；更早历史不在统计范围。
-
 ## 结论摘要
 
-AstrBot 是 Python 服务核心与 Vue 管理界面合仓的前后端项目，版本号 4.29.4。`astrbot/core`（127,677 行）与 `dashboard/src`（111,161 行）量级接近；Dashboard 构建产物在 Python 打包时嵌入发行包，两者构成一个部署单元。仓库另含一套容器内运维用的 CLI（`astrbot/cli`，12 文件/1259 行）。
+AstrBot 4.30.4 将 Python 服务、Vue Dashboard、文档站和测试合仓。Python 包要求 3.12 及以上，界面由 pnpm/Vite 构建；服务核心与界面分别持有执行和交互职责。打包依据见 `pyproject.toml` 与 `dashboard/package.json`。
 
-## 统计与模块分布
+当前跟踪文件 **2,174** 个，可识别源码 **1,297** 个、**431,615** 行；文档 **511** 个、**38,551** 行；测试匹配文件 **328** 个、**118,419** 源码行，测试/源码行比约 **27.44%**。
 
-| 指标 | 数量 |
-| --- | ---: |
-| Git 跟踪文件 | 1926 |
-| 可识别源码 | 1149 文件 / 385408 行 |
-| 文档 | 465 文件 / 36052 行 |
-| 测试 | 287 文件 / 101839 源码行 |
+## 统计口径与仓库形态
 
-主要区域为 `astrbot/core`（426 文件/127,677 行）、`dashboard/src`（477/111,161）、测试树（270 文件/99,213）以及随包分发的 `astrbot/dashboard`（72/30,980）。后者使仓库同时保留 Dashboard 源码和面向 Python 包的静态集成层。
+统计使用本目录的 `统计仓库.ps1`，只覆盖当前 Git 跟踪文件，物理行包括空行和注释；文档和测试按类别指南的扩展名及目录规则识别。测试行已包含在全仓源码行中，二者分别观察。
 
-## 语言、文档与测试
+仓库包含一个 Python 项目和单独的 Dashboard 前端包，文档站另有构建配置。生成 API 客户端、前端运行资源和测试夹具保留在全仓口径，语言分布会受到这些资产影响。
 
-Python 265,858 行（69.0%）、Vue 85,577 行（22.2%）、TypeScript 19,419 行（5.0%），其后是 JavaScript 8,314 行、CSS/SCSS 3,323 行与少量 Shell、HTML、PowerShell。
+## 模块分布与依赖方向
 
-文档由 `docs/zh`（131 文件）、`docs/en`（124）和 `changelogs`（212）构成，文档数量较多但约一半是版本记录。
+| 区域 | 可识别源码行 | 职责 |
+|---|---|---|
+| astrbot/core | 145,813 | 平台、事件管线、运行时、Provider、存储、知识库和插件 |
+| dashboard/src | 119,155 | 聊天、管理、交互视图和生成 API 客户端 |
+| astrbot/dashboard | 32,159 | 鉴权 API、schema、业务服务与文件交付 |
+| astrbot/builtin_stars | 4,320 | 内置命令与群聊处理 |
+| tests 一级目录合计 | 113,817 | 后端行为、集成、夹具与协议样例 |
+| dashboard/tests | 4,111 | 前端状态、导航和业务辅助模块测试 |
 
-测试集中在 `tests`：顶层区域 133 个文件、`tests/unit` 103、`tests/test_kook` 21、`tests/fixtures` 10、`tests/agent` 3；Dashboard 扫描到 16 个测试文件。专项测试随近期机制扩展同步增加，覆盖各平台适配器的按钮与富文本、Windows 进程沙箱、Agent Runner 与技能、WebChat 消息分段等。
+Core 将通用 Agent 契约与具体原生运行时分开：前者描述输入、会话、事件与结果，后者持有主/子会话、计算机执行和内置能力；Core 输入输出层负责平台授权与消息交付。目录见 `astrbot/core/agent/` 与 `astrbot/core/astr_agent_runtime/`。
 
-## 跨平台组织与边界
+后端服务层被鉴权 API 调用，前端通过 API 访问业务；插件可注入命令、工具、服务和交互页面，外部平台和模型通过适配器接入。
 
-项目形态是跨操作系统 Python 服务加浏览器 Dashboard。Dashboard 内含桌面壳桥接（窗口内 `window.astrbotDesktop`、`window.astrbotAppUpdater`）与 macOS 原生窗口 chrome 适配（隐藏标题栏、vibrancy 侧栏），桌面客户端本体不在本仓。README 给出 macOS、Linux/Arch 和 Docker 路径（`README.md:80-128`）；Python 依赖包含 Windows 条件项（`pywin32`）与 Windows AppContainer 沙箱支持，平台差异落在安装、服务运行与本地执行权限层，前端共享同一 Web 构建。CLI 既用于本机也在容器镜像中提供，用于安装、配置与密码重置。本次未在各系统启动验证。
+## 语言与运行时
+
+| 语言 | 文件数 | 物理行 | 源码行占比 |
+|---|---|---|---|
+| Python | 892 | 300,738 | 69.68% |
+| Vue | 221 | 93,647 | 21.70% |
+| TypeScript | 87 | 21,402 | 4.96% |
+| JavaScript | 55 | 10,415 | 2.41% |
+| CSS | 10 | 1,443 | 0.33% |
+| HTML | 7 | 1,298 | 0.30% |
+| SCSS | 17 | 1,034 | 0.24% |
+| Shell | 5 | 959 | 0.22% |
+| PowerShell | 2 | 662 | 0.15% |
+| SQL | 1 | 17 | 0.00% |
+
+Python 承担服务、平台与执行；Vue/TypeScript 承担界面和 API 消费；Shell/PowerShell 承担安装与部署。源码行分布反映物理组织，工程复杂度需结合模块职责阅读。
+
+## 文档、测试与工程配套
+
+文档站有中英文两套内容，分别为 128 与 124 个文档文件，更新记录 222 个；介绍、部署、使用、插件开发和协议说明分散在根目录与 docs。翻译副本按物理文件计数，独立主题数量另行判断。
+
+测试集中在 tests、tests/unit 和 dashboard/tests，覆盖 Agent、会话、事件存储、Provider、插件、沙箱、上传与知识库等行为。测试目录还包含平台样例和夹具，识别文件数覆盖测试资源。
+
+后端 CI 由 `.github/workflows/tests.yml` 依据变更选择相关测试或全量分支，选择脚本为 `scripts/select_tests.py`；前端由 `.github/workflows/dashboard-ci.yml` 处理构建与相关检查。容器、文档和发布有各自 workflow，未执行这些任务。
+
+## 跨平台与发布组织
+
+主要产品表面是浏览器和服务端，通过适配器对接 IM。安装脚本区分 Windows 与 Unix，Docker/Kubernetes 提供部署形态；Local 进程隔离区分 Linux、macOS 和 Windows 后端。前端检测外部桌面宿主的主题接口，原生宿主实现另属其运行环境。
+
+服务声明 Python 3.12 及以上，源码也使用相应语法；仓库开发说明中仍有 Python 3.10+ 的兼容提示，打包与当前代码消费以 `pyproject.toml:requires-python` 为依据。
+
+## 历史节奏、取舍与未验证事项
+
+本地为浅克隆，可见主线 795 次提交，时间范围 2026-07-18 至 2026-12-11；按脚本 146 天口径折算 163.36 次/30 天。浅克隆之前的历史超出统计范围。按提交者日期固定统计 2026-09-12 至 2026-12-11，近 90 天主线提交 554 次。
+
+合仓使平台、执行、API 和界面契约可同步演进，跨平台后端和外部服务仍各有维护边界。未运行服务、安装器、文档构建、前端构建或测试，发布产物与平台行为需目标环境观察。
 
 ## 关键源码索引
 
-- `pyproject.toml:89-137`：Python 依赖、CLI 入口与 Dashboard 构建嵌入钩子（`scripts/hatch_build.py`）
-- `dashboard/package.json:6-16`：Vue Dashboard 构建、图标字体子集与 i18n 键校验入口
-- `astrbot/cli/`：容器内与本地运维 CLI
-- `astrbot/core/`、`tests/`：服务核心与主要测试树
+- `pyproject.toml`：Python 打包、依赖与运行要求。
+- `dashboard/package.json`：前端构建与 API 生成。
+- `astrbot/core/initial_loader.py`：初始化装配。
+- `astrbot/core/db/migration/`：数据迁移。

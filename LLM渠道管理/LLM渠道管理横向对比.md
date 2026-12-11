@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-12-10
+> 对比更新日期：2026-12-11
 >
 > 依据：同目录二十五份源码调查笔记及各自代码快照；笔记更新日期与代码提交日期分别记录，以单篇元数据为准。来源索引见文末，OpenClaw 依据 [OpenClaw LLM 渠道管理调查笔记](OpenClaw-LLM渠道管理调查笔记.md)
 >
@@ -33,7 +33,7 @@
 - **OpenOcta 是声明式单 Endpoint 渠道的样本。** 渠道是 `models.providers` 的一个键，单 `baseUrl`、单 `apiKey` 加手填模型数组，适配只有 Anthropic Messages 与 OpenAI 兼容两条路径。没有重试层、多 Key 或 `/models` 拉取；配置里声明的 fallback 与 cooldown 没有执行代码。上游凭据与配置同文件明文，配置读取接口和模型可调用的配置工具都会返回原始值。
 - **DeepSeek Harness 以适配器注册键表达渠道。** pi-ai 是可选调用适配器，凭据、会话模型选择与重试由宿主控制；模型在步骤前固定，失败尝试在原开放步骤内重试，normal 默认最多 5 次。目录来自配置，凭据通过环境或托管文档引用解析（[来源](<./DeepSeek-Harness-LLM渠道管理调查笔记.md>)）。
 - **Risuai 的“模型 ID 即渠道 + 全局活动设置”形态把渠道实体弱化到极限。** 渠道由模型条目加全局设置字段组合表达，多连接靠内置条目变体、`reverse_proxy` 单例、`xcustom::` 数组与插件条目；凭据全库明文，Web 请求经 `/proxy2` 中转完整经过第三方进程，请求日志原样记录含鉴权头的 headers。失败处理分同模型重试、按任务模式分离的模型 fallback 候选链与工具链重试，候选是任意模型 ID 的用户静态配置，触发条件不是健康状态。
-- **AstrBot、DeepChat 与 Open WebUI 都是服务端/主进程渠道层，但治理重点不同。** AstrBot 允许同一来源生成多个能力实例，错误驱动换 Key，并在图片能力或空输出时走显式 fallback；DeepChat 将 Provider、ModelConfig、runtime registry 与 QPS 队列分开，模型目录改由主进程单一写者聚合成带 revision 的快照（远端 TTL 6 小时、运行时 60 秒、失败后 5 分钟重试窗口），连接页为 OpenAI 提供 api-key 与 ChatGPT 两种登录模式；Open WebUI 以 URL 配置行表示连接，OpenAI 模型固定到首见连接，Ollama 同名模型可随机选后端。
+- **AstrBot、DeepChat 与 Open WebUI 都是服务端/主进程渠道层，但治理重点不同。** AstrBot 复用连接来源，按能力建立实例，分开处理请求重试、Key 重选和运行时有序 fallback；DeepChat 将 Provider、ModelConfig、runtime registry 与 QPS 队列分开，模型目录改由主进程单一写者聚合成带 revision 的快照（远端 TTL 6 小时、运行时 60 秒、失败后 5 分钟重试窗口），连接页为 OpenAI 提供 api-key 与 ChatGPT 两种登录模式；Open WebUI 以 URL 配置行表示连接，OpenAI 模型固定到首见连接，Ollama 同名模型可随机选后端。
 - **Hermes Agent 是样本中唯一确认实现显式跨渠道 fallback 链的项目。** 它把应用重试、同 Provider credential pool、模型 fallback、跨 Provider/端点 fallback 与恢复主通道分成四层。该链需用户配置，不是健康感知的动态路由器；切换后会重发同一任务，存在重复生成与计费可能。
 - **Jan 的多 Key 与凭据边界较完整。** 主 Key 加 fallback Key 链保存在 OS keyring，401/403/429 会在当前请求换 Key；远程 Provider 与 llama.cpp/MLX 本地引擎都经本地 router 暴露为 OpenAI-compatible 路径。它不做跨 Provider failover。
 - **NextChat 与 Manifold Desktop 是轻量客户端路线。** NextChat 用 Provider 枚举、adapter、客户端 store 和 Next.js 代理组合渠道，服务端可从逗号 Key 随机选一枚但失败不换 Key；Manifold Desktop 只有每 Provider 单 Key、全局默认选择和少数 adapter，且本地 Proxy/Ollama 路径存在已确认的拼接/协议不一致。
@@ -44,7 +44,7 @@
 - **SDK 使用分三类：AI SDK 统一抽象、官方 SDK 直用、自研协议实现。** 凡项目级重试与 SDK 重试并存的项目都显式分权——Chatbox、Cherry Studio 与 DeepSeek Harness 关闭 SDK 内层 retry，Pi 镜像官方 SDK 判定；SDK 只承担协议层，渠道决策、Key 选择与平台传输都在 SDK 之外。
 - **不适合给这些样本排一个总名次。** 桌面多模型客户端、服务端 Agent 平台、IM 机器人、角色扮演前端、单网关客户端、AI 中间层和终端编码 Agent 面对的管理边界不同。更有用的比较是判断能力位于哪一层，以及失败时是否真的改变 Provider、URL、Key 或模型。
 
-AstrBot 的 SSYCloud 与 MiraRouter 接入、默认 `astrbot/<version>` User-Agent、元数据备用端点与推理强度预设，继续落在来源实例、模型目录和请求预设三层；Local Agent 的默认聊天模型改由 `agent_runner.config.model.provider_id` 解析，为空才回退实例列表；Cherry Studio 则补充了 DeepSeek V4 的路由与图像目录，并让 Pi/DeepSeek Harness 的模型选择经过独立兼容性解析。渠道目录、运行时可选模型和实际请求协议应分开比较。
+AstrBot 的 SSYCloud 与 MiraRouter 接入、默认 `astrbot/<version>` User-Agent、元数据备用端点与推理强度预设，继续落在来源实例、模型目录和请求预设三层；Local Agent 的默认聊天模型改由 `agent.config.model.provider_id` 解析，为空才回退实例列表；Cherry Studio 则补充了 DeepSeek V4 的路由与图像目录，并让 Pi/DeepSeek Harness 的模型选择经过独立兼容性解析。渠道目录、运行时可选模型和实际请求协议应分开比较。
 
 ## 一览矩阵
 
@@ -52,7 +52,7 @@ AstrBot 的 SSYCloud 与 MiraRouter 接入、默认 `astrbot/<version>` User-Age
 |---|---|---|---|---|---|---|
 | Dify | tenant 下的 Provider 配置、模型设置与 Provider/模型两层凭据 | 应用或节点引用 Provider、模型类型与模型名，运行时由 ModelManager 解析实例 | 同模型多份 credential 可轮询；限流、授权和连接异常可冷却并改选 | 同一模型凭据池内处理可恢复异常 | 未确认跨 Provider failover | 凭据经 tenant 作用域加密保存，读取时脱敏 |
 | AIO Hub | Profile 与虚拟渠道 | profileId + modelId | 结构化 Key 池；应用级健康与选择状态 | 聊天重试与虚拟候选切换分层 | 虚拟渠道物理候选链 | 结构配置 + 可解码混淆凭据文件 |
-| AstrBot | `provider_sources` + 能力 `provider` 实例 | provider instance + model | Key 数组 / 429、无效时换 | transport 5 次 + adapter 最多 10 次 | 仅图片能力、空输出/错误的配置 fallback | `cmd_config.json` 明文；Dashboard 可返回完整 Key |
+| AstrBot | 来源 + 按能力和模型建立的实例 | 模型实例引用来源 | 请求内随机选 Key，按错误重选 | 通用请求预算默认 5，另有适配器兼容分支 | 原生运行时的有序 Provider fallback | JSON 配置含 Key；获权 Dashboard 可返回完整值 |
 | Chatbox | Provider 注册项 + 设置 | `provider + modelId` | 单 Key / 不适用 | 429/5xx 最多 5 次 | 无 | 桌面 Electron Store、Web IndexedDB/localforage，均为普通字段 |
 | Cherry Studio | `user_provider` 实例 | 含 `providerId` 的模型标识 | 结构化数组 / 不换 | 默认关闭 | 无 | SQLite JSON 明文，renderer 边界收窄 |
 | DeepChat | `LLM_PROVIDER` + `ModelConfig` + runtime registry + 主进程 catalog 快照 | `provider.id + modelId` | 单 Provider 凭据 / 无多 Key | runtime/adapter 依定义；无统一跨渠道重试 | 无 | apiKey 明文存 SQLite；OAuth 走 OS safeStorage |
@@ -146,7 +146,7 @@ OpenCode 2.x 把渠道拆成三层：Integration 是渠道定义与可用认证�
 
 ### 8. 来源 + 能力实例型：AstrBot
 
-AstrBot 将可复用的 `provider_sources` 与具体能力实例分开。同一来源可派生 Chat、STT、TTS、Embedding、Rerank 等多个实例，运行时按会话偏好、全局默认和实例列表顺序选择。它已经有错误驱动 Key 轮换和少数明确触发的 fallback，但默认配置中的 provider pool/权重没有运行时消费者。
+AstrBot 将连接来源与能力实例分开复用，按有效会话配置或本次显式选择解析模型。请求级 Key 重选、协议兼容处理与有序 Provider fallback 分层执行；聊天 Key 的持久冷却池在已查抽象与 OpenAI 路径中未找到。
 
 ### 9. Provider/连接实体 + runtime registry：DeepChat、Open WebUI
 
@@ -311,7 +311,7 @@ Cherry Studio 的 Endpoint Type、AIO Hub 的 `customEndpoints` 和 VCPToolBox �
 
 AI SDK 使用者（Cherry Studio、DeepChat、OpenCode、Jan，以及 Chatbox 的部分协议）把协议请求体、Header 与流式解析交给 SDK，项目代码只保留 Provider 解析、Key 选择和模型路由等渠道决策。四家的映射入口不同，但共同点是渠道决策全部发生在 SDK 调用之前；SDK 内建重试不会重新执行 Provider、模型或 Key 的选择，这与「重试、模型回退与跨渠道故障转移」一节的核验一致。
 
-官方 SDK 直用者把 SDK 内建行为当作契约处理。AstrBot 在 OpenAI 客户端之上做错误分类、最多 10 次内层重试与 Key 剔除轮换，Gemini 适配器依赖 `google.genai`；Hermes Agent 把 OpenAI SDK 内建重试明确列为第 0 层，其上再叠加应用层重试、credential pool 与 fallback 链；Pi 的 SDK 层重试复制官方 SDK 的 `x-should-retry` 与 `retry-after` 判定，而不是绕过它。
+官方 SDK 直用者把 SDK 内建行为当作契约处理。AstrBot 关闭 OpenAI SDK 内建重试，由请求层和适配器分别处理重试及兼容分支，Gemini 使用官方客户端；Hermes Agent 把 OpenAI SDK 内建重试明确列为第 0 层，其上再叠加应用层重试、credential pool 与 fallback 链；Pi 的 SDK 层重试复制官方 SDK 的 `x-should-retry` 与 `retry-after` 判定，而不是绕过它。
 
 自研协议实现者拥有最完整的控制面：请求体、SSE 解析、错误分类与重试全部自有，不需要协调 SDK 策略；代价是协议兼容与上游字段演进（如 Responses 新字段、推理摘要）都要自己跟踪。DeepSeek Harness 刻意让直连 fetch 适配器与 pi-ai 库适配器自始实现同一 `StreamChunk` 词汇，用双实现钉住协议语义。
 
@@ -408,7 +408,7 @@ SillyTavern 把多 Key 当作 Secret 管理和人工切换功能。Profile 可�
 | 项目 | 普通请求行为 | 错误范围与退避 | 请求目标是否改变 |
 |---|---|---|---|
 | AIO Hub | 后台聊天按保存的请求策略重试；虚拟渠道另展开候选 | 重试预算、等待与取消由编排器管理；虚拟切换受失败类别及能力约束 | Key 健康影响重选；物理目标可随虚拟候选切换，原生声明需匹配最终 Adapter |
-| AstrBot | transport tenacity 5 次 + OpenAI adapter 最多 10 次分类循环 | 指数退避；429/无效 Key、超长、图片/工具能力分别处理 | 可换 Key；只有图片/空输出等特定条件换 fallback 模型 |
+| AstrBot | 通用请求指数退避，适配器另处理 Key 和内容兼容；聊天测试限制单次请求 | 网络、可重试状态与内容能力分支分别判断 | 请求内可换 Key，原生运行时使用配置的有序 Provider fallback |
 | Chatbox | 最多 5 次 attempt | 429/5xx，指数退避；网络错误默认不重试 | Provider、端点、Key、模型不变 |
 | Cherry Studio | 默认 `maxRetries: 0` | 调用方可显式覆盖 | 不重新选择 Provider/Key |
 | DeepChat | 由 runtime behavior/AI SDK 执行；另有 Provider QPS 队列 | timeout/abort 与 adapter 策略；未确认统一次数 | Provider/模型固定 |
@@ -513,7 +513,7 @@ LobeHub 的密文导出还有密钥迁移约束：导出的 Provider 数据保�
 | 项目 | 默认行为 | 适用边界 |
 |---|---|---|
 | AIO Hub | 已确认渠道专用导入导出入口 | 凭据选项由导出对话框与序列化器处理；整库备份往返未运行验证 |
-| AstrBot | 单项目笔记未确认备份/导出链 | `cmd_config.json` 本身含明文 Key |
+| AstrBot | 全量备份 ZIP 覆盖配置与数据库等资产 | JSON 配置与备份作为含密资产；对话 JSONL 仅导出历史投影 |
 | Chatbox | 自动配置备份复制完整配置；通用 ZIP 备份可分别选设置、历史及 API KEY & License | 设置条目默认清理凭据，显式勾选 Key 后才包含；自动配置备份保留敏感字段 |
 | Cherry Studio | legacy 备份引擎已升级为 **v7 full/slim 双布局，包含 `cherrystudio.sqlite`**（`220dff874f` 起） | 备份会落盘明文 Provider 凭据（SQLite 无静态加密）；v2 backup 仍在开发中 |
 | DeepChat | 模型 config 支持导入/导出；凭据备份未确认 | 不能由 config 导出推断包含 Provider Key |
@@ -614,7 +614,7 @@ models.dev 目录、config 覆盖、env 探测与 auth.json 凭据按固定顺�
 
 ### AstrBot：来源复用、能力实例与错误驱动 Key 轮换
 
-将来源配置与能力实例拆开，既能复用同一端点配置，也能按 Chat/STT/TTS/Embedding/Rerank 独立选择。两层重试、错误驱动换 Key和少数显式 fallback 让运行链有清楚边界；`provider_pool`/权重仍是未接通配置，负载均衡需另接调度实现。
+来源与能力实例拆分支持连接复用，实际选择按有效会话配置和显式输入解析。请求重试、Key 重选与有序 fallback 有各自触发条件；管理端返回和静态备份仍需按含凭据资产理解。
 
 ### DeepChat：Provider、能力快照与 QPS 队列分层
 
@@ -695,7 +695,7 @@ OpenOcta 把渠道压到一个 provider 条目，配置、凭据和模型清单�
 | 服务端多用户 Provider、加密凭据和可观察重试 | LobeHub | 普通开源路径无跨 Provider 路由；密钥迁移复杂 |
 | 显式多 Key、模型与跨 Provider fallback 链 | Hermes Agent | 需手工配置候选；不是健康感知动态路由；重发可能重复计费 |
 | 本地/远程统一 router 与 OS keyring Key 链 | Jan | 同 Provider 换 Key，不跨 Provider；本地 API 鉴权不防本机恶意进程 |
-| IM Agent 的多能力 Provider 实例 | AstrBot | Key 明文，普通网络错误不触发跨 Provider fallback |
+| IM Agent 的多能力 Provider 实例 | AstrBot | Key 配置明文；请求、Key 重选与有序 fallback 分层治理 |
 | 多用户 Web 连接行和统一模型目录 | Open WebUI | OpenAI 连接固定路由，无请求重试或健康故障转移 |
 | 主进程多协议、能力快照与 QPS 队列 | DeepChat | 无跨 Provider failover；apiKey 明文落盘、OAuth 走 OS keyring |
 | 简洁稳定的多模型桌面客户端 | Chatbox | 内置 Provider 单实例，无多 Key 和跨渠道切换 |

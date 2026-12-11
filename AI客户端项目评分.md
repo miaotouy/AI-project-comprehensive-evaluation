@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、Codex、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、OpenCode、OpenClaw、OpenOcta、Open WebUI、Pi、RikkaHub、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox
 >
-> 对比更新日期：2026-12-10
+> 对比更新日期：2026-12-11
 >
 > 依据：第十一节所列 24 个项目的七类专项笔记，结合已调查能力汇总及相关横向对比；笔记更新日期以 2026-11-04 至 2026-11-10 为主，Manifold Desktop 与 SillyTavern 含较早记录。各项目代码快照与证据日期单列；产品特色分引用[特色功能贡献统计](AI客户端特色功能贡献统计.md)中 2026-11-05 标注版本的 23 个项目统计
 >
@@ -249,7 +249,7 @@ OpenClaw、DeepSeek Harness、DeepChat 与 Hermes Agent 在运行时及工程维
 | 项目 | 主要支撑 | 限分与适用边界 |
 |---|---|---|
 | AIO Hub | 历史评分依据消息树持久化、稳定前缀渲染、多 Key 健康、角色及世界书配置。当前事实：共享 Bun 后台拥有任务，SQLite 保存会话及操作回执，支持文本/原生工具和持久搜索投影。 | 宿主进程与 Skill 继承系统账户权限；画布候选持久保存并核对源版本；渠道结构与可解码的混淆凭据分存。数值采用原评分快照。 |
-| AstrBot | 会话、Provider 与多来源工具构成完整消息框架；工程 4 来自核心/平台分层和主链测试，工具 3.5 体现统一执行与有限权限粒度。 | 平台消息转换有分叉，普通错误的 fallback 范围有限；Dashboard 可向有权限前端返回完整 Key，安全 3。 |
+| AstrBot | 事件日志、运行时会话和多来源工具形成完整消息主链；工程与工具分按既有量表记录。 | 平台转换和执行域分叉；Dashboard 获权前端可取得完整 Key；实际隔离和投递尚未运行验证。 |
 | Chatbox | 权威消息树、staging 与 revision guard 支撑 Chat 4.5；结构化 parts、Provider 注册、进程树取消与暂停恢复支撑渲染/渠道/工具各 4。 | MCP 名称碰撞会显式失败。角色仍偏预设，Windows 执行缺少 OS 沙箱，自动配置备份保留敏感字段；角色 3、安全 3.5。 |
 | Cherry Studio | SQLite 消息树、流式覆盖层与 Provider 分层支撑 Chat/渲染/渠道各 4.5；工具审批、取消与轮次上限支撑工具 4。 | 普通聊天与 SDK Agent 各有执行链；acceptEdits 命令首词白名单及带凭据数据库备份限制安全至 3。可配置重试默认关闭，跨 Provider 故障转移未确认。 |
 | Codex | 追加 rollout 与可重建索引、分支/回退和压缩支撑 Chat 4.5；每步工具目录、分层审批与原生沙箱支撑工具 4.5、安全 4。工程 4.5 来自协议、迁移和跨平台测试组织。 | 终端增量渲染为 4；渠道主要沿 Responses，凭据默认文件存储，多 Key 与跨渠道 failover 未找到，渠道 3。角色是配置预设，版本化实体有限，角色 3.5。 |
@@ -280,7 +280,7 @@ NO_ISOLATION 记录已读执行路径的隔离边界；外部 MCP 自有沙箱�
 | 项目 | 触发路径 | 直接来源 |
 |---|---|---|
 | AIO Hub | 本地进程和 Skill 使用宿主账户权限；可执行消息的权限按具体 iframe 与宿主配置判断。Profile 凭据使用独立可解码混淆文件，文件权限与导出路径各有边界。 | [T](Agent工具/AIO-Hub-Agent工具调查笔记.md) [P](LLM渠道管理/AIO-Hub-LLM渠道管理调查笔记.md) |
-| AstrBot | 本地/插件工具使用服务进程权限；Dashboard 列表可向获权前端返回完整 Key。 | [T](Agent工具/AstrBot-Agent工具调查笔记.md) [P](LLM渠道管理/AstrBot-LLM渠道管理调查笔记.md) |
+| AstrBot | 插件使用服务权限；Local 按角色策略决定执行与隔离；获权 Dashboard 可获得完整 Key。 | [T](Agent工具/AstrBot-Agent工具调查笔记.md) [P](LLM渠道管理/AstrBot-LLM渠道管理调查笔记.md) |
 | Chatbox | 桌面代码执行、MCP 可启动宿主进程；Windows 无 OS 沙箱，自动配置备份携带凭据。 | [T](Agent工具/Chatbox-Agent工具调查笔记.md) [P](LLM渠道管理/Chatbox-LLM渠道管理调查笔记.md) |
 | Cherry Studio | 主进程、MCP 与 SDK 二进制承接工具；命令授权有首词匹配边界，SQLite 备份包含明文 Provider 凭据。 | [T](Agent工具/Cherry-Studio-Agent工具调查笔记.md) [P](LLM渠道管理/Cherry-Studio-LLM渠道管理调查笔记.md) |
 | Codex | 授权后的执行工具可操作宿主环境；实际范围由沙箱、网络和提权配置决定，原生沙箱限制单独计入安全分。 | [T](Agent工具/Codex-Agent工具调查笔记.md) |
@@ -320,7 +320,7 @@ C=会话与消息管理，X=对话请求与上下文，R=消息渲染器，P=LLM
 | 项目 | 证据更新日期 | 代码快照 | 专项来源 | 能力汇总 |
 |---|---|---|---|---|
 | AIO Hub | 评分：2026-11-05；事实：2026-12-10 | 评分：`03cf4b6e02`；事实：`b2b73fc555337cfbc44fc6ff5c165da653f93de1` | [C](会话与消息管理/AIO-Hub-会话与消息管理调查笔记.md) [X](对话请求与上下文/AIO-Hub-对话请求与上下文调查笔记.md) [R](消息渲染器/AIO-Hub-消息渲染器调查笔记.md) [P](LLM渠道管理/AIO-Hub-LLM渠道管理调查笔记.md) [A](Agent角色/AIO-Hub-Agent角色配置调查笔记.md) [T](Agent工具/AIO-Hub-Agent工具调查笔记.md) [E](仓库分布/AIO-Hub-仓库分布调查笔记.md) | [汇总](已调查能力汇总/AIO-Hub-已调查能力汇总.md) |
-| AstrBot | 2026-11-04 至 2026-11-05 | `f926af99ec` | [C](会话与消息管理/AstrBot-会话与消息管理调查笔记.md) [X](对话请求与上下文/AstrBot-对话请求与上下文调查笔记.md) [R](消息渲染器/AstrBot-消息渲染器调查笔记.md) [P](LLM渠道管理/AstrBot-LLM渠道管理调查笔记.md) [A](Agent角色/AstrBot-Agent角色配置调查笔记.md) [T](Agent工具/AstrBot-Agent工具调查笔记.md) [E](仓库分布/AstrBot-仓库分布调查笔记.md) | [汇总](已调查能力汇总/AstrBot-已调查能力汇总.md) |
+| AstrBot | 2026-12-11 | `85a038657f` | [C](会话与消息管理/AstrBot-会话与消息管理调查笔记.md) [X](对话请求与上下文/AstrBot-对话请求与上下文调查笔记.md) [R](消息渲染器/AstrBot-消息渲染器调查笔记.md) [P](LLM渠道管理/AstrBot-LLM渠道管理调查笔记.md) [A](Agent角色/AstrBot-Agent角色配置调查笔记.md) [T](Agent工具/AstrBot-Agent工具调查笔记.md) [E](仓库分布/AstrBot-仓库分布调查笔记.md) | [汇总](已调查能力汇总/AstrBot-已调查能力汇总.md) |
 | Chatbox | 2026-11-04 至 2026-11-05 | `d17455c5ca` | [C](会话与消息管理/Chatbox-会话与消息管理调查笔记.md) [X](对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md) [R](消息渲染器/Chatbox-消息渲染调查笔记.md) [P](LLM渠道管理/Chatbox-LLM渠道管理调查笔记.md) [A](Agent角色/Chatbox-Agent角色配置调查笔记.md) [T](Agent工具/Chatbox-Agent工具调查笔记.md) [E](仓库分布/Chatbox-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Chatbox-已调查能力汇总.md) |
 | Cherry Studio | 2026-11-04 至 2026-11-05 | `e2fd716e56` | [C](会话与消息管理/Cherry-Studio-会话与消息管理调查笔记.md) [X](对话请求与上下文/Cherry-Studio-对话请求与上下文调查笔记.md) [R](消息渲染器/Cherry-Studio-消息渲染调查笔记.md) [P](LLM渠道管理/Cherry-Studio-LLM渠道管理调查笔记.md) [A](Agent角色/Cherry-Studio-Agent角色配置调查笔记.md) [T](Agent工具/Cherry-Studio-Agent工具调查笔记.md) [E](仓库分布/Cherry-Studio-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Cherry-Studio-已调查能力汇总.md) |
 | Codex | 2026-11-04 至 2026-11-10 | `021fccb046` | [C](会话与消息管理/Codex-会话与消息管理调查笔记.md) [X](对话请求与上下文/Codex-对话请求与上下文调查笔记.md) [R](消息渲染器/Codex-消息渲染器调查笔记.md) [P](LLM渠道管理/Codex-LLM渠道管理调查笔记.md) [A](Agent角色/Codex-Agent角色配置调查笔记.md) [T](Agent工具/Codex-Agent工具调查笔记.md) [E](仓库分布/Codex-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Codex-已调查能力汇总.md) |

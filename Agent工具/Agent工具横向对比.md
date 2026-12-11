@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-12-10
+> 对比更新日期：2026-12-11
 >
 > 依据：下表 25 篇单项目笔记及各自代码快照；调查日期与源码版本以各篇元数据为准，证据来自静态源码走读
 >
@@ -17,7 +17,7 @@
 | 项目 | 笔记 | 行数 | 分支 | 代码快照 |
 | --- | --- | --- | --- | --- |
 | AIO Hub | [AIO-Hub-Agent工具调查笔记.md](AIO-Hub-Agent工具调查笔记.md) | 110 | `dev` | `b2b73fc555337cfbc44fc6ff5c165da653f93de1` |
-| AstrBot | [AstrBot-Agent工具调查笔记.md](AstrBot-Agent工具调查笔记.md) | 320 | `master` | `f926af99ec5f8bd85b64413f8bfad55da76ef73b` |
+| AstrBot | [AstrBot-Agent工具调查笔记.md](AstrBot-Agent工具调查笔记.md) | 92 | `master` | `85a038657f539b358ca9174d80ce910ae88a316d` |
 | Chatbox | [Chatbox-Agent工具调查笔记.md](Chatbox-Agent工具调查笔记.md) | 519 | `main` | `d17455c5ca8fd3ff44385c6d4d2118599e4c970f` |
 | Cherry Studio | [Cherry-Studio-Agent工具调查笔记.md](Cherry-Studio-Agent工具调查笔记.md) | 382 | `main` | `e2fd716e569c73c1baa4ac226b6b0607792cdb9d` |
 | DeepChat | [DeepChat-Agent工具调查笔记.md](DeepChat-Agent工具调查笔记.md) | 186 | `dev` | `3db91f876ad903b17215da94cd1a4a6398823dad` |
@@ -72,7 +72,7 @@
 6. **执行与策略分离、沙箱 RPC 旁路的 Python 后端：Hermes。** 审批 fail-closed，是各分发点唯一门，`execute_code` 子进程经 RPC 回调父进程已允许的工具，绕过编排层审批，只受 allow-list 限制。结果预算 200K/1500 字符，批次分三路。
 7. **扩展式工具与多执行域：Pi。** 暴露模式控制直接、延迟、脚本内可见或隐藏；审批靠扩展钩子，基础工具继承用户权限，脚本跑在 QuickJS worker。durable 先提交 intent，未结算的不安全调用转中断态，恢复保证与恰好一次副作用须分开看。
 8. **插件化工具服务与执行器驱动的编码 Agent：OpenCode。** 工具由插件在 `tool` 域注册，模型只看当轮快照，执行前再求值权限并可能等待人工；循环由会话执行器驱动，结果超 2000 行或 50 KiB 截断落盘。子会话权限从父会话收窄，ACP 续作优先恢复持久化配置。
-9. **服务端循环与请求级目录：AstrBot、Open WebUI。** AstrBot 统一内置、插件与远端工具，主循环串行、默认步数 128；权限代理随装配入口不同。Open WebUI 的普通工具审批与结构化提问共用暂停/恢复事务链，延迟检索只发现目录，执行仍过原审批。
+9. **服务端循环与请求级目录：AstrBot、Open WebUI。** AstrBot 统一内置、插件与远端工具，原生回合串行、默认步数 128；Core 准入、资源选择与执行权限分层。Open WebUI 的普通工具审批与结构化提问共用暂停/恢复事务链，延迟检索只发现目录，执行仍过原审批。
 10. **AI SDK 工具回环与桌面 MCP：Jan。** Web 搜索、RAG 与 MCP 经 `streamText` 汇合，工具集按模型能力与末条消息裁剪冻结；审批分四级持久化范围，MCP 执行落在 Rust/Tauri。浏览器 MCP 被开关过滤后是否仍可调用尚未运行确认。
 11. **轻量回环与未闭合骨架：NextChat、Manifold Desktop。** NextChat 的 OpenAPI 走原生 `tool_calls` 并行后递归，MCP 走 fenced JSON 协议，两条链都没有审批、沙箱或步数上限。Manifold 只做发现、注入与展示，回注未接通。
 12. **作用域分层 + 固定执行管线的注册制运行时：DeepSeek Harness。** 执行沿固定管线，循环由宿主调度器驱动，默认自动执行，ask 经 approval seam 放行，结果为 allowed-once。调度分 exclusive 屏障与 parallel 滚动池（默认 10）。
@@ -91,7 +91,7 @@
 | 项目 | 模型看到什么 | 谁真正执行 | 默认是否需人工 | 已确认的最高风险单点 |
 | --- | --- | --- | --- | --- |
 | AIO Hub | 后台目录按保存态角色筛选；子 Agent 拥有独立子会话 | 共享 Bun 后台、宿主端口、插件或远端 VCP 节点 | 工具/方法策略、人工、自动、全部通过及可选模型仲裁 | 目录可见性、任务审批、文件/进程领域权限分层；宿主进程继承系统账户权限 |
-| AstrBot | 请求目录含 Persona 阶段选择与后续内置能力追加 | Python 主进程、MCP 与本地/远端计算环境 | 全量集经权限代理逐次查表，Persona 非空名单取原对象；敏感内置工具自行检查 | Local 按角色文件/网络范围决定沙箱，整机且联网可非隔离执行；无统一逐次审批 |
+| AstrBot | 来源化角色选择、插件准入与内置能力追加 | Python 服务、MCP 与 Local/远端计算环境 | 当前目录与激活状态检查；执行器及计算机后端落实调用者权限 | Local 受限执行要求 OS 隔离；通用逐次人工审批在已查路径中未找到 |
 | Chatbox | renderer 装配工具，core 提供 MCP 准备与领域执行 | 主进程/MCP 子进程/沙箱；移动 Work Mode 经 Capacitor | 高风险命令与越界写入需批准 | Windows 无 OS 级隔离；MCP 名称碰撞显式失败，知识库与文件工具独立命名 |
 | Cherry Studio | MCP server tools + Claude Code 声明式注册表 | Electron 主进程 / MCP 子进程 / SDK 原生二进制 | `default` 模式下 Bash 与写入需批准 | `acceptEdits` 白名单只看首词，`mkdir x; curl…\|sh` 可绕过 |
 | DeepChat | 带 fingerprint 的 session tool profile（MCP + Agent 工具） | Electron 主进程内 ToolService；MCP server | `default` 经 broker/命令风险审批；可切 `auto_approve`/`full_access` | `full_access` 可放行模型来源调用；各 MCP transport 隔离未运行确认 |
@@ -126,7 +126,7 @@ Chatbox 的 renderer 在每次建会话时按 Agent 模式、模型能力、附�
 
 ### AstrBot
 
-AstrBot 把内置、插件、MCP 与 Handoff 子 Agent 统一成 `FunctionTool`/`ToolSet`。请求构建阶段会按知识库、Web 搜索、persona 与 skills-like 模式裁剪 schema；runner 串行执行同轮调用，步数上限来自配置档案的 `agent_runner.config.misc.max_steps`（默认 30），并提供超时、用户中断、重复调用提示与 27.5k token 结果落盘。非内置工具经 `_PermissionGuardedTool`，但默认 `member` 不限制；内置工具绕过该统一包装，依靠自身的管理员检查。
+AstrBot 的比较特征是运行时会话驱动的服务端工具循环：目录按来源、角色与插件准入构建，默认最大 128 步，同轮普通调用逐项执行。计算机工具按调用者策略选择宿主、受限进程或远端环境；长结果在配置读取能力时落盘，供模型继续按范围读取。
 
 ### Cherry Studio
 
@@ -228,7 +228,7 @@ OpenOcta 把工具循环交给 Eino ADK 的 DeepAgent 与 Runner，自身负责�
 | --- | --- | --- | --- |
 | Dify | tenant 下的内置、API、插件、MCP 与 workflow 工具 Provider | 传统 Agent 使用原生 function-call schema；Agent v2 另由 runtime request builder 组装 | 应用、节点或 Agent 配置决定；公开聊天用户不自由选择工具 |
 | AIO Hub | 后台注册表与保存态角色共同决定本轮目录；动态方法按绑定与权限生成 | 依据投递计划生成 VCP 文本说明或模型原生声明；预览与发送共用计划 | 角色版本、工具/方法开关及知识/Skill 授权；执行端再次复核 |
-| AstrBot | `ToolSet` 汇合内置装饰器、插件、MCP 与 Handoff；同状态后注册覆盖、active 优先 | OpenAI/Anthropic/Gemini 三类原生 schema；skills-like 可首轮只发轻量定义 | 按知识库、Web 搜索、persona、启停状态与请求分支重建 |
+| AstrBot | 内置、插件、MCP、Skill 与子 Agent；资源带来源身份 | 三类原生 schema；按需展示 schema；MCP 名称带服务器命名空间 | 角色与插件准入后追加本次运行时能力 |
 | Chatbox | `buildToolsForSession()` 单一构造点 | 原生 tools 字段 | agentMode、模型能力、附件、知识库、MCP、平台 |
 | Cherry Studio | MCP runtime 同步 + 声明式注册表的 `exposure` 三态 | 原生 tools / SDK `query()` 参数 | `scope.mcpToolIds`、环境依赖条件 |
 | DeepChat | session tool profile 合并 MCP 与 AgentToolManager，MCP 同名优先 | 原生 tools；不支持时用 `<function_call>` legacy 文本协议 | Agent policy、projectDir、Skill、MCP server、disabled tools、subagent capability |
@@ -352,7 +352,7 @@ AIO 将文本语法接口与本轮工具投递计划分开：前者继续承担 
 | --- | --- | --- | --- | --- |
 | Dify | 未确认通用逐调用人工审批 | `ask_human` 是可恢复工具，不构成所有工具的审批策略 | 应用/工具启停与 tenant 权限 | 未找到 Dify Tool/MCP/API 的通用批准令牌 |
 | AIO Hub | 后台接受任务后评估审批策略 | 角色工具/方法策略与文件、进程等领域权限分层 | 人工、自动、全部通过；可选独立模型仲裁 | 仲裁不可用转人工；人工默认无限等待，可配超时；决议核对任务与审批身份 |
-| AstrBot | 非内置默认 member；代理覆盖依赖目录装配入口 | 代理逐次读取工具权限，Persona 名单分支取原对象；内置另检 | Persona 空工具集只约束该阶段，后续仍可加内置能力 | 目录选择、执行授权与 OS 隔离分别判断；未做越权运行验证 |
+| AstrBot | Core 解析输入权限、插件范围与来源化角色选择 | 执行器、计算机后端和工具自身落实权限；当前目录检查激活状态 | 人格选择作用于装配阶段，后续可追加内置能力 | 目录、实际执行域和 OS 隔离分开；通用逐次审批未找到 |
 | Chatbox | 高风险需批准 | 命令/路径 | `agentFullAccess`，**有不可绕过类别** | — |
 | Cherry Studio | `default` 模式需批准 | 工具名、server id、wildcard | `bypassPermissions` / `acceptEdits` | MCP-source 强制 prompt **优先于** `bypassPermissions` |
 | DeepChat | `default` 经 broker；命令按风险分级 | 会话/server/binding/execution/参数 hash；命令 signature | `auto_approve` / `full_access` | pending 有上限与超时，会话清理时取消 |
@@ -384,7 +384,7 @@ Chatbox 的 `AppActionApprovalPausedError` 让计费与应用状态变更类操�
 | 项目 | 执行域 | 隔离手段 | 平台差异 |
 | --- | --- | --- | --- |
 | AIO Hub | 共享 Bun 后台、宿主端口、插件与远端 VCP；Skill/进程方法可起本机进程 | 文件真实路径、角色进程权限与工具审批分层；进程继承系统账户权限 | 连接观察与执行独立；进程树停止及跨宿主隔离效果需运行观察 |
-| AstrBot | Python 主进程、MCP、Local/远端计算环境 | 权限代理与工具检查、超时/结果预算；Local 可按范围启用 OS 沙箱 | 整机+联网可非隔离；Windows 受限模式仅工作区，Job 落实 CPU/内存/进程限制 |
+| AstrBot | Python 服务、MCP、Local/远端计算环境 | 角色策略、超时和结果预算；受限 Local 执行要求 OS 后端 | member 默认工作区文件且关闭执行；admin 默认允许宿主执行；隔离行为未运行验证 |
 | Chatbox | 主进程、MCP 子进程、SRT 沙箱、宿主 shell | macOS/Linux 用 `@anthropic-ai/sandbox-runtime` | **Windows 无 OS 级沙箱**，代码注释自述 "no OS isolation" |
 | Cherry Studio | Electron 主进程、MCP 子进程、SDK 原生二进制 | `disallowedTools` + `canUseTool` + `PreToolUse` hook 三层；**不持有执行本身** | — |
 | DeepChat | Electron 主进程 ToolService、MCP server/子进程 | broker + 命令风险 + workspace containment；具体 MCP transport 隔离未运行确认 | ACP-backed subagent 不使用 DeepChat 工具目录 |
@@ -417,7 +417,7 @@ AIO Hub 的执行域与权限分层：后台工具审批决定任务是否获准
 | 项目 | 截断 | 标记 | 输出侧过滤 |
 | --- | --- | --- | --- |
 | AIO Hub | 目录 token 预算、执行迭代/超时与领域结果限制分层 | 文本结果或 Provider 原生工具结果；内容与任务元数据分开 | 上游过程识别、调用 ID 和当前声明核验；领域输出按对应执行器处理 |
-| AstrBot | 27.5k token 后落盘，保留约 7k token 预览 | overflow notice + 文件路径；图片另落盘 | 无 |
+| AstrBot | 配置溢出目录和读取能力后，超过约 27.5k token 落盘，保留约 7k 预览 | 路径及取回说明；图片每批 2 MiB 预算 | 无 |
 | Chatbox | stdout/stderr 各 1 MB | — | 无 |
 | Cherry Studio | 有 | — | 无 |
 | DeepChat | 单项目笔记未确认统一截断值 | `tool_calls` 字段 + `role: 'tool'` 回注（含 `tool_call_id`），经 contextBuilder 进入下一轮 | 未确认 |
@@ -588,7 +588,7 @@ AIO Hub 的内部文件拉取属于节点协议入口。其 manifest 由外部�
 | 项目 | 扩展入口 | 信任边界落在哪 |
 | --- | --- | --- |
 | AIO Hub | 后台内置服务、插件、Skill、子 Agent 与 VCP 桥接；文本/原生投递计划 | 保存态角色与方法权限决定目录；后台统一接受任务，实际副作用由领域执行器和宿主权限约束 |
-| AstrBot | 内置装饰器、插件 handler、MCP、Handoff、computer tools | 四路统一成 FunctionTool；非内置权限默认 member，内置自行检查 |
+| AstrBot | 内置、插件、MCP、Skill、子 Agent 与计算机工具 | 当前请求目录统一，执行按服务、协议和计算机后端分域 |
 | Chatbox | MCP（stdio/HTTP/SSE）、Skills | 用户配置的 MCP server 是宿主子进程；skill 安装只校验路径与格式，不审查正文 |
 | Cherry Studio | 用户配置 MCP、in-memory MCP、Skills 市场 | 注册表的 `exposure` 与禁用/自动批准策略，而非"外部 MCP 连上即获权限" |
 | DeepChat | AgentToolManager、MCP、Skills、subagent capability、ACP backend | session profile/binding hash 收口；ACP 会话由外部 backend 自负工具边界 |

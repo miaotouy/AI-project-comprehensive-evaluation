@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenClaw、OpenCode、Pi、RikkaHub、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Codex、OpenOcta
 >
-> 对比更新日期：2026-12-10
+> 对比更新日期：2026-12-11
 >
 > 依据：本类目 24 篇单项目调查笔记；各项目代码快照与验证范围以笔记元数据为准，复核覆盖至 2026-11-05；未运行验证的界面表现继续保留边界
 >
@@ -33,7 +33,7 @@
 | 项目 | 主界面/导航 | 输入与生成中交互 | 关键 UI 取舍 |
 | --- | --- | --- | --- |
 | AIO Hub | 三栏工作台；聊天区/输入框可分离，子任务可停靠伴生栏或画中画 | 可配置输入面板和工具栏、持久草稿、工具审批、可取消压缩；线性区可选连续紧凑布局与提问导航 | 活动路径行壳保留，正文按阅读区回收恢复；会话侧栏动态虚拟化并支持键盘操作；会话加载会复核当前选择，晚到结果不抢回旧会话 |
-| AstrBot | WebChat 与会话管理页服务于多 IM 平台后台 | 输入可触发命令建议（Live Mode 前端组件未挂载）；历史改为分页恢复，首屏取最新 50 条、滚动近顶加载上一页并保持首条位置；聊天设置集中到独立对话框（主题/语言/流式/推理显示/快捷键/传输模式）；真实入站还来自 QQ/Telegram 等平台 | Web UI 只是多平台事件系统的一个入口，不能代表群聊唤醒和平台回复的全部行为 |
+| AstrBot | 自带 WebChat 与多 IM 管理后台 | 会话/项目导航、语音双模式、模型选择、侧线程、可调整侧栏和标签工作台；草稿按用户/会话保存，刷新可重订阅活动任务 | WebChat 是独立交互表面，外部 IM 客户端仍拥有各自 UI |
 | Chatbox | Header + Virtuoso 消息区 + 底部 InputBox；ThreadHistoryDrawer 侧滑 | composer 承接模型/Copilot/知识库/网页浏览；停止直接 cancel 当前 generating 消息 | 虚拟列表和 smooth-follow 体验成熟；独立 SearchDialog 走 Session 数据扫描，不受 DOM 虚拟窗口限制 |
 | Cherry Studio | 窗口标签承载 Topic、Agent 会话与文件预览；两个聊天入口共用能力契约 | 多模型并行、工具审批与任务进度；Agent 用户消息可编辑重发、切换兄弟与复制新会话 | 会话草稿跨导航缓存；搜索先匹配数据再挂载定位；分支草稿先持久化为待输入叶子，通知可返回现场 |
 | DeepChat | renderer 通过 ChatPage 组合消息、pending input lane 与工具交互浮层 | steer、queue、question/permission 是独立输入通道；subagent session 只读；Composer 显示 DeepSeek 原生 web 搜索开关（`supportsSearch/searchExecution` 能力字段，仅官方 deepseek-v4-flash 生效） | 主进程持有事实，完整流定向绑定窗口，其他窗口接收活动/版本状态；重启队列 resume 与失败项 retry 分开呈现，续写保留历史 |

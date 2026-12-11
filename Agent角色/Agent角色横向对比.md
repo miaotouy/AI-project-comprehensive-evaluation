@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Hermes Agent、Risuai、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-12-10
+> 对比更新日期：2026-12-11
 >
 > 依据：下列单项目角色笔记及其链接的会话、请求与工具专项；调查日期与源码快照分别以各来源元数据为准
 >
@@ -17,7 +17,7 @@
 | 项目 | 笔记 | 行数 | 分支 | 代码快照 |
 | --- | --- | ---: | --- | --- |
 | AIO Hub | [AIO-Hub-Agent角色配置调查笔记.md](AIO-Hub-Agent角色配置调查笔记.md) | 488 | `dev` | `b2b73fc555337cfbc44fc6ff5c165da653f93de1` |
-| AstrBot | [AstrBot-Agent角色配置调查笔记.md](AstrBot-Agent角色配置调查笔记.md) | 340 | `master` | `f926af99ec5f8bd85b64413f8bfad55da76ef73b` |
+| AstrBot | [AstrBot-Agent角色配置调查笔记.md](AstrBot-Agent角色配置调查笔记.md) | 86 | `master` | `85a038657f539b358ca9174d80ce910ae88a316d` |
 | Chatbox | [Chatbox-Agent角色配置调查笔记.md](Chatbox-Agent角色配置调查笔记.md) | 248 | `main` | `d17455c5ca8fd3ff44385c6d4d2118599e4c970f` |
 | Cherry Studio | [Cherry-Studio-Agent角色配置调查笔记.md](Cherry-Studio-Agent角色配置调查笔记.md) | 230 | `main` | `e2fd716e569c73c1baa4ac226b6b0607792cdb9d` |
 | DeepChat | [DeepChat-Agent角色配置调查笔记.md](DeepChat-Agent角色配置调查笔记.md) | 198 | `dev` | `3db91f876ad903b17215da94cd1a4a6398823dad` |
@@ -137,7 +137,7 @@ RikkaHub 的 Assistant 在设置中聚合人格、模型参数、工具、注入
 | 项目 | 稳定实体与标识 | 持久化粒度 | 会话如何选择角色 | 历史快照语义 |
 | --- | --- | --- | --- | --- |
 | AIO Hub | 独立角色 ID；预设与实例分离 | 角色版本封套、兼容 agent.json 投影与资产目录；会话独立存于 SQLite | 发送按保存态角色及预期版本接受身份 | 实时引用 + 局部快照：开场白固化为消息，历史回复保留；完整旧角色还原需对应配置证据 |
-| AstrBot | `Persona.persona_id`，显示名即 ID | SQLite `personas` 行 + v3 运行时缓存 | 会话规则强制值 > 对话 `persona_id` > Provider 默认 > webchat 特例 | 每轮重新解析 Persona；`begin_dialogs` 每轮重注入且 `_no_save`；消息对象不保存 persona_id/模型名，当次实际模型记录在 trace 日志与 `provider_stat` 表；切换后旧历史行为未实测 |
+| AstrBot | Persona 名称为稳定 ID；执行配置另有配置 ID | SQLite 人格、可复用配置与运行投影 | 有效配置档案叠加会话显式覆盖；WebChat 隐式默认有专用提示 | 每回合重新解析；事件和 trace 提供实际执行信息，人格引用与完整配置快照分开 |
 | Chatbox | Copilot id 与会话关联 | 模板、Soul/记忆和会话分别存储；会话另存提示上下文快照 | Chat Mode 使用会话提示与记忆，Work Mode 将 Copilot 叠加进 Soul | **冻结上下文**：首次需要时捕获，工作目录变化全量重捕获，记忆 scope 变化只刷新记忆切片；重新生成通常 fork 保留旧回复 |
 | Cherry Studio | `Assistant.id` UUID | SQLite `assistant` 行 + MCP/知识库中间表；topic 存 `assistantId` 引用 | topic 保存 `assistantId`；每次请求按 id 重读 Assistant（`assistantDataService.getById`） | **实时引用 + 消息快照**：消息存 `modelId` 与 `messageSnapshot`（作者身份+模型快照）；重新生成在原用户消息下新建 assistant 兄弟分支（`siblingsGroupId`），旧回复保留 |
 | DeepChat | descriptor id；内置 `deepchat` 受保护 | Agent row 内 JSON config；session row 单独存 `generationSettings` 等策略 | session 保存 `agent_id`、project、kind、parent 和 orchestration policy | **创建时快照 + 工具实时**：systemPrompt/生成参数在会话创建时快照进 session 行，发送不重读 descriptor（除非显式换 Agent）；工具/记忆策略按 agent_id 实时重读；descriptor 无版本字段；重新生成是破坏性替换（删源消息起全部再重发） |
@@ -231,7 +231,7 @@ AIO Hub 是运行时引用的混合形态：开始对话前，开场白候选仍
 | 项目 | 角色级工具/能力控制 | 角色级知识 | 记忆与状态 |
 | --- | --- | --- | --- |
 | AIO Hub | Agent 保存工具/方法控制与审批策略；是否允许被派发、模型继承与嵌套深度另有子智能体声明；仲裁模型归全局 | 世界书有编辑与运行时；Knowledge 访问授权与 Recall 自动召回分开 | 会话变量、非破坏性摘要压缩与虚拟时间，各有运行消费点 |
-| AstrBot | tools 三态作用于 Persona 装配阶段，后续内置能力可追加；skills 空集合同时禁止工作区技能 | KB 走用户消息侧注入 | Persona 无长期记忆字段；权限代理覆盖另依目录装配入口，角色名单与执行授权分开比较 |
+| AstrBot | 按来源选择工具和 Skill，继承、显式成员与来源分组分开；后续可加内置能力 | 知识库由有效会话配置选择，自动或工具查询 | 角色目录、Core 准入与计算机执行权限分层，旧名称选择兼容 |
 | Chatbox | Skills、运行模式、MCP 和工作目录由会话/全局装配 | 附件 RAG 属会话，知识库模型归全局 | Soul 与长期事实分存，Copilot 可独立记忆 scope；会话冻结上下文，作用域改变时刷新记忆切片 |
 | Cherry Studio | Assistant 绑定有序 MCP server 列表和模式；Agent Session 另走 Claude Code 工具路径 | Assistant 绑定有序知识库列表 | 角色笔记未找到 Assistant 长期记忆字段 |
 | DeepChat | Agent 保存权限模式、禁用工具、Skills、MCP 和 subagent slots | 未作为独立角色字段总结 | Agent 保存 memory 检索/抽取/预算、自动压缩和 persona evolution 开关 |
@@ -307,7 +307,7 @@ SillyTavern 的角色卡和 AIO Hub 的 Agent 包覆盖面最接近“可分享�
 | 项目 | 用户能确认什么 | 修改角色后的已确认影响 |
 | --- | --- | --- |
 | AIO Hub | 完整编辑器分离模型/上下文页面，支持组合片段版本与组选择；侧栏可直接改当前角色 | 完整编辑弹窗先存草稿，侧栏改动即更新角色；预设单条保存有修订比对。后续执行读当前配置，历史回复与已固化开场白保留 |
-| AstrBot | Persona 选择器、会话规则、能力三态和 trace 记录 | 下一轮按优先级重解析；被删除引用可静默回落，第三方 runner 不注入 Persona；消息对象不保存 persona_id/模型名，当次模型记录在 trace 与 `provider_stat` 表 |
+| AstrBot | 角色选择、配置档案与会话覆盖，准备事件与 trace | 取得执行权后解析当前人格和能力；持久历史、实际用量与配置引用分别保存 |
 | Chatbox | 会话显示模型、Copilot、Work Mode 与记忆入口 | Soul/记忆写入默认影响未来快照；工作目录或 scope 改变触发相应重捕获；重新生成通常保留旧回复为 fork |
 | Cherry Studio | Assistant 编辑器展示 prompt、模型、参数和关联资源；消息显示作者/模型快照 | 每次请求按 `assistantId` 重读当前 Assistant；修改后既有会话下一次请求生效；重新生成保留旧回复并新建兄弟分支 |
 | DeepChat | Agent descriptor 与 session policy 都有明确状态字段 | systemPrompt/生成参数在会话创建时快照，修改 descriptor 不影响既有会话（除非显式换 Agent）；工具/记忆策略实时重读；重新生成破坏性替换 |

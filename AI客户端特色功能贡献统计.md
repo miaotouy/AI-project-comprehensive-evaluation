@@ -2,7 +2,7 @@
 
 > 对比对象：`AIO Hub`、`AstrBot`、`Chatbox`、`Cherry Studio`、`Codex`、`DeepChat`、`DeepSeek Harness`、`Hermes Agent`、`Jan`、`LobeHub`、`Manifold Desktop`、`NextChat`、`OpenCode`、`OpenClaw`、`OpenOcta`、`Open WebUI`、`Pi`、`RikkaHub`、`Risuai`、`SillyTavern`、`VCPChat`、`VCPMobile`、`VCPToolBox`、`Octopus-SI-OS`
 >
-> 对比更新日期：2026-12-10
+> 对比更新日期：2026-12-11
 >
 > 依据：各项目独特功能、通用专项与已调查能力汇总中的静态源码证据；具体来源及快照按各单篇记录。功能族按完整产品契约归并，工程、安全和可靠性机制另表记录；外部生态材料只补充已确认主链的可迁移性证据。
 >
@@ -154,7 +154,7 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | F14 | 压缩后仍可追溯原会话谱系 | Hermes Agent | Pi | compaction 产生新节点但不抹掉原 transcript 的寻址关系；gpt-5.6 直连 OpenAI 路由使用 native 服务端压缩，本地 compaction-as-fork 作为回退 |
 | F15 | 跨会话消息全文检索并直达具体消息 | DeepChat | Chatbox、RikkaHub | 搜索结果落到 message id，而非只打开会话；RikkaHub 以 FTS5、单字/NEAR 查询与拼音前缀扩展实现中文关键词检索，同一索引同时服务应用内检索页、内嵌 Web 接口与模型工具（辅助） |
 | F16 | 生成中的 steer、queue 与 pending input | DeepChat | Jan | Agent turn 未结束时仍可改变后续执行 |
-| F17 | 跨 IM 平台事件流水线、群聊唤醒与 follow-up | AstrBot | - | 核心产品单位是平台事件和 UMO，而非桌面聊天窗口 |
+| F17 | 跨 IM 平台事件流水线、群聊唤醒与 follow-up | AstrBot | - | 平台事件和 UMO 定位来源，运行时会话持有回合与 steering |
 | F27 | 多表面共享同一 Agent 后端与会话连续性 | Hermes Agent、OpenCode、RikkaHub、Codex | Jan | 多前端消费同一事实源；OpenCode 支持重放与所有权接管；Hermes 桌面提供 HUD 浮动聊天窗（完整 renderer + 跨窗口草稿同步）；RikkaHub 让手机进程本身充当服务端，以内嵌 Ktor CIO 加随包 React 前端在同一进程内复用宿主会话服务与 Room 数据库，经 mDNS 供局域网浏览器读写（主链确认，未运行验证）；Codex 的 app-server 以 JSON-RPC 暴露线程生命周期、分页历史、审批回调、动态工具、daemon 与 TypeScript/Python SDK，CLI 自身也复用该内核 |
 | F44 | 研究数据生产与批量轨迹压缩 | Hermes Agent | Pi | Hermes 的轨迹保存、首尾保护压缩、批量运行和 Agent Trace 发布形成研究数据链；Pi 的 `/export` 与 `/share` 会话数据生产为仓库内主链确认（`/share` 产出 Radius artifact，缺凭据时回退 gist），伴生 `pi-share-hf` 的 Hugging Face 发布工具为外部依赖的辅助形态 |
 | F109 | 可移植会话档案与跨表面续作 | OpenCode | - | 导出/脱敏、文件或链接导入、分享同步以及 PR body 续作围绕同一会话档案形成交付闭环 |
@@ -215,7 +215,7 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | F51 | 可持久化快捷动作与模板按钮 | SillyTavern | AIO Hub | 酒馆 Quick Reply 以持久按钮组、事件自动执行和右键菜单定义生态契约；AIO Hub 快捷操作以宏引擎、行级后处理和自动发送补充相邻形态，并兼容 Quick Reply 导入 |
 | F53 | 受约束的 Agent/Skill 执行环境 | AIO Hub、AstrBot、RikkaHub | - | AIO 以角色授权和公开脚本/资源范围约束应用入口，进程继承宿主权限；其余样本覆盖路径锁定、多运行时探测或会话级计算机实例与文件进出；RikkaHub 以用户态 PRoot 在应用权限下提供端侧 Linux rootfs 与 shell，四个模型工具与人类 PTY 终端共享同一执行域，越界写路径与 shell 默认转审批（非内核级隔离，主链确认、未运行验证） |
 | F54 | 主动回复与连续工作 Agent | VCPChat、AstrBot | - | FlowLock/TopicSponsor 与概率唤醒分别形成非单轮被动聊天模式 |
-| F55 | 跨平台语音收发与 TTS/STT 管道 | - | AstrBot | 14 个服务统一进入平台无关消息处理链，独特性中等 |
+| F55 | 跨平台语音收发与 TTS/STT 管道 | - | AstrBot | 多种语音实例进入平台无关主链，WebChat 区分转写与直接音频 |
 | F60 | Skill 跨工具格式转换与同步 | DeepChat | - | 11+ 工具适配器把 Skill 在不同编码 Agent 生态间迁移 |
 | F61 | 多搜索源与浏览工具组合的深度研究链 | - | DeepChat | web 搜索、深度研究和浏览工具已闭环，但普通搜索不单独加分 |
 | F62 | DeepLink 外部启动与配置协议 | - | DeepChat、RikkaHub | deepchat 协议可启动会话、安装 MCP 或配置 Provider；RikkaHub 以固定前缀加 Base64 渠道 JSON 的二维码信封在设备间交换含端点与密钥的 Provider 配置并直接导入为新实例，同属应用外载体驱动的配置入口（明文凭据、无签名、不可撤销） |
