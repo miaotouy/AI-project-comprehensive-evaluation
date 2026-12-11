@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenClaw、OpenCode、Pi、RikkaHub、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox
 >
-> 对比更新日期：2026-11-04
+> 对比更新日期：2026-12-10
 >
 > 依据：会话与消息管理、对话请求与上下文、Chat UI、消息渲染器四个类目的单项目调查笔记及横向对比（含 VCPMobile 2026-11-04 调查，快照 `5fa2eb09`）；OpenClaw 依据 [OpenClaw-Chat 调查笔记](OpenClaw-Chat调查笔记.md)（端到端主链、会话与消息事实源、专项交接点，均为静态源码主链确认、未运行验证）；RikkaHub 依据本目录 2026-11-04 的 [RikkaHub-Chat 调查笔记](RikkaHub-Chat调查笔记.md)（端到端主链、Room 双表节点与候选分支、回合制整会话落库、内嵌 Web 服务复用同一 ChatService，快照 `903e058b`，均为静态源码确认、未运行验证）；本文档只保留跨层综合结论
 >
@@ -40,10 +40,10 @@ VCPChat 单聊中止现在同时交接本地请求控制与远端 interrupt，�
 
 ### UI 交互与呈现的跨项目结论
 
-1. **"消息渲染"至少有四层含义**：AIO 当前把消息树编译成活动路径并完整挂载 DOM，再用 `content-visibility` 裁剪屏外渲染；它早期曾使用 TanStack Virtual，后因聊天场景的动态高度和滚动稳定性问题撤回。Chatbox/Cherry/Lobe/Jan 也把消息模型先编译成活动路径或 flat list；DeepChat 做测量驱动的窗口化，NextChat 只做固定页窗；SillyTavern/VCPChat/Manifold 主要增量或整段修改 DOM；VCPToolBox 只改第三方 DOM，不拥有消息列表。渲染实现细节在[消息渲染器横向对比](../消息渲染器/消息渲染器横向对比.md)。
+1. **"消息渲染"至少有四层含义**：AIO 将消息树投影为活动路径，保留行壳并按阅读范围回收正文；动态高度、锚点和重型内容分别管理。Chatbox/Cherry/Lobe/Jan 也把消息模型先编译成活动路径或 flat list；DeepChat 做测量驱动的窗口化，NextChat 只做固定页窗；SillyTavern/VCPChat/Manifold 主要增量或整段修改 DOM；VCPToolBox 只改第三方 DOM，不拥有消息列表。渲染实现细节在[消息渲染器横向对比](../消息渲染器/消息渲染器横向对比.md)。
 2. **停止反馈与执行结算分层**：VCPChat 本地取消、远端 interrupt 与部分内容保存分别交接；Hermes viewer 与规范 owner 分别持有显示和执行状态，Manifold 的 stop token 等待回调检查；Open WebUI 可跨实例路由取消。停止效果应沿实际任务控制层核对。
 3. **输入区承载了大量 Agent 交互**：DeepChat 的 steer/queue/permission、Jan 的排队与附件、Open WebUI 的工具确认和终端事件，与 AIO/Chatbox/Cherry/Lobe/VCPChat 的附件、知识库、mention、审批共同组成了输入协议。
-4. **窗口化与搜索存在结构性冲突**：Chatbox/Cherry/LobeHub/DeepChat 通过虚拟或窗口列表控制长会话成本，但 Cherry 的 DOM 搜索以及任何依赖已挂载节点的扩展会漏掉窗口外消息；NextChat 的固定页窗也需要显式移动窗口。AIO 采用完整 DOM + `content-visibility`，保留真实 DOM 定位能力，把长会话成本转给浏览器的屏外渲染裁剪。SillyTavern/VCPChat 没有这个漏搜原因，却把成本转移到整段 DOM。
+4. **窗口化与搜索存在结构性冲突**：Chatbox/Cherry/LobeHub/DeepChat 通过虚拟或窗口列表控制长会话成本，但 Cherry 的 DOM 搜索以及任何依赖已挂载节点的扩展会漏掉窗口外消息；NextChat 的固定页窗也需要显式移动窗口。AIO 保留行壳、按阅读范围挂载正文，搜索定位需协调路径选择、正文恢复和滚动。SillyTavern/VCPChat 没有这个漏搜原因，却把成本转移到整段 DOM。
 5. **UI 调查应记录"呈现投影"**：AIO 的 linear/force-graph、Cherry 的 `TopicBranchPanel` 消息树图（React Flow，选分支辅助面板）、Open WebUI 的 side-by-side/MoA 与 Overview 消息树图（SvelteFlow，点击节点切分支）、VCPChat 的 bubble/panel/immersive、Chatbox 和 Jan 的分支版本导航，都说明同一份会话数据可以有多种用户可见投影；仅记录 `Session/Topic/Thread` schema 无法解释用户实际如何切换、编辑、停止和定位。
 
 ## VCPToolBox：网关消息编译与条件会话持久化
@@ -75,7 +75,7 @@ OpenClaw 的聊天表面分自有界面与外部消息渠道两层，但两层�
 | 主进程权威 transcript、Agent 输入队列与工具交互 | DeepChat | main/renderer 之间仍有 IPC revision、cursor 和事件顺序边界 |
 | CLI/TUI/桌面共用 Agent 后端、跨压缩 lineage | Hermes Agent | 会话句柄（sid）与持久 session id 必须区分，压缩轮转后按 lineage root 重锚 |
 | 本地模型、AI SDK 流式 UI 与消息版本树 | Jan | 桌面端每轮整写 JSONL，未完成回合不恢复；对话面已扩展为普通 Chat、Cowork 与独立 Agent CLI/TUI（Rust Agent 后端、可用远程 Provider 或本机模型）三个 |
-| 应用层树与分支记忆 | AIO Hub | 搜索无索引；崩溃后残留"生成中"节点已由加载路径自动修复（`repairInterruptedGeneratingNodes`），修复行为未做运行复现 |
+| 应用层树与分支记忆 | AIO Hub | 共享后台持有生成与 SQLite 会话；持久化搜索投影可定位消息；重启结算遗留任务，窗口通过事件游标重连，真实恢复未运行复现 |
 | 简单会话记录、归档优先于删除 | Chatbox | 恢复归档不会重排，拖拽排序仅限同分组 |
 | Agent 工具过程的可观察流程 | LobeHub | 主聊天 Provider 不传静态 messages；全局 transcript 单向镜像至会话投影，不能再按双份事实源解释；生成中允许发送后续内容并保留停止入口 |
 | 纯客户端部署，集中保存 Mask、摘要和工具状态 | NextChat | IndexedDB/localStorage 是主存储，本地数据与同步边界需单独评估 |

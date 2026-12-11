@@ -2,115 +2,90 @@
 
 > 调查对象：`https://github.com/miaotouy/aio-hub`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-10
 >
-> 代码快照：`03cf4b6e028d0e23d5447a7c0cd7678aab07af3f`（分支：`dev`）
+> 代码快照：`b2b73fc555337cfbc44fc6ff5c165da653f93de1`（分支：`dev`）
 >
-> 调查方式：Git 跟踪文件机械统计（按扩展名与文件名/目录识别源码、文档与测试，行数按 `\n` 计数），并复核 workspace、Tauri 配置、构建脚本与主要目录
+> 调查方式：Git 跟踪文件机械统计，按扩展名、测试文件名及目录计数；复查 workspace、后台装配与宿主入口；未运行构建
 >
-> 调查范围：模块、语言、文档、测试和跨平台代码组织；未运行构建与测试
+> 调查范围：模块、语言、文档、测试、多宿主与移动端代码组织；统计包括跟踪的测试与生成源码
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-Git 跟踪文件 3944 个；可识别源码 3178 文件 / 约 920422 行；文档 477 文件 / 约 99013 行；测试 635 文件 / 约 119197 源码行。主线历史从 2025-07-24 延续至 2026-11-02，首主线提交数 5394，近 90 天 728 次（非浅克隆）。行数沿用该类目统一口径，按 Git 跟踪文件统计，含空行与注释。
-
 ## 结论摘要
 
-AIO Hub 是一个多端仓库：Vue/TypeScript 前端承担主体业务，Rust/Tauri 提供桌面外壳，移动端另有独立工作区。源码高度集中在 `src/tools`，该区域约 56.0 万行，占全仓可识别源码约 61%；工具实现与随工具就地维护的 Markdown 说明共处同一物理目录，“工具实现”和“工具说明”因此在目录上重叠。该区域下设子智能体（`sub-agent`）工具目录，48 份 `ARCHITECTURE.md` 按工具就地维护。其余工作区成员的分布如下：
+AIO Hub 由 Vue 桌面前端、共享 Bun 业务后台、Electron/Tauri 宿主和独立移动端组成。桌面业务的执行与持久化集中在共享后台，宿主提供窗口、原生服务和后台进程管理。根工作区有四个共享包，移动端仍是独立入口。依据：`package.json:workspaces`、`src/background-runtime/worker.ts`。
 
-- `packages/`：`agent-preset-core`、`model-metadata-core`、`tool-icons` 三个工作区包
-- `src-tauri/crates`：`code-formatter`、`desktop-entry` 两个本地 crate
-- workspace 边界：`llm-core` 与上述三个包，共四个成员
+## 统计口径与模块量级
 
-## 统计与模块分布
+按当前提交的 Git 跟踪文件读取内容，以换行符计数，含空行、注释和测试源码。源码扩展名沿用本类目的既有集合；生成目录也在统计范围内。
 
 | 指标 | 数量 |
-| --- | ---: |
-| Git 跟踪文件 | 3944 |
-| 可识别源码 | 3178 文件 / 约 920422 行 |
-| 文档 | 477 文件 / 约 99013 行 |
-| 测试 | 635 文件 / 约 119197 源码行 |
-
-统计口径：源码按扩展名识别并计入测试文件（测试单独再计一次），文档按 Markdown 等文本格式计数，测试按文件名模式与测试目录识别。扩展名与识别规则如下：
+|---|---:|
+| Git 跟踪文件 | 5762 |
+| 可识别源码 | 4916 文件 / 1,244,073 行 |
+| 文档 | 523 文件 / 99,232 行 |
+| 测试源码 | 1143 文件 / 268,201 行 |
+| 测试 / 源码文件比 | 23.3% |
 
 ```text
-源码：.vue/.ts/.tsx/.rs/.js/.css/.scss/.html/.kt/.kts/.cs
-文档：.md/.mdx/.rst/.adoc/.asciidoc/.txt
-测试：*.test.*、*.spec.*，以及 __tests__/、tests/ 目录
+源码：.vue .ts .tsx .rs .js .css .scss .html .kt .kts .cs
+文档：.md .mdx .rst .adoc .asciidoc .txt
+测试：*.test.*、*.spec.*，或 __tests__/、tests/ 目录内的上述源码
 ```
 
-主要区域按量级依次为：
+| 源码区域 | 文件数 | 行数 | 职责 |
+|---|---:|---:|---|
+| src/tools | 1977 | 550,392 | 工具界面、编辑状态和仍保留的局部逻辑 |
+| src/backend | 438 | 158,387 | 会话、角色、工具、画布等业务执行与仓储 |
+| mobile/src | 315 | 75,410 | 移动端业务及 UI |
+| src-tauri/src | 129 | 61,086 | Tauri 宿主、原生能力和后台桥 |
+| electron | 233 | 52,104 | Electron 宿主、IPC 和原生适配 |
+| src/shared | 298 | 39,447 | 跨执行面的类型、纯逻辑和协议 |
+| scripts | 170 | 30,461 | 开发、构建、发布与辅助检查 |
+| packages | 161 | 25,793 | 四个共享工作区包 |
+| src/background-runtime | 103 | 21,592 | Bun 启动、渠道任务、媒体和宿主服务桥 |
+| src/platform | 74 | 5822 | 宿主能力发现及前端平台适配 |
 
-| 区域 | 文件 / 源码行 |
-| --- | ---: |
-| `src/tools` | 1,915 个源码文件 / 约 560,363 行 |
-| `mobile/src` | 303 个源码文件 / 约 60,691 行 |
-| `src-tauri/src` | 99 个源码文件 / 约 61,408 行 |
-| `src/views` | 83 个源码文件 / 约 37,018 行 |
-| `src/services` | 55 个源码文件 / 约 15,616 行 |
-| `src/llm-apis` | 85 个源码文件 / 约 15,540 行 |
+TypeScript 为 758,067 行，约占 60.9%；Vue 为 395,856 行，约占 31.8%；Rust 为 76,022 行，约占 6.1%。TypeScript 同时承载窗口交互和后台业务，语言占比需结合目录职责理解。
 
-`packages/` 是四包 workspace，根 `package.json:22-26` 把 `packages/*`、`plugins/*` 与 `mobile` 一并纳入 workspace，四个包的行数如下：
+## 工作区与依赖方向
 
-| 包 | 行数（约） |
-| --- | ---: |
-| `llm-core` | 1.78 万 |
-| `model-metadata-core` | 1984 |
-| `agent-preset-core` | 1665 |
-| `tool-icons` | 595 |
+四个包分别承担 LLM 协议核心、角色预设编译、模型元数据物化和工具图标。根 workspace 声明为共享包目录与 mobile；插件有独立的安装、加载与运行生命周期。包名见 `packages/*/package.json`，插件执行见 `src/backend/plugins/runtime.ts`。
 
-`src-tauri/Cargo.toml:31-32` 则以 path 依赖引入 `crates/code-formatter` 与 `crates/desktop-entry` 两个本地 crate。
+桌面主链为：工具 UI → 平台桥 → 共享后台 RPC → 业务服务/仓储 → 宿主原生端口。聊天生成、工具审批和 VCP 连接均有后台所有者；前端通过快照及事件投影状态。入口见 `src/backend/services.ts:BackendServices` 与 `src/background-runtime/dispatch.ts`。
 
-`src/tools` 下现有 49 个一级条目，其中 48 个是带 `ARCHITECTURE.md` 的工具模块；`weather` 目录当前只有一份功能规划文档，尚未形成工具模块。工具域中体量较大的包括 llm-chat、media-generator、rich-text-renderer、agent-manager、tool-calling、git-committer、window-automator 等，各工具的架构说明与实现同目录维护。
+当前工具目录包含 48 份顶层工具定义和 48 份架构文档；21 份旧式注册文件仍与定义、展示声明并存。定义数描述模块组织，实际后台可调用目录由业务注册、平台端口和权限共同决定。依据：`src/tools/*/*.definition.ts`、`src/tools/*/*.registry.ts`。
 
-## 语言、文档与测试
+## 文档、测试与发布组织
 
-TypeScript 约 472,093 行（51.3%）、Vue 约 370,062 行（40.2%）、Rust 约 69,916 行（7.6%），三者对应共享逻辑/业务逻辑、组件模板和 Tauri 原生层。其余语言（JavaScript、CSS、Kotlin 等）合计不足 1%。
+文档集中在 docs（278 文件）和 src（180 文件）；后者主要为随工具维护的架构和计划。其余文档分散在移动端、脚本、测试、资源与工程根目录。统计包含由手册编译流程维护的材料，不能据数量直接衡量文档覆盖率。
 
-文档主要位置：
+| 测试区域 | 文件数 | 源码行 |
+|---|---:|---:|
+| src | 755 | 179,225 |
+| electron | 115 | 33,705 |
+| tests | 116 | 24,527 |
+| mobile | 81 | 15,013 |
+| packages | 37 | 10,151 |
+| scripts | 39 | 5580 |
 
-| 位置 | 文件数 |
-| --- | ---: |
-| `docs` | 256 |
-| `src` | 174 |
-| `mobile` | 20 |
-| `其他位置` | 27 |
+后台仓储、工具执行与宿主适配各有就近单测；tests 还保留 Tauri E2E、Android、Windows UI Automation 与场景材料。这里按文件位置统计覆盖分布，实际执行结果和行为覆盖需另行测量。入口见 `package.json:scripts`、`src/backend/vitest.config.ts`。
 
-`docs` 内的文档以用户手册和工具说明为主，各子目录篇数分布如下：
+Electron 与 Tauri 复用前端和 Bun 后台，分别实现宿主管理；浏览器有能力探测与部分降级路径；mobile 使用独立前端和 Tauri Android/iOS 工程。完整桌面能力依赖后台及宿主端口，普通浏览器的可用范围取决于对应适配器。依据：`src/platform/core/capabilities.ts`、`src/platform/browser/`。
 
-| 目录 | 篇数（约） |
-| --- | ---: |
-| `docs/user-guide` | 129 |
-| `docs/design` | 37 |
-| `docs/Plan` | 37 |
-| `docs/guide` | 28 |
-| `docs/architecture` | 22 |
+## 设计取舍与未验证事项
 
-`src` 下的文档几乎全部是随工具的 `ARCHITECTURE.md`、协议说明与计划文档。
-
-测试分布落在五个区域：
-
-| 区域 | 文件数 | 源码行 |
-| --- | ---: | ---: |
-| `src` | 388 | 74,340 |
-| `tests/` | 115 | 22,726（Tauri E2E 与专项验收） |
-| `mobile` | 69 | 10,233 |
-| `packages` | 35 | 8,089 |
-| `scripts` | 28 | 3,809 |
-
-测试/源码文件比约 20%。`tests/tauri-e2e` 是独立于前端单测的桌面端到端验收层；`packages` 与 `scripts` 各自带测试，说明工作区包和性能/解析脚本也被纳入回归范围。
-
-## 跨平台组织与边界
-
-桌面端由根目录的 `src` 前端与 `src-tauri` 原生层共同承载，产出覆盖 Windows、macOS、Linux；移动端在 `mobile/` 下自成一套源码加 Tauri 壳，Android 与 iOS 的构建命令集中于 `package.json:43、66-69`。两端共用同一 workspace 和 `packages/*` 中的协议、元数据包，启动入口各自独立。桌面发布物按 `README.md:286-291` 的矩阵分发：Windows 为 exe 与 portable，macOS 为 dmg，Linux 为 deb、AppImage 与 flatpak。
-
-工程配套方面，`.github/workflows` 覆盖桌面构建、iOS/Android 构建、AppImage/flatpak 验证、PR 检查与文档站部署；`scripts/` 约 142 个文件，包含构建、性能基准、安全扫描、图标/文档校验等入口。本次未实际构建各平台。
+- 业务后台集中拥有仓储和任务，减少窗口数量对执行生命周期的影响；同时增加 RPC、快照重放与宿主端口维护面。
+- 原生能力由 Rust、Electron 适配及插件共同承担；跨宿主复用程度需按具体业务链判断。
+- 本次未安装依赖、编译或启动各端；平台可用性、构建产物和端到端测试结果尚未验证。
 
 ## 关键源码索引
 
-- `package.json:22-26`：workspace 声明（`packages/*`、`plugins/*`、`mobile`）
-- `package.json:43-118`：桌面/移动/包级构建、检查与测试入口
-- `src-tauri/Cargo.toml:31-32`：本地 crate 依赖
-- `README.md:286-291`：桌面发布物矩阵
-- `mobile/src-tauri/tauri.conf.json`：移动端独立 Tauri 应用
-- `src/tools/*/ARCHITECTURE.md`：48 份按工具的架构入口
+- `package.json`：版本、工作区及脚本。
+- `src/backend/services.ts`、`src/background-runtime/worker.ts`：后台装配与运行入口。
+- `electron/main.ts`、`src-tauri/src/commands/background_runtime.rs`：宿主入口与后台生命周期。
+- `src/platform/core/capabilities.ts`：能力边界。
+- `src/backend/tools/registry.ts`：工作区与依赖方向的补充入口。
+- `tests/`：文档、测试与发布组织的补充入口。
+- `mobile/package.json`：文档、测试与发布组织的补充入口。

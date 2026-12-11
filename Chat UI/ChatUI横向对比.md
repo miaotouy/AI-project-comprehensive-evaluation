@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenClaw、OpenCode、Pi、RikkaHub、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Codex、OpenOcta
 >
-> 对比更新日期：2026-11-05
+> 对比更新日期：2026-12-10
 >
 > 依据：本类目 24 篇单项目调查笔记；各项目代码快照与验证范围以笔记元数据为准，复核覆盖至 2026-11-05；未运行验证的界面表现继续保留边界
 >
@@ -70,7 +70,7 @@
 | Cherry Studio | 会话内搜索；全局搜索走主进程 FTS | 会话内先扫描已加载数据，再挂载目标并对 DOM 做精确 Range 高亮，虚拟窗口外的消息也能定位，这条混合路径无法用纯 DOM 搜索概括（[来源](<./Cherry-Studio-ChatUI调查笔记.md#L17-L22>)） |
 | LobeHub | 侧栏的 Topic 搜索框与全量抽屉（`TopicSearchBar`、`AllTopicsDrawer`） | 后端用 BM25 返回 Topic 列表，命中停在主题层，不直接定位到消息 |
 | Jan | SearchDialog | 只用于展示并导航 Thread，索引由 Fzf 懒建在会话列表上 |
-| AIO Hub | 会话内搜索为前端线性扫描，跨会话另有一套入口 | 会话内只覆盖当前活动路径，隐藏分支中的消息命中不到；跨会话搜索只能定位到会话，两套搜索之间没有衔接 |
+| AIO Hub | 会话内活动路径搜索；跨会话后台搜索入口 | 跨会话返回会话/消息定位信息，打开后选择目标路径并定位；隐藏分支与异步加载时序需运行观察 |
 | Pi | 选择器内的 token 与正则匹配，匹配对象是 id、名称、全部消息文本与 cwd | 结果是会话级命中；harness SDK 另存 `createScanningSessionSearch`，以异步迭代器分页扫描，未接入 TUI 与 AgentSession，数据侧见会话与消息管理横向对比 |
 | DeepSeek Harness | 侧栏 WorkspaceBrowser 的本地过滤与宿主全文搜索（`session.search`） | 搜索带 250ms 防抖、500 码位截断、结果上限 20 条并提示精化查询；结果粒度是会话或工作区行，命中具体消息并定位的行为本次笔记未确认 |
 | Risuai | 只有角色名过滤，桌面角色网格与移动端各一处 | 按名称过滤，命中停在角色层；会话列表与消息内容没有搜索界面入口，消息定位靠书签跳转与分支回链注释 |

@@ -2,7 +2,7 @@
 
 > 对比对象：`AIO Hub`、`AstrBot`、`Chatbox`、`Cherry Studio`、`Codex`、`DeepChat`、`DeepSeek Harness`、`Hermes Agent`、`Jan`、`LobeHub`、`Manifold Desktop`、`NextChat`、`OpenCode`、`OpenClaw`、`OpenOcta`、`Open WebUI`、`Pi`、`RikkaHub`、`Risuai`、`SillyTavern`、`VCPChat`、`VCPMobile`、`VCPToolBox`、`Octopus-SI-OS`
 >
-> 对比更新日期：2026-11-23
+> 对比更新日期：2026-12-10
 >
 > 依据：各项目独特功能、通用专项与已调查能力汇总中的静态源码证据；具体来源及快照按各单篇记录。功能族按完整产品契约归并，工程、安全和可靠性机制另表记录；外部生态材料只补充已确认主链的可迁移性证据。
 >
@@ -18,7 +18,7 @@
 
 > 覆盖说明：全部计分项均已达到静态源码意义上的 `主链确认`，但大量能力尚未运行验证。`入口确认`、外部依赖和声明不符项不计分；默认关闭的已确认能力仍可计入，但在理由中保留边界。
 
-- **AIO Hub** 的覆盖面最宽。网页蒸馏室、窗口自动化语言、实时字幕 OCR、跨播放器弹幕和对话分享稿工作台构成主贡献；Git 提交台、长文翻译与 Recall 思绪集计辅助贡献。它还在 F18 以 HTML/SVG/JS/Canvas iframe 小应用和 Action Button 计可执行消息的辅助贡献，在 F02/F03 以角色卡导入、独立世界书编辑器及真实条件注入运行时计 ST 兼容辅助贡献。Recall 参考 VCP 的记忆召回路线后形成独立产品面，采用预设法与候选模块组成的检索管线，以 SQLite 为真源并使用 `【recall::…】` 严格占位符协议；它的工程产品化完整，但不再与 VCP 的上位记忆演化能力拆成两个主贡献族。Knowledge 是主动资料库工具，宏共 74 个。
+- **AIO Hub** 的覆盖面最宽。网页蒸馏室、窗口自动化语言、实时字幕 OCR、跨播放器弹幕和对话分享稿工作台构成主贡献；Git 提交台、长文翻译与 Recall 思绪集计辅助贡献。它还在 F18 以 HTML/SVG/JS/Canvas iframe 小应用和 Action Button 计可执行消息的辅助贡献，在 F02/F03 以角色卡导入、独立世界书编辑器及真实条件注入运行时计 ST 兼容辅助贡献。Recall 参考 VCP 的记忆召回路线后形成独立产品面，采用预设法与候选模块组成的检索管线，以 SQLite 为真源并使用 `【recall::…】` 严格占位符协议；它的工程产品化完整，但不再与 VCP 的上位记忆演化能力拆成两个主贡献族。Knowledge 是主动资料库工具；当前后台目录与宏运行时分别约束可调用方法和请求展开。
 - **Hermes Agent、OpenCode、Open WebUI** 分别在持续 Agent 后端、编码会话服务、多人模型工作区三个方向形成宽覆盖。Open WebUI 的 Channels、Notes、Memory、Calendar、Automations 和 Arena/ELO 均形成完整产品链。
 - **VCPChat** 以 Agent 可控 Hi-Fi 播放器、系统级划词助手、双语自动语音链和 Scriptorium 共笔文坊（VDOC/VPPTX 工程 + 文脉 PR 审批）构成主贡献，论坛客户端、RAG Observer 和 3D 物理骰子则扩展 VCP 运行时。Loom v1.4.0 与 VCP Agent WebCore 属于 LoomAPP 数据驱动创作运行时，不重复计数。
 - **VCPToolBox** 的 RAG/记忆系统不能只按一个“高级召回”功能计量。复核后拆为两个主贡献族：TagMemo/RiverMemo 负责生成前自动召回、私人语义传播、拓扑重排与解释；VCP 元思考负责用持久链配置逐簇递归检索，并让前一阶段结果改变后一阶段查询。此外，新版正式确立了 F108 “渠道与前端劫持代理（VCPBridgeServer）” 为主贡献，使其主贡献分提升至 13 分。公开的 [VCP-Disco-Elysium-Mod](https://github.com/biyuqingtan-lab/VCP-Disco-Elysium-Mod) 进一步证明这条链已经形成可迁移的内容资产契约：外部作者可以把“内心会议簇 + 四属性域 + 24 个原子模块”连同语义组配置打包，按 K 值组合成不同认知构型并直接部署 to VCP 的日记/RAG 目录；它是 F102 的生态证据，不作为新增项目或重复主贡献。LightMemo 的 KNN/TagMemo/RiverMemo 同候选域对照属于调优与验证机制，另入机制表；一致性预览/修复作为自动召回族的维护子链，Rust/Rayon 内核和 RAG Observer 分别归原生计算机制与辅助观察表面，不重复抬分。AIO Recall 作为后续独立产品化形态，仍在自动召回族计辅助贡献。多观点 Agent 会议同样是主贡献，Skill 目录索引作为 Skill 生命周期族的辅助贡献；全盘文件检索、Agent 邮箱、金融聚合、仓库文档 MCP 客户端与管理员认证码分别属于常规系统/服务接入、领域工具或支撑机制，不因主链闭合而抬高产品分。
@@ -213,7 +213,7 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | F46 | 本地 MCP 编排服务端 | - | Jan | `/v1/orchestrations` 把 MCP 工具循环作为 HTTP Agent 服务暴露 |
 | F50 | LLM 请求检查器与双层观测面 | AIO Hub | - | 内部钩子和网络层共同展示真实请求、流式响应与耗时 |
 | F51 | 可持久化快捷动作与模板按钮 | SillyTavern | AIO Hub | 酒馆 Quick Reply 以持久按钮组、事件自动执行和右键菜单定义生态契约；AIO Hub 快捷操作以宏引擎、行级后处理和自动发送补充相邻形态，并兼容 Quick Reply 导入 |
-| F53 | 隔离的 Agent/Skill 执行沙箱 | AIO Hub、AstrBot、RikkaHub | - | 覆盖路径锁定、多运行时探测或会话级计算机实例与文件进出；RikkaHub 以用户态 PRoot 在应用权限下提供端侧 Linux rootfs 与 shell，四个模型工具与人类 PTY 终端共享同一执行域，越界写路径与 shell 默认转审批（非内核级隔离，主链确认、未运行验证） |
+| F53 | 受约束的 Agent/Skill 执行环境 | AIO Hub、AstrBot、RikkaHub | - | AIO 以角色授权和公开脚本/资源范围约束应用入口，进程继承宿主权限；其余样本覆盖路径锁定、多运行时探测或会话级计算机实例与文件进出；RikkaHub 以用户态 PRoot 在应用权限下提供端侧 Linux rootfs 与 shell，四个模型工具与人类 PTY 终端共享同一执行域，越界写路径与 shell 默认转审批（非内核级隔离，主链确认、未运行验证） |
 | F54 | 主动回复与连续工作 Agent | VCPChat、AstrBot | - | FlowLock/TopicSponsor 与概率唤醒分别形成非单轮被动聊天模式 |
 | F55 | 跨平台语音收发与 TTS/STT 管道 | - | AstrBot | 14 个服务统一进入平台无关消息处理链，独特性中等 |
 | F60 | Skill 跨工具格式转换与同步 | DeepChat | - | 11+ 工具适配器把 Skill 在不同编码 Agent 生态间迁移 |
@@ -261,7 +261,7 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | M04 | 多来源统一工具注册、过滤与校验 | OpenCode | AIO Hub、AstrBot、DeepSeek Harness、Hermes Agent、Open WebUI、Jan | 内置、Plugin、MCP、Skill 共用发现和执行边界；DeepSeek Harness 以 Service Definition、Provider、Consumer 三角色拆分模型契约与可替换实现 |
 | M05 | 跨进程、远端节点和多协议插件执行 | VCPToolBox | VCPChat、AIO Hub、VCPMobile | 工具运行位置离开当前客户端，并由协议和节点编排 |
 | M06 | 请求、Key、模型与 Provider 分层故障转移 | Hermes Agent | - | 失败后逐层改变目标，形成完整静态 fallback 链 |
-| M07 | Key 健康状态、冷却与当前请求换 Key | AIO Hub | AstrBot、Jan | Key 成为带失败状态和选择逻辑的资源池 |
+| M07 | Key 健康状态、冷却与重试重选 | AIO Hub | AstrBot、Jan | Key 成为带失败状态和选择逻辑的资源池 |
 | M08 | 事件日志、重放与单写所有权 | OpenCode | DeepSeek Harness | OpenCode 为跨设备会话提供全序事件、断点恢复和显式写所有权；DeepSeek Harness 以 append-only 会话日志作为模型历史、请求快照和插件状态的唯一持久权威，进程内状态只保留可弃投影 |
 | M09 | 沙箱策略、预算与路径或进程隔离 | OpenCode、AIO Hub、AstrBot、DeepSeek Harness、Codex | - | 限制代码、Skill、计算机或子进程的能力、时间、输出和文件范围；DeepSeek Harness 按调用携带 read-only/workspace-write 策略，经 Linux、macOS、Windows 原生后端 fail-closed 执行并如实上报 full/partial enforcement；Codex 以 Seatbelt、Landlock+seccomp 和 Windows 受限令牌三条原生后端执行沙箱，并用 Starlark execpolicy 与分层审批决定是否放宽，提权仍可保留拒绝读规则 |
 | M10 | 原子同步、墓碑删除与稳定哈希 | VCPChat | - | 降低跨设备增量同步中的冲突、复活和身份漂移 |

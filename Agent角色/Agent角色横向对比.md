@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Hermes Agent、Risuai、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-11-23
+> 对比更新日期：2026-12-10
 >
 > 依据：下列单项目角色笔记及其链接的会话、请求与工具专项；调查日期与源码快照分别以各来源元数据为准
 >
@@ -16,7 +16,7 @@
 
 | 项目 | 笔记 | 行数 | 分支 | 代码快照 |
 | --- | --- | ---: | --- | --- |
-| AIO Hub | [AIO-Hub-Agent角色配置调查笔记.md](AIO-Hub-Agent角色配置调查笔记.md) | 488 | `dev` | `03cf4b6e028d0e23d5447a7c0cd7678aab07af3f` |
+| AIO Hub | [AIO-Hub-Agent角色配置调查笔记.md](AIO-Hub-Agent角色配置调查笔记.md) | 488 | `dev` | `b2b73fc555337cfbc44fc6ff5c165da653f93de1` |
 | AstrBot | [AstrBot-Agent角色配置调查笔记.md](AstrBot-Agent角色配置调查笔记.md) | 340 | `master` | `f926af99ec5f8bd85b64413f8bfad55da76ef73b` |
 | Chatbox | [Chatbox-Agent角色配置调查笔记.md](Chatbox-Agent角色配置调查笔记.md) | 248 | `main` | `d17455c5ca8fd3ff44385c6d4d2118599e4c970f` |
 | Cherry Studio | [Cherry-Studio-Agent角色配置调查笔记.md](Cherry-Studio-Agent角色配置调查笔记.md) | 230 | `main` | `e2fd716e569c73c1baa4ac226b6b0607792cdb9d` |
@@ -136,7 +136,7 @@ RikkaHub 的 Assistant 在设置中聚合人格、模型参数、工具、注入
 
 | 项目 | 稳定实体与标识 | 持久化粒度 | 会话如何选择角色 | 历史快照语义 |
 | --- | --- | --- | --- | --- |
-| AIO Hub | `ChatAgent.id`；预设与实例分离 | 每 Agent 一个 `agent.json` + 索引 + 资产目录；会话另存消息树 | 会话索引保存 `displayAgentId`；每次发送、续写、重新生成按 Agent ID 读取当前配置 | **实时引用 + 局部快照**：开场白在首次发送后固化为消息；旧回复保留，生成节点保存 Agent/模型/请求参数元数据；完整 Agent 配置不随会话冻结 |
+| AIO Hub | 独立角色 ID；预设与实例分离 | 角色版本封套、兼容 agent.json 投影与资产目录；会话独立存于 SQLite | 发送按保存态角色及预期版本接受身份 | 实时引用 + 局部快照：开场白固化为消息，历史回复保留；完整旧角色还原需对应配置证据 |
 | AstrBot | `Persona.persona_id`，显示名即 ID | SQLite `personas` 行 + v3 运行时缓存 | 会话规则强制值 > 对话 `persona_id` > Provider 默认 > webchat 特例 | 每轮重新解析 Persona；`begin_dialogs` 每轮重注入且 `_no_save`；消息对象不保存 persona_id/模型名，当次实际模型记录在 trace 日志与 `provider_stat` 表；切换后旧历史行为未实测 |
 | Chatbox | Copilot id 与会话关联 | 模板、Soul/记忆和会话分别存储；会话另存提示上下文快照 | Chat Mode 使用会话提示与记忆，Work Mode 将 Copilot 叠加进 Soul | **冻结上下文**：首次需要时捕获，工作目录变化全量重捕获，记忆 scope 变化只刷新记忆切片；重新生成通常 fork 保留旧回复 |
 | Cherry Studio | `Assistant.id` UUID | SQLite `assistant` 行 + MCP/知识库中间表；topic 存 `assistantId` 引用 | topic 保存 `assistantId`；每次请求按 id 重读 Assistant（`assistantDataService.getById`） | **实时引用 + 消息快照**：消息存 `modelId` 与 `messageSnapshot`（作者身份+模型快照）；重新生成在原用户消息下新建 assistant 兄弟分支（`siblingsGroupId`），旧回复保留 |
