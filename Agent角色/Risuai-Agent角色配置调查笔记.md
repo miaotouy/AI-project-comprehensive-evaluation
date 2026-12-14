@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/kwaroran/Risuai`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`39f1ac1472d0ef6907ee933c4cf25182ee2aec9f`（分支：`main`）
+> 代码快照：`b50f29ab63d644626fd90c065f037d786da30056`（分支：`main`）
 >
-> 调查方式：只读核对角色与数据库类型定义、导入导出实现、发送链与提示词装配、lorebook 运行时、请求参数解析和角色配置界面；未修改被调查仓库源码，未运行应用
+> 调查方式：静态复核角色与会话绑定、卡片及模块导入差异，结合原有字段、提示词挂接与导出路径定位角色职责
 >
 > 调查范围：角色数据模型与存储、创建/导入/选择/会话绑定、提示词字段与装配优先级、模型与生成参数归属、lorebook/记忆/资产/变量等外部能力挂接、角色卡导入导出兼容性、运行时可见性与消息快照；不覆盖插件 API 细节、MCP 工具执行边界、翻译与 TTS 内部实现
 >
@@ -60,7 +60,7 @@ Risuai 的"角色"是**独立持久化对象**，与聊天（会话）、全局�
 
 ## 2. 创建、选择与会话绑定
 
-创建入口是 `addCharacter`（`characters.ts:842-874`）：提供"从零创建""创建群聊""导入文件""从 Realm 导入"四种路径；`createNewCharacter` 直接 push 一个 `createBlankChar()`（`characters.ts:667-719`，含默认触发脚本与空聊天）。没有独立的复制/克隆入口（全仓未找到 duplicate 相关符号）。
+创建入口 `addCharacter` 提供从零创建、群聊、文件导入和 Realm 四条路径。文件选择由弹窗交给导入器；导入取消或失败而未增加角色时保持当前选中项。创建或导入确有新增时，选中最后一个角色（`src/ts/characters.ts:842-876`）。
 
 删除是双确认 + 三模式：`removeChar` 的 normal 模式只写 `trashTime`（软删除，角色仍在数组中），permanent/permanentForce 直接 splice（`characters.ts:809-840`）。
 
@@ -170,7 +170,7 @@ persona / description / lorebook / chat / authornote / memory / cache / plain / 
 
 **兼容性边界**：旧 V1（无 `spec`）卡走 `convertOffSpecCards`（`characterCards.ts:628-687`）直接映射；V2 卡的 `system_prompt` 导入到角色 `systemPrompt` 并在运行时替换全局主提示词；未找到 BYAF 格式支持。
 
-`lowLevelAccess` 卡与模块导入需要用户确认（`characterCards.ts:915-920`、`modules.ts:306-307`）；`virtualscript` 字段在导入时强制为空（安全原因）。
+独立导入模块时默认确认低级访问。CharX 自带模块时，模块读取暂缓这次询问，角色导入继续保存资产，再由卡片路径根据卡片扩展字段决定是否确认低级访问。内嵌模块的脚本、词条随卡组装（`src/ts/characterCards.ts:151-174,958-982`；`src/ts/process/modules.ts:125-132,251-263`）。角色导入仍会清空旧 `virtualscript`。
 
 聊天本身可导入导出 JSON（`risuChat` v1/v2）、Tavern JSONL、HTML 与 TXT（`characters.ts:192-526`），角色与聊天文件相互独立。
 

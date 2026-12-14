@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/deepseek-ai/deepseek-harness`（重点 `apps/web`、`packages/client/*`、`packages/host/*`、`packages/api/*`、`packages/typert/`、`packages/extensions/ui-cordis`、`packages/core/tools/src/presentation.ts`）
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`8bd073392eef6f54e921a093b95076248eb08cbb`（分支：`master`）
+> 代码快照：`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`（分支：`master`）
 >
-> 调查方式：静态源码阅读，并对照仓库 `.agents/notes/implemented/architecture/` 下的 GUI 系列架构决策记录（加载链、slot 系统、对象层、RPC 协议、输入状态机、工具展示归属等）逐项核实；未运行 `dsh web`，视觉效果、键盘可用性与运行行为未实测
+> 调查方式：按快照差异复核 Web 装配、会话导航、输入、会话推送与新增侧聊表面；源码确认入口与状态，未运行浏览器
 >
 > 调查范围：前端技术栈与目录组织、双 cordis 插件树的加载链、slot 组合模型、Remote mux 与会话 journal、会话列表/工作区/搜索与现场恢复、Lexical Composer 与 slash 管线、发送前配置与 schema-form 设置表单、消息流式渲染、工具卡片客户端派生、多会话与后台生成、UI 状态所有权；排除项：UI 视觉效果、动画时长、焦点顺序、键盘可用性、滚动与流式性能需要运行验证，未运行即明确标注；会话数据语义、生成任务执行、消息渲染组件细节归相邻类目
 >
@@ -16,7 +16,7 @@
 
 DeepSeek Harness 的 Web Chat UI（`dsh web`）是运行在浏览器里的第二条 Cordis 插件树：宿主进程跑一条 cordis 树（agent 循环、会话、RPC 网关、webserver），浏览器里跑第二条 client cordis 树，每个 UI 能力都是一个 `dsh.client` 插件包，由宿主构建的启动图（`__DSH_BOOT__`）按需取回。主要结论：
 
-- **技术栈**：React 18.3 + Vite 6，但 React 只是纯投影层。业务数据住在 React-free 的"对象层"（`ConnectionController` → `SessionManager` → `Session` 三级），通过 `useSyncExternalStore` 快照喂给组件；组件不 import 框架，全部数据经 slot 系统派发的四个 props 份额到达。
+- **技术栈**：React 19、Vite 6、Lexical 0.49。连接、会话及事件窗口由独立对象层维护，通过快照供 slot 组件渲染。React 从客户端插件行提供，页面壳只负责加载与挂载（`apps/web/package.json`、`packages/client/web/src/seed.ts`）。
 - **连接架构**：上行仍以 HTTP POST 承载 Remote 调用，但下行已经统一为 API Gateway 的 `/api/remote.mux` WebSocket 与逻辑 Remote streams；Connection 只接受带 ready baseline 的 generation。物理 carrier 丢失后重开 `$events` 与各 journal，Session journal 用 tail page 修补 seq 缺口（`packages/client/connection/README.md`、`packages/api/session-controller/README.md`）。
 - **渲染机制**：渲染职责已拆到 `ui-chat`（ChatView、conversation nodes、Markdown、滚动），`ui-conversation` 保留与目标平台无关的会话装配与浏览器壳（事件/视图注册表、每会话绑定、输入状态、slot、临时 composer 接管）。Session Controller 下发原始 v4 journal 记录与临时 assistant live frames，Client 端投影 conversation/chat/trajectory。工具卡完全由浏览器从原始事件派生，工具名键控槽分发，`GenericToolCard` 兜底；Host presenter 不再进入 Web transport。
 - **设置表单**：宿主把 schemastery 序列化 schema 经 settings 命名空间下发，浏览器端 `rehydrateSchema` 复活校验器，按路径做不可变草稿编辑，以 `settings.mutate` path ops 增量写回。
@@ -42,19 +42,7 @@ dsh web（apps/cli 的 web 别名 = --profile web，装入 web-app bundle）
 
 ## 1. 技术栈与前端目录组织
 
-apps/web 是一个薄 Vite 应用：入口 `main.ts` 只有十行，找到挂载点后把启动交给壳包；启动、加载、装配全在 `@deepseek-ai/dsh-client-web` 里。构建配置把 workspace 包 alias 到源码（让 CSS 走 vite 管线而非 CSS 外置的 lib 包），vendor 手工拆包只放 React-free 的重渲染库（katex、shiki、micromark 系列）——插件包**永远不进入** vite 打包图，它们以运行时 bundle 到达（`apps/web/vite.config.ts`）。开发模式下直接 `vite serve` 会被拒绝，必须有宿主注入 `__DSH_BOOT__`。
-
-`packages/client/*` 是前端本体，按到达方式分三类（`packages/client/AGENTS.md`）：
-
-| 类别 | 包 | 说明 |
-|---|---|---|
-| 纯库（壳静态打包） | ui-slots、web-react、ui-primitives、schema-form、modules | 种子进模块表，不在宿主图内 |
-| 静态到达 entry | connection、store、ui-theme、locale、hmr | 壳直接打包 `src/client/`，仍按图治理 |
-| fetch 到达插件包 | ui-layout、ui-sidebar、ui-chat、ui-conversation、ui-tool、ui-workspace、ui-settings*、ui-commands、ui-input-trigger、ui-skill、ui-subagent、ui-cordis 等 60 个 `ui-*` 包 | 双入口：node 半是空 apply，`./client` 子路径是 tsdown 闭包工厂 bundle |
-
-职责分层（`packages/client/AGENTS.md`）：对象层（React-free：连接、会话、事件窗口、快照存储引擎，现集中在 `store` 与 `connection`）、渲染机制（web-react，壳专属：slot 渲染器、uSES 桥）、展示组件（各插件包 `src/client/`，纯 props）。插件包之间禁止 value import（构建期 purity 门），协作只走 cordis 服务与 slot；跨插件消费 `/client` 只允许 type-only。
-
-测试分层完整：`apps/web/tests/` 现有约 630 个文件的 keyless 回放 e2e（fixture 服务端 + 快照 `ui.expected.md`），`stress-tests/reasoning-chunks.stress.ts` 用 100,000 个 reasoning chunk 压浏览器响应性。
+Web 用薄壳显示启动页并将装配交给 `packages/client/web`。静态种子包含 Cordis、Zod 和 client-store；React 及其 DOM 模块由立即加载的 ui-react 行提供，其余业务组件随 Host 声明的客户端插件图到达。连接和会话对象负责业务状态，`ui-renderer` 把快照与槽位接入 React，各插件维护自己的表现组件和局部交互。见 `packages/client/web/src/seed.ts`、`packages/bundle/web-app/cordis.patch.yml:310-324`。
 
 ## 2. 页面结构、加载链与装配
 
@@ -114,6 +102,8 @@ Composer 已换成每 Session 一个 Lexical editor。引用 chip 是携带序�
 
 slash 管线由 ui-input-trigger 管理来源注册、菜单 store 与键盘仲裁；组合框打开时焦点留在 contenteditable。命令知识在 ui-commands，目录按 sessionId 缓存并由 Remote 事件失效；宿主是命令目录权威。
 
+**草稿历史召回。** 编辑器先把方向键交给候选菜单；上下键在光标位于草稿末尾、未处于输入法组合且无修饰键时，才尝试浏览已加载的人类提示词。浏览从空草稿开始，继续浏览要求草稿仍等于上次召回的文字；召回只写入纯文本，撤销会回到前一草稿。见 `packages/client/ui-conversation/src/client/input/editor/keymap.ts:253-260` 与同级输入目录 `facade.ts:537-563`。
+
 ## 6. 发送前配置与设置表单（schema-form）
 
 发送前配置分几处：composer 工具行有两个命名控制座（模型选择与计划模式，未注册时保持空位、无占位符回退），权限选择器（审批策略预设选择）、上下文仪表、队列 Dock（只读队列列表）。模型选择经会话寻址的 `session.models` / `session.selectModel` RPC（可配 reasoning effort），agent preset 在设置页选择（`ui-agent-preset` 行）。
@@ -167,6 +157,8 @@ turn tail 行（ui-deliverables）展示每个收尾 assistant 消息下的产�
 - 后台任务：`session/jobs` 帧 + ui-jobs 在会话头部列出（jobsBySession 镜像）。
 - 跨窗口：同一 host 进程可服务多个标签页（每标签页独立建立一条 mux 连接），blank 位、会话增删、运行状态经帧广播跨标签页对齐；未找到草稿或当前会话的跨标签页同步机制（刷新即回落到宿主权威列表）。
 
+**侧聊。** 启用实验插件后，主会话的 `/side` 请求宿主创建继承当前历史前缀的侧聊，并在右栏打开独立对话标签。主会话面板从其持久化投影读取侧聊 ID，可再次打开此前的侧聊；运行中的行排在前面，默认显示五行。子会话的引用由右栏标签持有，嵌入对话默认折叠继承的历史。关闭标签释放客户端引用，来源会话仍保有列表。见 `packages/experimental/client-ui-sidechat/src/client/mount.ts:36-82`、同包 `src/projection.ts:38-60`。分叉的服务端身份和存储语义见[会话与消息管理](../会话与消息管理/DeepSeek-Harness-会话与消息管理调查笔记.md)。
+
 ## 11. UI 状态所有权与同步
 
 三层事实源（`packages/client/AGENTS.md` 规则 5-7、架构笔记）：
@@ -217,3 +209,5 @@ turn tail 行（ui-deliverables）展示每个收尾 assistant 消息下的产�
 - `packages/client/schema-form/src/model.ts`、`packages/client/ui-settings-models/src/client/ProviderEditor.tsx`、`packages/client/ui-settings/src/client/settings-scope.ts`
 - `packages/api/gateway/src/index.ts`（Typert 网关）、`packages/api/remotes/`（BFF）、`packages/typert/README.md`、`packages/bundle/web-app/cordis.patch.yml`（浏览器 roster）
 - 架构决策记录：`.agents/notes/implemented/architecture/` 下 `2026-07-19-gui-web-client-architecture.md`、`2026-07-19-gui-layering-and-rpc-protocol.md`、`2026-07-22-slot-type-chain-implementation.md`、`2026-07-23-client-plugin-loading-model.md`、`2026-07-25-web-input-machine-and-slash-pipeline.md`、`2026-08-04-websocket-downlink-carrier.md`、`2026-08-08-client-tool-presentation-ownership.md`、`2026-08-09-client-conversation-node-assembly.md`
+
+返回[已调查能力汇总](../已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md#会话与消息)。

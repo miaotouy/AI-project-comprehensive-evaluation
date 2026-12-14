@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-09-16
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：直接阅读源码（`public/script.js` 的 `Generate()` 主链、正则引擎、slash command 执行器、群聊生成包装器、OpenAI 消息组装），逐段核对当前 HEAD 的执行顺序与分支
 >

@@ -12,6 +12,14 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## 原生 Timeline 与记忆读写
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。正文保留旧 Tape 搜索、检索策略、重排和维护证据；新版各搜索入口与记忆维护触发仍待逐项复查。
+
+现行内置运行时的记忆读取可以走 `DimMemorySource`：先寻找已结算回合或历史密封上界，再按指定分支及上界读 transcript，完成后复核绑定是否变化。记忆审计经原生 memory 接口写入对应分支，和旧 Tape 审计、产品记忆 claim 存储分开。见 `src/main/agent/dim/memorySource.ts:23-87`、`native/dim-host/src/memory.rs`。
+
+模型调用前，原生上下文桥交付会话、回合和历史上界供桌面补充产品上下文。原生端仅接收合规文本贡献和回执，因此记忆来源的迁移与注入边界可以分别追踪。见 `native/dim-host/src/context.rs`。
+
 ## 结论摘要
 
 DeepChat 在本类目有两条不同谱系的主链。Session Tape 提供工具化轨迹检索：模型先以 `tape_search` 取得带来源和分数的紧凑结果，再用 `tape_context` 展开受字节预算约束的证据。Agent memory 则从对话提取候选事实，维护 embedding/FTS 检索、冲突与合并状态，并在请求前按 persona、working memory 与 query recall 三类预算注入上下文。

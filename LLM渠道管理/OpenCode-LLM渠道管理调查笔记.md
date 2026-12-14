@@ -2,119 +2,63 @@
 
 > 调查对象：`https://github.com/anomalyco/opencode`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`7864a941527ad54e415d5875c98e038c5fc25697`（分支：`dev`）
+> 代码快照：`5e182e053d58bbaf020ec73af63bce84acbf90c0`（分支：`dev`）
 >
-> 调查方式：只读源码静态梳理 Integration/Credential/Provider 三类对象、认证方法、模型目录、协议实现与请求链路；未运行构建与真实请求
+> 调查方式：静态复查配置、集成与凭据、目录和会话请求的可执行链，结合 TUI 与 App 的管理事件
 >
-> 调查范围：渠道与凭据数据模型、连接与认证流程、模型目录、协议适配与请求组装、运行时路由、多凭据/重试/失败转移、管理入口与可观测性；不覆盖 opencode zen 控制台前端
+> 调查范围：自定义渠道、模型目录、活动凭据与共享身份、模型路由、协议与失败恢复；各厂商逐项支持、外部控制台和实网登录超出范围
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
 ## 结论摘要
 
-OpenCode 2.x 把"渠道"拆成三层：Integration 是渠道定义与可用认证方法（key、OAuth、外部凭据、命令行、环境变量），Credential 是落库的认证材料（可按渠道保存多份并选出 active 一份），Provider 是运行时聚合出的可路由模型目录。凭据从旧版 `auth.json` 迁移进 SQLite `credential` 表，启动时有一次导入迁移。
+OpenCode 将连接、凭据和模型目录分成三层。Integration 管理连接方法与账号，Credential 保存凭据，Provider 汇聚模型与协议配置。一个 Integration 可关联多份凭据；模型请求取活动连接。同一厂商可通过不同 Provider ID 表达多个自定义端点，其模型引用始终带 Provider ID。
 
-模型请求不经 AI SDK 抽象层：`@opencode/ai` 直接实现各家协议（chat/messages/responses/images/speech/transcription 等），Core 只负责把会话上下文转成请求并消费统一 LLM 事件。模型目录仍来自远端 models.dev 快照（磁盘缓存 + 构建期快照 + 网络，5 分钟 TTL）。
+本快照复核了两条认证路径：普通 Provider 从 Integration 获取活动连接；配置显式绑定共享身份时，服务在解析模型时获取该身份的当前令牌。模型响应中的原生续接数据按模型和已知凭据检查适用范围，历史文本与普通结果仍可参与后续请求。Rust 终端沿用服务端渠道；独立的 Rust AI 库与这条产品路径分开，见[仓库分布](../仓库分布/OpenCode-仓库分布调查笔记.md)。
 
-## 总体调用链
+## 配置、目录与管理入口
 
-```text
-渠道定义与认证方法（Integration）
-  -> 连接流程：key / OAuth attempt / 命令行 attempt / 外部凭据 / 环境变量
-  -> Credential 落库并设为 active（credential 表）
-  -> Provider 目录聚合（models.dev + 各 provider 插件）
-  -> 会话/Agent 指定模型引用（provider/model[/variant]）
-  -> session/runner/model.ts 解析 -> session/model-request.ts 组装
-  -> @opencode/ai 协议实现发起流式请求
-  -> LLM 事件 -> durable 会话事件 -> usage/cost 累加
-```
+| 层 | 生命周期与可见入口 |
+| --- | --- |
+| 配置文件 | 可按 Provider ID 添加或覆盖模型包、连接设置和模型定义；模型级配置可覆盖目录默认并单独控显。启用且适配原生 API Key 协议的本地端点，可在缺少认证时显式按无 Key 路径构造。 |
+| JS CLI | `auth` 提供登录、查看、切换、移除与凭据导入导出。服务侧凭据接口另有改名操作。 |
+| TypeScript TUI | `/connect` 展示可连接集成和账号，按服务下发的认证方法进入连接或账号操作；共享身份已登录时，界面隐藏追加另一账号的入口。 |
+| Web / Electron | App 的 Providers 设置管理集成连接与账号；桌面复用该 App。共享身份的退出会影响同一身份关联的其他入口。 |
+| Rust 原生终端 | 复用同一服务接口；原生 TUI 与各前端在编辑、复制、导入导出和测试连接上的覆盖差异未逐项对照。 |
 
-## 1. 数据模型
+配置层会将目录、插件与项目配置装配成可用 Provider；受连接绑定的集成文档只对匹配的活动连接生效。连接变更时可用目录重新求值，托管连接策略参与接口的列表过滤和创建检查（`packages/core/src/config/plugin/provider.ts:33-104,173-213`、`packages/server/src/handlers/integration.ts:26-68`）。
 
-- **Integration**（`packages/schema/src/integration.ts:74-100`）：id、名称、metadata、认证方法列表、连接列表。方法是带类型的联合：OAuth（表单 + 授权跳转）、命令行（可执行命令 + 轮询状态）、API Key（表单）、External（引用外部管理的凭据）、Env（环境变量名列表）。
-- **连接尝试**：OAuth 与命令行各有 attempt 对象，带创建/过期时间与 pending/complete/failed/expired 状态；OAuth 还区分自动与验证码两种模式。
-- **Credential**（`packages/schema/src/credential.ts`）：id、所属渠道、标签、值、连接器/方法 id、active 标记。值有三种形态：OAuth（refresh/access/expires/metadata）、Key（密钥字符串）、External（只存方法 id 与 metadata，密钥由外部管理）。
-- **Provider 与模型**：Provider 由目录与插件聚合得出，模型带成本、上下文与输出限额、能力、状态等元数据；模型引用形如 `provider/model`，可带变体（`provider/model/variant`）。
-- **存储**：凭据在 SQLite 的 `credential` 表（`packages/core/src/credential/sql.ts`）；旧版 `auth.json` 经数据库迁移脚本一次性导入（`packages/core/src/database/migration/` 下的 legacy credentials 迁移）。
+前端入口见 `packages/tui/src/component/dialog-integration.tsx` 和 `packages/app/src/settings/providers/providers.tsx`。
 
-## 2. 连接、认证与凭据生命周期
+模型目录按 KV 缓存 → 随包快照 → 允许时的网络拉取顺序填充，后续刷新可用 ETag 重新验证。目录归一化模型 ID、能力、模态、上下文及输出上限和价格，视图还能按能力配置保留服务档位与促销价格。模型 ID 属于产品目录；构造适配器时再映射成请求所用名称（`packages/core/src/models-dev.ts:845-861,1120-1188`、`packages/core/src/model-resolver.ts:626-649`）。
 
-- **API Key**：客户端提交 key 到渠道的 key 连接端点，服务端保存为 Credential 并激活。
-- **OAuth**：服务端创建 attempt 返回授权链接与说明，客户端轮询状态；完成后写入 OAuth 凭据（含过期时间），可取消或等待过期。
-- **命令行**：部分渠道通过本地命令完成登录（如云厂商 CLI），服务端启动命令并轮询其状态。
-- **外部凭据**：只记录引用，实际密钥与续期由外部系统负责，避免把短期令牌复制进库。
-- **环境变量**：渠道可声明从哪些环境变量读取密钥，运行时探测命中即视为已连接。
-- **多凭据**：同一渠道可保存多份凭据，通过激活接口切换当前使用的一份；切换发布会话无关的凭据变更事件供客户端刷新。
-- **断开**：删除凭据或删除渠道连接；删除后 Provider 目录中该渠道的模型不再可用。
+## 连接与凭据边界
 
-## 3. 模型目录与能力元数据
+API Key、OAuth、命令行和外部引用都有对应连接方法，环境变量连接由服务从运行环境探测。使用普通 Provider 时，Integration 找到活动连接，再按连接种类解析 Key 或令牌。保存多份账号后，切换由凭据服务事务完成；OAuth 刷新按凭据加锁并共享运行结果。当前请求只取一个活动连接，本次在凭据选择、解析和会话重试链中未找到按请求轮询、健康冷却分流或跨 Provider 故障转移（`packages/core/src/integration.ts:795-880`、`packages/core/src/credential.ts:117-185,245-260`）。
 
-- **models.dev 快照**：`packages/core/src/models-dev.ts` 从 `https://models.opencode.ai` 拉取目录，磁盘缓存，TTL 5 分钟并按该间隔定时刷新；网络不可用时可回退到构建期快照（`models-dev/snapshot.txt`）。
-- **Provider 插件**：每个厂商在 `packages/core/src/plugin/provider/` 有对应插件，负责凭据注入、模型覆盖、请求修正与特殊目录（本地 Ollama、LM Studio、vLLM、自定义 OpenAI 兼容端点等）。
-- **能力面**：模型元数据包含成本分档、上下文/输出限额、文本/图片/音频等能力与状态；协议层据此决定请求形态。
-- **默认模型**：会话自己的模型优先，其次 Agent 绑定，最后取默认模型；Provider 列表接口返回默认与已连接信息供客户端使用。
+共享身份由功能开关控制。Provider 显式引用身份时，模型解析读取当前令牌，并展开请求 Header 中的身份引用；未显式指定承载 Header 时使用 Bearer。走这条分支时，已配置的普通 Key 会被覆盖。身份退登后，依赖该连接的模型会从可用目录退场，显式选定其中模型的会话沿授权或模型不可用路径报错（`packages/core/src/model-resolver.ts:586-625`、`packages/core/src/session/runner/model.ts:98-122`）。
 
-## 4. 协议适配与请求链路
+持久凭据的值以 JSON 列存入 SQLite，定义层无独立字段加密包装；外部类型存的是引用形态。凭据接口的列表投影包含 `value`，因此原始 API 可见范围应按服务鉴权与响应投影理解，设置页面的文本展示属另一层（`packages/core/src/credential/sql.ts`、`packages/server/src/handlers/credential.ts`）。
 
-- **协议实现**：`packages/ai/src/providers/` 按厂商提供 `chat`/`messages`/`responses`/`images`/`decisions`/`speech`/`transcription` 等入口，底层由 `packages/ai/src/protocols/` 的具体协议编解码器实现（如 OpenAI chat/responses、Anthropic messages、Gemini、Bedrock Converse、Cohere chat 等）。
-- **统一入口**：`@opencode/ai` 暴露 `generate`、`stream`、`loop`、`compact` 等函数（`packages/ai/src/llm.ts`），Core 通过 `LLMClient` 调用并消费统一事件。
-- **请求组装**：`packages/core/src/session/model-request.ts` 把系统提示、历史、工具定义与输出上限转成协议请求；`model-transport.ts` 处理传输与错误归一。
-- **特殊适配**：prompt caching、思考/推理参数、上下文上限修正、缓存 key 等由 Provider 插件按厂商注入。
-- **usage 与成本**：`packages/core/src/session/usage.ts` 以模型成本表计算 token 费用并累加进会话统计，同时发布 usage 事件。
+CLI 凭据导出保留凭据值；导入跳过已存在的 ID，并保留目标已有集成的活动选择。浏览器与终端把连接选择交给所连服务，模型 HTTP 由服务发出。其他日志与备份出口未逐项复核（`packages/cli/src/commands/handlers/auth/export.ts`、同目录 `import.ts`）。
 
-## 5. 管理入口
+## 一次生成如何选路并发出请求
 
-| 入口 | 查看 | 连接/编辑 | 断开/删除 | 备注 |
-|---|---|---|---|---|
-| HTTP | 渠道列表、渠道详情、凭据列表、模型列表 | 连接 key/OAuth/命令行/外部凭据，凭据创建与激活 | 删除凭据、取消授权尝试 | `packages/protocol/src/groups/{integration,credential,provider,model}.ts` |
-| App | 设置页与连接对话框列出渠道、方法与状态 | 表单连接、OAuth 等待、自定义渠道接入 | 断开与移除凭据 | `packages/app/src/providers/{catalog,connect}/`、`settings/` |
-| CLI | `auth list`、`models` | `auth login`、`auth import`、`auth export`、`auth switch` | `auth logout` | `packages/cli/src/commands/handlers/auth/`、`models.ts` |
-| TUI | 模型选择对话框显示已连接渠道 | 连接流程复用 HTTP 端点 | 本次未找到独立的 TUI 凭据管理界面 | `packages/tui/src/component/dialog-model.tsx`、`use-connected.tsx` |
-| 桌面 | 复用 App 页面 | 复用 App 连接流程 | 复用 App | Electron 只承担部署与服务连接 |
+1. **先选目录模型。** 会话显式指定模型时按当前目录查找，查不到则报错。没有显式模型时，依次尝试 Agent 配置、该会话上一生成步骤所用模型、服务默认选择。实验性解析钩子可替换同 Provider 内的模型，跨 Provider 替换会被拒绝（`packages/core/src/session/runner/model.ts:98-148`）。
+2. **再构造模型对象。** Core 解析变体、凭据、模型与 Provider 设置，然后按包入口的 `model(modelID, settings)` 构造运行对象。常用协议由 `packages/ai` 的内建 Provider 编解码；部分模型仍走 AI SDK 兼容桥。连接和鉴权配置与协议原生参数分开处理（`packages/core/src/model-resolver.ts:378-412`、`packages/core/src/aisdk-provider.ts`）。
+3. **最后装配请求并消费流。** 会话请求层将历史、提示与工具定义交给所选模型，步骤执行器消费统一流事件。拟回放的推理签名、原生条目标识与本地工具证明按模型和凭据比较；托管工具结果另按 Provider 格式判断。两侧都有持久凭据 ID 且不同才触发账号过滤；旧消息和以环境变量或身份令牌发起的请求沿用兼容路径（`packages/core/src/session/runner/to-llm-message.ts:222-304`、`packages/core/src/session/history.ts:34-42`）。
 
-## 6. 多凭据、限流、重试与失败转移
+## 重试和可观测性
 
-- **多凭据**：同一渠道可存多份并可切换活动凭据，因此"多 Key"以多凭据形式存在；未找到按请求轮询或负载均衡多凭据的实现。
-- **重试**：`packages/core/src/session/runner/retry.ts` 依据错误类型与尝试次数决定是否重试及退避，重试状态写入 assistant 消息。
-- **上下文溢出**：溢出错误触发压缩后重跑，而不是跨模型切换。
-- **失败转移**：本次未找到跨 Provider 自动切换；模型不存在直接报错并给出候选建议。
-- **限流信息**：错误归一化会保留状态码与重试提示，客户端据此显示等待。
+Header 和流块超时由 Provider 设置解析，部分模型族有更长的默认 Header 等待（`packages/core/src/provider.ts:269-305`）。
 
-## 7. 可观测性与安全边界
+会话重试根据错误种类与退避策略运行，生成前的重试和已有输出后的重建采用不同结算路径；上下文溢出可走压缩。WebSocket 池参与同一路线上的传输和续接恢复，和跨渠道调度是不同层次。步骤记录用量与失败状态供客户端查询；真实请求延迟、失败后的重试计费及各设置页是否有独立连接探测仍待实测（`packages/core/src/session/runner/step.ts:333-419`、`packages/core/src/model-retry.ts`）。
 
-- **用量**：会话表保存成本与五类 token 计数，usage 事件供客户端展示。
-- **日志与脱敏**：请求日志只记渠道与模型标识；CLI 保留 `debug redact` 处理器。
-- **凭据保护**：凭据存 SQLite，文件权限与数据目录隔离是主要保护；本次未找到系统 keyring 集成。
-- **浏览器不直连模型服务**：OAuth 授权由服务端发起，浏览器只打开授权链接并等待服务端轮询结果。
+## 关键源码索引
 
-## 8. 设计取舍与已确认边界
-
-- **三层拆分**（Integration / Credential / Provider）让"渠道可发现、凭据可切换、模型可路由"彼此独立，代价是连接状态要跨三层聚合。
-- **原生协议实现**替代 AI SDK 后，厂商差异集中在 `packages/ai/src/providers/` 与 `protocols/`，升级与排障都在仓库内完成。
-- **凭据可多份但单活**：支持多账号并存，但同一时刻每个渠道只有一份生效。
-- **边界**：本次未找到请求级多凭据负载均衡、跨渠道自动故障转移、系统级密钥库接入、保存后的通用连接测试。
-
-## 9. 未验证事项
-
-1. 未运行真实认证与请求：OAuth、命令行登录、外部凭据续期均未实测。
-2. 各厂商协议实现的请求头、流式解码与错误映射未逐项验证。
-3. models.dev 拉取失败时构建期快照的实际覆盖度未验证。
-4. 多凭据切换在并发会话中的时序未实测。
-5. 桌面端与 TUI 的模型选择在断连/重连场景的行为未验证。
-
-## 10. 关键源码索引
-
-- `packages/schema/src/integration.ts`、`credential.ts`：渠道与凭据契约
-- `packages/core/src/integration.ts`、`credential.ts`：服务实现
-- `packages/core/src/credential/sql.ts`：凭据表
-- `packages/core/src/plugin/provider/`：各厂商 Provider 插件
-- `packages/core/src/models-dev.ts`：模型目录
-- `packages/ai/src/providers/`、`packages/ai/src/protocols/`：协议与厂商实现
-- `packages/ai/src/llm.ts`：统一请求入口
-- `packages/core/src/session/{model-request.ts,model-transport.ts,usage.ts}`：请求组装与用量
-- `packages/core/src/session/runner/retry.ts`：重试策略
-- `packages/protocol/src/groups/{integration,credential,provider,model}.ts`：HTTP 契约
-- `packages/app/src/providers/`：客户端连接与目录
-- `packages/cli/src/commands/handlers/auth/`：CLI 凭据管理
+- `packages/core/src/model-resolver.ts`：目录模型、凭据、变体到运行模型。
+- `packages/core/src/integration.ts`、`packages/core/src/credential.ts`：活动连接及账号状态。
+- `packages/core/src/session/runner/to-llm-message.ts`：原生续接数据的回放边界。
+- [仓库分布](../仓库分布/OpenCode-仓库分布调查笔记.md) · [Agent 工具与执行](../Agent工具/OpenCode-Agent工具调查笔记.md) · [已调查能力汇总](../已调查能力汇总/OpenCode-已调查能力汇总.md)

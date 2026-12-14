@@ -2,76 +2,82 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
+> 代码快照：`5ad67a41b30b2ce136d86c3a21e194d359db5300`（分支：`main`）
 >
-> 调查方式：Git 跟踪文件机械统计（口径：`git ls-files` 枚举并按扩展名、目录分类），并复核 Electron 打包、Rust 服务、附属工具与主要目录；本快照未统计文本行数以外的性能数据
+> 调查方式：按类别统一口径统计 Git 跟踪文件，静态核对进程入口、构建清单、文档和测试分布
 >
-> 调查范围：模块、语言、文档、测试和跨平台代码组织；未运行构建与测试
+> 调查范围：Electron 主应用、功能子应用、附属服务、第三方资产与工程配套的仓库组织
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-最新快照（2026-11-04）：Git 跟踪文件 3578 个；按扩展名可识别的源码 2194 个（不含 `vendor/` 为 2052 个），文档类文件 154 个，`tests/` 下跟踪文件 515 个，`vendor/` 610 个。该仓库仍在高频变化。
-
 ## 结论摘要
 
-VCPChat 是 Electron 主应用、众多按功能命名的前端目录、多个 Rust 本地服务以及 VCP 附属服务/工具合仓的复合仓库。一级目录很多但未形成统一 workspace；模块边界主要靠目录与进程协议维持。跟踪的 `vendor` 是最大单一区域，统计时与自有代码分开计算。
+VCPChat 是以 Electron 主应用为中心的多运行时合仓。根 npm 包以 `main.js` 启动主应用，由 Electron Builder 打包；音乐、共笔文坊等工作台按目录收纳，Rust 原生服务和分布式插件节点另有自己的构建或启动入口。根 `package.json` 未声明 npm workspace，Rust 服务各有 Cargo 清单；桌面应用打包仍从根脚本组织。
 
-目录组织上有三处集中区域：前端基础设施分成独立的 `modules/ui-system/`、`modules/renderer/`、`modules/services/`、`modules/ipc/` 与 `preloads/api/` 五层；子应用目录包括 `Chartmodules/`、`DeskPetmodules/`、`Gamemodules/`、`ProjectForgemodules/` 与 `modules/deskpet/`、`modules/scriptorium/`、`modules/voice/`、`modules/emotion/`、`modules/game/`；`vendor/` 收录 pdf.js 5.7.284、pdf-lib 与 Excalidraw 0.18.1 及其打包脚本。
+源码最多的自有一级业务目录是 `modules/` 和 `Musicmodules/`。前者分层承载聊天、IPC 和 UI 基础设施，后者将音乐工作台拆成舞台、档案、播放控制等子面。测试目录的源码行数位居一级目录第二；第三方目录则体现了离线分发所需的库、字体和静态依赖占用。
 
-大型自有区域和测试面包括：
-
-- `ScriptoriumModules/`：共笔文坊文档工作台，67 个跟踪文件，JS 约 30,711 行 + CSS 5,691 行 + 4 个 JSON 数据文件约 65,624 行
-- `modules/loom/webcore/`：VCP Agent WebCore，11 个 JS 文件约 6,061 行
-- `modules/ipc/docxHandlers.js`（1,311 行）与 `modules/services/scriptorium{AgentControl,Import,PptxImport}Service.js`（共约 1,583 行）
-- `tests/` 下 515 个跟踪文件，覆盖聊天 surface/流式、历史写入、设置、Loom 与 Loom 管理器、移动同步、Scriptorium（含白板与文件视图）、Tavern-SRPG、VTrade、语音唤醒、side-browser、多源歌词与媒体、启动安装链
-
-## 统计与模块分布
+## 统计口径与历史
 
 | 指标 | 数量 |
 | --- | ---: |
-| Git 跟踪文件 | 3578 |
-| 可识别源码文件 | 2194 |
-| 不含 `vendor/` 的可识别源码 | 2052 |
-| 文档类文件 | 154 |
-| `tests/` 跟踪文件 | 515 |
-| `vendor/` 跟踪文件 | 610 |
-| 分布式节点插件一级目录 | 37 |
+| Git 跟踪文件 | 4,446 |
+| 可识别源码文件 | 2,991 |
+| 可识别源码物理行 | 1,051,541 |
+| 文档文件 / 物理行 | 203 / 39,297 |
+| 测试文件 / 其中源码物理行 | 877 / 176,237 |
+| 测试文件数 / 源码文件数 | 29.3% |
+| 测试源码行 / 全仓源码行 | 16.8% |
 
-自有主要区域（HEAD）：
+文件以当前提交跟踪树为范围，行数含空行和注释；语言按扩展名归类。全仓源码包含被识别为源码的测试和第三方文件，JSON、媒体和二进制另计。`vendor/` 共 610 个跟踪文件、89,101 源码行（8.5%）；排除该目录后余 962,440 源码行，仍保留测试和其余目录内的打包内容。
 
-- `ScriptoriumModules`：VDOCX/VPPTX 文档、演示、白板、导入导出与协作工作台。
-- `VCPDistributedServer/Plugin`：37 个一级插件目录，含 LoomController、PromptSponsor、TopicSponsor、DeepMemo、TavernSRPG、ScriptoriumCollaborator、移动同步和本机工具。
-- `modules`：IPC、renderer、services、UI system、Loom WebCore、deskpet、歌词和受管启动模块。
-- `preloads/api`：37 个按能力域拆分的预加载 API 模块，是渲染进程访问主进程能力的统一入口。
-- `rust_audio_engine`、`rust_chat_data_service`、`rust_assistant_engine`、`rust_voice_input_engine`、`rust_projectforge_indexer`：音频、聊天索引、桌面感知、语音输入与工程索引 sidecar。
+本地为浅克隆，第一父链可见 1,028 个提交，区间为 2026-07-26 至 2026-12-11（138 天）；末端 90 天 626 个提交，按可见区间折合每 30 天 223.48 个提交。首日为本地可见边界。
+
+## 主要模块
+
+| 区域 | 跟踪文件 | 源码行 | 职责 |
+| --- | ---: | ---: | --- |
+| `modules` | 746 | 222,677 | 聊天请求、渲染投影、IPC 与 UI 系统 |
+| `tests` | 849 | 173,682 | 共享测试树、夹具及专项性能测试 |
+| `Musicmodules` | 219 | 121,283 | 音乐舞台、播放控制、档案与歌词等桌面体验 |
+| `vendor` | 610 | 89,101 | PDF、白板、离线 UI 和字体等依赖 |
+| `VCPDistributedServer` | 339 | 75,359 | 分布式节点及其插件；其中 `Plugin/` 约 72,197 行 |
+| `rust_audio_engine` | 79 | 46,681 | 原生音频运行时 |
+| `ScriptoriumModules` | 74 | 45,614 | 文档、演示、白板与导入导出 |
+| `styles` | 101 | 44,513 | 全局主题、组件及聊天工作台样式 |
+| `VCPHumanToolBox` | 48 | 29,150 | 独立人类工具面与工作流应用 |
+| `rust_projectforge_indexer` | 56 | 27,583 | V 工程的索引与查询服务 |
+| `rust_chat_data_service` | 17 | 15,860 | 聊天数据索引与数据服务 |
+
+聊天应用的物理目录和进程边界交叉：渲染器、UI 系统和 IPC 分别占 `modules/` 内约 39,353、36,601、27,177 行，渲染器通过 `preloads/api/` 按能力域桥接主进程。分布式节点的 `Plugin/` 有 42 个一级插件目录，插件带各自的清单和运行依赖。音乐舞台与音乐档案分别约 61,336 和 23,672 源码行，功能代码与视觉资产交错存放。
 
 ## 语言、文档与测试
 
-源码仍以 JavaScript、CSS、HTML 与 Rust 为主，另有 Python 插件和大量 JSON 资产。由于仓库包含 vendor、编译产物、字体诊断数据、媒体资源和多套子应用，按总行数直接比较会放大非业务源码；本快照只保留文件数口径，未重新给出语言行数占比。
+| 源码语言 | 文件 | 物理行 | 全仓源码行占比 |
+| --- | ---: | ---: | ---: |
+| JavaScript | 2,501 | 800,612 | 76.1% |
+| CSS | 225 | 126,216 | 12.0% |
+| Rust | 150 | 95,759 | 9.1% |
+| HTML | 61 | 14,915 | 1.4% |
+| Python | 37 | 12,196 | 1.2% |
 
-测试树现有 515 个跟踪文件，主要覆盖：
+JavaScript 覆盖 Electron 主程序、页面、分布式插件和 Node 测试；CSS 随主界面和大型子应用分布；Rust 主要用于本机音频、聊天数据、桌面感知、语音输入和工程索引，另有独立安装器与启动画面。语言比例同时反映跟踪的第三方源码和测试。PDF.js、pdf-lib、Excalidraw 等库集中在 `vendor/`，部分视觉资源也随音乐等工作台跟踪。
 
-- 聊天 surface、事件契约、流式 session、终态清理、内容管线和 DOM renderer；
-- 历史 mutation queue、持久化、selection race 与 sender task registry；
-- Canvas 编辑审批、LoomSkill/持久目标、PromptSponsor/TopicSponsor 服务、Loom 管理器运行时；
-- 设置 schema、自动保存协调、revision 冲突和关闭压力；
-- 多源歌词候选、Music Stage、移动同步协议与降级；
-- Scriptorium 的白板与 Agent 读写文件、文件原位打开、Tavern-SRPG 沙箱、VTrade 编排器；
-- 受管启动、安装器、side-browser 与平台边界。
+文档最大集合为 `docs/`（96 份、14,216 行），包含架构路线、协议及历史归档。分布式节点有 30 份，音乐工作台有 14 份；根目录的 README 与项目说明和 `vendor/` 的随包文档分开理解。统一口径下的 203 份是物理文件数。
 
-这些多为 Node 静态或契约测试，不能替代 Electron、Tauri、音频设备、WebContentsView 和外部服务的端到端验证。
+测试主要在 `tests/`，覆盖话题队列与归档、发送和流式终态、渲染、设置、移动同步及工作台等公开行为。音乐窗口、舞台和档案有可单独定位的性能或专项测试；分布式插件另有 21 个测试文件。Rust 音频和工程索引目录各有匹配项；聊天数据服务还有 `cargo test` 入口，以该入口和 Rust 内联测试组织方式解读独立文件统计。Node tests、脚本驱动的浏览器或 Electron 流程、Cargo 测试分别由根清单的专项命令编排，本次仅确认文件与入口。
 
-## 跨平台组织与边界
+## 平台与工程配套
 
-Electron builder 声明 macOS、Windows、Linux 目标（`package.json:182-262`），构建前的 sidecar 编译现在同时包含聊天数据服务、语音输入引擎与工程索引器（`package.json:28`）。CI 侧有六个工作流，其中 Rust assistant engine 构建覆盖三平台（`.github/workflows/rust_assistant_engine_build.yml:21-107`），另有移动同步、side pane 端到端与安装器工作流（`.github/workflows/mobile_sync.yml`、`side_pane_e2e.yml`、`side_pane_windows.yml`、`vcpchat-installer.yml`）。同时，README 和部分工具具有 Windows 专属行为，因此三平台构建配置覆盖构建与产物目标；附属能力的平台支持范围各有差异，本次未运行确认。
+客户端共享 Electron 页面和 Node 主进程，打包配置声明 macOS、Windows 和 Linux，根构建入口编译聊天数据、语音输入及工程索引运行时（`package.json:27-30,189-281`）。Rust 助手引擎另有三平台构建工作流；安装器单独使用 Tauri，平台支持以各自清单和发布配置为准。移动端接口落在分布式同步插件，本仓的移动同步 CI 对应同步协议和集成。当前仅静态确认目标与发布组织，未运行三平台构建或安装。
+
+脚本与 CI 还分别承担聊天界面、侧栏、移动同步、原生组件和安装器的验证。目录结构同时服务 Electron 子窗口、共享桥接层及独立进程；多个一级子应用拥有自己的页面和样式，复用与隔离需结合预加载入口及进程注册判断。
 
 ## 关键源码索引
 
-- `package.json:28,92-93,182-262`：构建脚本、打包入口与三平台目标
-- `modules/`、各 `*modules/`：主应用功能目录
-- `preloads/api/`：按能力域拆分的预加载 API 模块
-- `modules/services/`：渲染进程侧服务层（聊天数据、Git、PDF、嵌入式应用会话等）
-- `vendor/pdfjs`、`vendor/pdf-lib`、`vendor/excalidraw`：新增的文档渲染与白板依赖
-- `rust_*`、`VCPDistributedServer/`、`VCPHumanToolBox/`：原生与附属进程
+- `package.json`：Electron 主入口、构建脚本、专项测试和平台打包。
+- `main.js`、`modules/ipc/`、`preloads/api/`：主进程装配、IPC 与渲染器桥接。
+- `VCPDistributedServer/Plugin/`、`Musicmodules/`、`ScriptoriumModules/`：主要扩展节点和功能工作台。
+- `rust_*/Cargo.toml`、`apps/bootstrap-installer/src-tauri/tauri.conf.json`：原生服务与独立安装器边界。
+- `.github/workflows/`：Rust 助手、移动同步、聊天、侧栏与安装器工作流。

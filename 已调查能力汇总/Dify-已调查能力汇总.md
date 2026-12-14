@@ -2,9 +2,9 @@
 
 > 汇总对象：`https://github.com/langgenius/dify`
 >
-> 汇总更新日期：2026-11-04
+> 汇总更新日期：2026-12-11
 >
-> 依据：本轮 Chat、会话与消息、对话请求、Chat UI、消息渲染、Agent 工具、LLM 渠道、生成式输出、外部协作与独特功能调查笔记；代码快照以各来源笔记所列 `e568478f8f2b95efc189b698c2f4386a7dbe1c3e` 为准
+> 依据：仓库分布、Agent 工具、对话请求与上下文、生成式输出与运行时、外部执行体与应用协作以 `156d880f1406b5d66e5db44e41686bab15a3d9b4` 为主；其他专题及外部协作中的相邻接入形态沿用 `e568478f8f2b95efc189b698c2f4386a7dbe1c3e` 的证据，具体范围见各来源笔记
 >
 > 汇总方法：按应用发布、运行记录、公开交互、资源解析与外部接入合并来源结论；保留来源中的静态证据状态与未验证边界
 >
@@ -32,9 +32,7 @@ Dify 的产品中心是租户工作区中**可发布的应用定义**。作者�
 
 ### 发布应用的聊天与 workflow 调用
 
-公开 `/chat/[token]`、`/chatbot/[token]` 和嵌入式 Chatbot 是已发布应用的运行入口，不是完整控制台。带历史页面和嵌入式页面均复用 `base/chat` 的共享 hook：用户提交 query、inputs、files、conversation ID 与父消息引用，浏览器先插入本地 question/answer 占位，再用 SSE 合并文本、Agent thought、文件、task 和 workflow 事件。服务端 `AppGenerateService` 依据应用 mode 选择 generator；workflow API 还能绕开聊天表面直接提供 streaming/blocking 调用与停止入口。
-
-这套能力的产品意义是一个应用定义可面向终端用户和业务集成同时交付。已确认的限制是：公开页不让用户任意编辑租户模型、工具和知识配置，workflow run 也不能仅因显示文本就当作普通线性对话。详细主链见[Chat](../Chat/Dify-Chat调查笔记.md)和[对话请求与上下文](../对话请求与上下文/Dify-对话请求与上下文调查笔记.md)。
+公开 WebChat 和嵌入式页面面向已发布应用。用户提交消息、变量、文件与会话信息，浏览器用 SSE 合并回答、工具活动、文件和流程状态。服务端按应用模式运行：传统 Chat 裁剪消息链历史，Chatflow 从已发布图和节点配置取得上下文。人工暂停后可以订阅受授权的运行状态，并从服务端回读持久化回答。详见[对话请求与上下文](../对话请求与上下文/Dify-对话请求与上下文调查笔记.md)与 [Chat](../Chat/Dify-Chat调查笔记.md)。
 
 ### 服务端会话、消息与运行记录
 
@@ -54,19 +52,17 @@ Provider、模型配置、Provider 级凭据、模型级凭据和负载均衡配
 
 候选凭据经当前 plugin validate 后按 tenant 加密保存，读取时脱敏；模型目录由已安装 Provider plugin 组装，调用时 Dify 把解密凭据与统一请求交给 Plugin Daemon，再把规整结果的 usage、延迟写进消息/工作流，并交由应用追踪服务聚合成 trace 分发给各 sink。已确认同模型多 Key 的 round-robin 与限流/授权/连接异常冷却，但不能把它写成跨 Provider failover。厂商 HTTP、连接测试真实动作、备份/日志脱敏、usage/成本精度和 trace 实际交付未运行。详见[LLM 渠道管理](../LLM渠道管理/Dify-LLM渠道管理调查笔记.md)。
 
-### 工具、MCP、插件与 workflow-as-tool
+### 工具、MCP、插件与 Workflow Tool
 
-Dify 的工具不是一种单一实现：内置工具、API 工具、插件工具、MCP 工具和 workflow 工具共享 Provider/Tool 管理表面，但最后进入不同的 controller、执行域和错误路径。MCP 配置及 headers/OAuth 处理在服务端管理器中完成；workflow 可以在兼容性检查后登记为 tenant 下的工具 Provider，运行时以不开启人工暂停的方式调用工作流，因此含人工输入节点的流程无法作为工具等待外部决策。传统 Agent 节点与 Agent v2 又有不同的 runtime request builder/工具交接。
+工作区通过统一工具抽象装配内置、API、插件、MCP 和 Workflow Tool；封装的图绑定一个工作流版本。传统 Agent 在 Dify API 串行调用工具再回注结果。Agent v2 在独立 Python 服务循环，核心工具经内部 API 执行，插件交给 daemon。已配置单工具限额的调用先校验，再按 run 预留次数，拒绝与执行结果都可回到模型和工具活动记录。支持的媒体可由模型按需读取。详见[Agent 工具](../Agent工具/Dify-Agent工具调查笔记.md)。
 
-传统 function-calling Agent 已确认把原生 tool calls 逐个串行执行，持久化 thought/observation 后按 `tool_call_id` 回注下一轮模型，默认/最高循环上限为 10/99。Agent v2 另在 dify-agent runtime 中循环，核心工具经内部 API 回到 Dify 做 tenant 校验后执行，插件工具则进入 daemon；人工输入改由工作流的 human input 节点与表单投递承接，dify-agent 运行时不提供通用的逐调用审批工具。真实模型、Plugin Daemon/MCP、工具预算和端到端授权未运行；没有找到 Dify Tool/MCP/API 通用逐调用批准令牌。详见[Agent 工具](../Agent工具/Dify-Agent工具调查笔记.md)。
-
-媒体创作也可作为这条 Agent 编排的一个方向：传统 `agent-chat` 能配置 DALL-E、Stable Diffusion 等媒体工具；“SVG Logo Design”模板声明了 DALL-E 3 图片生成与 Vectorizer SVG 转换的连续流程。工具结果中的图片或链接会转换为 Dify 工具文件并随消息回流，因而支持“需求 -> Agent 调用媒体工具 -> 结果交付”的会话链。不过 Dify 本体尚未确认有独立的媒体任务历史、编辑版本或资产复用工作台，不能将其写成完整的内置媒体创作平台；模板的跨工具传递和实际外部执行也尚未运行验证，详见[Agent 角色配置](../Agent角色/Dify-Agent角色配置调查笔记.md)。
+旧快照的角色专题静态确认传统 Agent 可通过 DALL-E、Stable Diffusion 等工具交付媒体文件，模板也可以串接图片生成和 SVG 转换。模板实跑、独立媒体项目和编辑工作区尚未核查，见[Agent 角色配置](../Agent角色/Dify-Agent角色配置调查笔记.md)。
 
 ### Workflow 作为可发布、可再复用的运行单元
 
-workflow 应用把输入校验、图定义、workflow run、节点事件、流/阻塞响应和停止连接成独立交付单元；它既可以被已发布应用或 service API 调用，也可在限制条件下作为另一个 Agent 的工具。WorkflowRun/节点执行保存状态、outputs、错误、耗时和 token，较大节点数据可 offload 到对象存储，后续能从 API、聊天/控制台日志或归档读取。该组合跨越应用发布、图运行、工具和外部调用，不能由单一“有 workflow”或“有工具”栏目完整说明。
+Workflow 可由 API 或发布入口运行，也可封装为工具。Workflow run 保存状态与公开 outputs，节点执行保存输入、输出和过程；节点大记录可转存对象存储，运行记录可从控制台或归档面继续读取。Agent v2 节点的工具活动可随普通文本流展示，也可从保存后的节点日志回看。
 
-workflow run 是可寻址、可回读和可归档的执行记录，不是已确认的可编辑 Artifact 或持续工作区；未找到在同一 outputs 上的版本、patch 或模型回流路径。Prompt IDE、LLMOps 注解回复、Agent v2 和 Marketplace 安装也已补到静态 `主链确认`，但 Trigger Provider 仍只有 `入口确认`。真实模型、外部 callback、worker 交付与跨租户行为都没有运行验证。详见[独特功能](../独特功能/Dify-独特功能调查笔记.md)和[生成式输出与运行时](../生成式输出与运行时/Dify-生成式输出与运行时调查笔记.md)。
+OpenAPI 的 Workflow/Chatflow 可把调用作为后台 job 交付，调用者按 ID 等待结果或停止。job 以 run 与消息为结果来源，留存时间单独管理。交互语义是推进或控制图执行；对已完成输出的编辑、patch 和持续维护暂无相应证据。详见[生成式输出与运行时](../生成式输出与运行时/Dify-生成式输出与运行时调查笔记.md)。
 
 ### 人工协同：暂停、表单与 IM 投递
 
@@ -90,17 +86,15 @@ KnowledgeFS 是与既有 Dataset 并行的知识面，由独立部署的知识�
 
 ### LLMOps：记录、Trace 与人工注解回复
 
-生产 workflow 调用会留下可查询的 `WorkflowAppLog`，但 debug、trigger 和部分 pipeline/validation 调用不写该记录。应用还可配置外部 Trace provider，服务端加密保存配置；运行结束时由应用追踪服务把多次运行聚合成 trace，经企业遥测、Agent 追踪收集器与应用 tracing provider 等独立 sink 分发，provider 发送失败时重试的是规范化 trace 而非原始记录。更直接影响运行结果的是注解回复：人工修订的问答异步索引后，Advanced Chat 会在图运行前检索，命中时返回人工答案、记录 hit history 并终止后续 Graph。
+生产 workflow 调用会留下可查询的 `WorkflowAppLog`，但 debug、trigger 和部分 pipeline/validation 调用不写该记录。应用还可配置外部 Trace provider，服务端加密保存配置；运行结束时由应用追踪服务把多次运行聚合成 trace，经企业遥测、Agent 追踪收集器与应用 tracing provider 等独立 sink 分发，provider 发送失败时，用已规范化的 trace 重试。更直接影响运行结果的是注解回复：人工修订的问答异步索引后，Advanced Chat 会在图运行前检索，命中时返回人工答案、记录 hit history 并终止后续 Graph。
 
 本轮未找到从日志自动生成注解，或自动调整 prompt、知识库、模型的执行器；外部 Trace 接收和索引质量均未运行。详见[独特功能](../独特功能/Dify-独特功能调查笔记.md)。
 
 ### Agent v2 与受管插件生态
 
-Agent v2 将 roster Agent、workflow inline Agent、编辑 draft、build draft 和不可变发布 snapshot 区分建模。配置页先保存草稿再发布，有工作流引用时要求前端影响确认；服务端独立检查发布权限与知识/Home 绑定，创建 snapshot 后切换 active 指针，首次发布才自动打开站点与 API。
+Agent v2 将 roster Agent、工作流内联 Agent、草稿和发布 snapshot 分开建模。配置页先保存草稿再发布，服务端检查发布权限和知识/Home 绑定，再切换生效配置。Marketplace 的安装和升级由 Dify 发起，实际包运行与删除交给 Plugin Daemon。两者的配置与发布机制见旧快照的[独特功能](../独特功能/Dify-独特功能调查笔记.md)。
 
-会话或 build draft 拥有 execution workspace binding，运行时保存 session snapshot 和待处理表单/工具状态；Chatflow 参与者按 conversation 复用记忆并固定初次绑定的 snapshot。后续请求校验 binding 的 tenant、owner 和配置 generation，退役后再请求 Agent Runtime 做物理清理。Runtime 后端可为 local、enterprise、e2b 或 OpenShell，取消时悬空的 tool call 也会标记为 interrupted，使下一回合可继续。它是版本化 Agent 的执行环境，而不只是新的配置界面。
-
-Plugin Marketplace 则由 Dify 处理权限、来源策略、下载/缓存、异步安装/升级任务、卸载后的关联清理和运行时发现；真正的包安装、记录、隔离与物理删除在独立 Plugin Daemon。两条链都已静态走通 Dify 侧，尚未启动对应外部 runtime。详见[独特功能](../独特功能/Dify-独特功能调查笔记.md)。
+Chatflow 节点默认可在同一会话延续 Agent 的历史和工作文件，也可改按 workflow run 隔离。执行记录保存当时的策略与绑定，恢复可再用该范围。详见[对话请求与上下文](../对话请求与上下文/Dify-对话请求与上下文调查笔记.md)。
 
 ### 部署环境与资源作用域
 
@@ -114,28 +108,29 @@ App Deployment v2 在内置发布之外增加了环境版本、环境 WebApp/ser
 
 DSL 不是另一个独立产品运行工作流，故不计入特色贡献；URL 拉取、导入确认、依赖安装和导出文件后续保管都没有运行验证。详见[独特功能](../独特功能/Dify-独特功能调查笔记.md)。
 
-### 外部协作与扩展的现有结论
+### 外部 Agent 与应用协作
 
-service API、SDK、插件/MCP/触发器说明 Dify 有多个对外接入点，但它们不能统一称为“外部执行体与应用协作”。业务系统可调用已发布应用；MCP/插件让 Dify 主动调用外部工具；Webhook、schedule 与 Plugin Trigger 已可从外部事件或订阅走到已发布 workflow、触发型 End User、异步 workflow run 和 trigger log。Webhook 的同步响应由节点配置决定，异步 workflow 的最终结果仍留在 Dify 的运行记录中。
+工作区可连接拥有独立执行权的 A2A Agent。验证 Agent Card 后保存连接修订并绑定到工作流节点；Dify 持有本地调用记录与图的暂停、恢复，对端持有自己的任务。Dify 可提交任务、按远端 Task ID 查询或请求取消，把结果映射回节点。该链达到静态主链确认，运行受功能开关约束，远端互操作尚未验证。
 
-普通 MCP tools/list/tools/call、API 或单向 webhook 仍不满足持续身份、双向回流和接管治理的完整准入条件。独立外部 Agent、业务账号 installation、外部读取最终 workflow 输出，以及签名/重试/幂等的实际效果尚未走通。详见[外部执行体与应用协作](../外部执行体与应用协作/Dify-外部执行体与应用协作调查笔记.md)。
+Service API、OpenAPI job、Webhook 和 IM 表单属于其他方向的契约：业务系统可以触发或查询 Dify 的运行；事件触发或人的表单响应可以推进 Dify 的图。业务账号 installation 和外部客户端接管仍待专项调查。各方向证据见[外部执行体与应用协作](../外部执行体与应用协作/Dify-外部执行体与应用协作调查笔记.md)。
 
 ## 已确认的结构取舍
 
 - **应用定义和运行实例分离**：发布配置、公开 UI 与单次 conversation/workflow run 分属不同对象，便于同一应用提供多种调用面；代价是不同 mode 的运行语义不能简单统一。
-- **统一入口而非统一运行器**：生成服务集中 mode 分派、权限/限流交接与响应协调，真正上下文、记录和执行仍由专属 generator/graph runtime 持有。
+- **统一分派与独立运行器**：生成服务集中 mode 分派、权限/限流交接与响应协调，真正上下文、记录和执行仍由专属 generator/graph runtime 持有。
 - **工作区资源晚绑定**：Provider、模型凭据、工具与外部连接先按 tenant 配置，实际运行再解析需要的引用；这隔离了公开调用者与凭据，但要求按具体应用/节点追踪“本次实际可见什么”。
 - **事件型前端投影**：公开 UI 通过 SSE 合并临时状态并以服务端回填/重取收口，支持文本之外的 thought、文件和 workflow 生命周期；断线、乱序、并发与长期性能仍需运行检验。
-- **外部能力契约化**：知识文件服务、插件运行时与 Agent 运行时都放在本仓库之外，Dify 保留契约、启用条件与状态记录；实现因此可独立演进，代价是静态调查只能确认交接面。
+- **外部能力契约化**：仓内有 Dify 的 Agent 服务与 Go 运行程序，同时通过协议分接知识文件服务、Plugin Daemon 和 A2A 执行体；外部组件的行为需在各自部署中验证。见[仓库分布](../仓库分布/Dify-仓库分布调查笔记.md)。
 
 ## 已知边界与未覆盖事项
 
 本汇总只压缩静态调查结论。没有运行 Docker、真实模型、真实 Provider/MCP/插件或浏览器端到端场景，因此不对可靠性、性能、费用、权限效果、外部平台兼容或生产安全作项目级结论。存在测试目录说明仓库带有测试资产；本轮证据来自静态阅读，测试未执行。
 
-RAG、Prompt IDE、注解回复、Agent v2、人工协同与 Dify 侧插件安装已补入主链；App Deployment v2 只确认 Dify 侧入口与文件 grant，Enterprise control plane 未闭环。文件存储和引用访问、控制台 workflow 编辑器、触发器交付、外部 Trace 的实际可见性、Plugin Daemon/Agent Runtime/OpenShell 的物理执行和 SDK 具体协议仍未形成完整专项。KnowledgeFS 与 IM 渠道的服务端实现或送达效果不在本仓库可验证范围。对话导出与分享已补充专项，但当前只确认管理员留存 JSONL.GZ 命令，未确认终端用户分享主链。没有找到某入口也只能说明本轮调查范围内未确认，不能用作整个项目“不支持”的绝对结论。
+RAG、Prompt IDE、注解回复、Agent v2、人工协同与 Dify 侧插件安装已补入主链；App Deployment v2 只确认 Dify 侧入口与文件 grant，Enterprise control plane 未闭环。文件存储和引用访问、控制台 workflow 编辑器、触发器交付、外部 Trace 的实际可见性、Plugin Daemon/Agent Runtime/OpenShell 的物理执行和 SDK 具体协议仍未形成完整专项。KnowledgeFS 与 IM 渠道的服务端实现或送达效果不在本仓库可验证范围。对话导出与分享已补充专项，但当前只确认管理员留存 JSONL.GZ 命令，未确认终端用户分享主链。
 
 ## 来源笔记索引
 
+- [仓库分布](../仓库分布/Dify-仓库分布调查笔记.md)
 - [Chat](../Chat/Dify-Chat调查笔记.md)
 - [会话与消息管理](../会话与消息管理/Dify-会话与消息管理调查笔记.md)
 - [对话请求与上下文](../对话请求与上下文/Dify-对话请求与上下文调查笔记.md)

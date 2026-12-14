@@ -12,6 +12,14 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## Dim 循环、桌面工具和审批
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。正文保留旧 harness 的目录、循环与恢复证据；新版各工具族的完整迁移、结果预算及权限矩阵尚未逐项复核。
+
+**循环与执行位置。** 内置 Agent 的回合循环已进入 Dim 原生宿主。Rust 装配权限、产品工具、子会话 MCP 和 Code Mode；由桌面提供的工具继续在产品侧执行。能力接入时，桌面根据原生会话解析当前绑定，返回工具 schema 与风险字段；实际执行前重新核对会话、分支及 generation，拒绝已替换作用域和已移除工具。见 `native/dim-host/src/main.rs:50-88`、`src/main/agent/dim/productTools.ts:30-99`。
+
+**授权与状态回流。** Rust 权限层接管产品审批风险的处理，调用桌面审批能力。执行与交互事件随后由原生历史进入桌面投影；renderer 从投影消费等待与完成状态。Code Mode 仍作为显式工具模式，原生上下文准备阶段按模式筛选工具。见 `native/dim-host/src/permissions.rs`、`native/dim-host/src/context.rs`、`src/main/agent/dim/desktopProjection.ts`。
+
 ## 结论摘要
 
 DeepChat 的 Agent 工具由“会话工具目录 + 统一路由服务 + 独立循环引擎”组成：

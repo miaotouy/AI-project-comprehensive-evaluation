@@ -2,7 +2,7 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
 > 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
 >
@@ -12,7 +12,15 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-## 结论摘要
+## 2026-12-11：VCP 原生函数调用接入
+
+本节依据 `5ad67a41b30b2ce136d86c3a21e194d359db5300`（`main`）。下文的注册、审批与执行协议以文首 2026 年 11 月快照为准。
+
+单聊可选用原生函数调用表示。Tavern 的内置规则默认关闭；规则在当前会话生效且请求未携带自定义工具字段时，主进程提交一个通用 `vcptools` 声明，由 VCP 服务接管模型工具请求与执行。工具声明在请求层改变调用形式；分布式节点仍是服务端可选择的执行位置之一。本节确认到单聊的装配与请求边界。见 `modules/chat/chatContextPipeline.js:537-543`、`modules/ipc/chatHandlers.js:1745-1753`、`modules/chat/hostedNativeFc.js:8-42`。
+
+客户端按索引合并流式函数片段，在消息中呈现工具调用；完整回执可被下一轮上下文投影读取，调用标识只用于本轮。服务端工具调度、审批与失败恢复以对应后端和专项快照证据为准。见 `modules/chat/nativeToolCallStream.js:4-60`、`modules/renderer/mainChatStreamConsumer.js:128-150`、`modules/chat/hostedToolHistory.js:31-92`。
+
+## 结论摘要（2026-11 快照）
 
 VCPChat 随包携带一个独立的 `VCPDistributedServer` 子进程（`VCPDistributedServer/VCPDistributedServer.js`），它以 WebSocket 分布式节点身份连接主 VCPToolBox 服务器，把本机能力（音乐控制、骰子、Canvas、Flowlock、DesktopRemote、本机文件读取、本机插件目录下的 PowerShell/PTY Shell/截图/UI 自动化等）注册为可被模型调用的工具，并在收到 `execute_tool` 消息后在本机 Node/Python 子进程中真正执行。除此之外，Electron **主进程**本身还直接托管了一条更短的模型触发链路：DESKTOP_PUSH 语法在 renderer 流式解析阶段被拦截，直接调用 `electronAPI.desktopPush` 在桌面画布创建/写入 HTML 挂件，完全不经过 VCPToolBox 的审批协议。
 

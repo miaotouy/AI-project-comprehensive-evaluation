@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/janhq/jan`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`12c59c8b8b0d6831b3f5601799b4e5d3422cf5d9`（分支：`main`）
+> 代码快照：`49a84bdeaebdfc0f36c00f252eb638f516a48432`（分支：`main`）
 >
 > 调查方式：Git 跟踪文件机械统计，并复核 Yarn workspace、Tauri、扩展运行时、文档站与平台脚本
 >
@@ -12,11 +12,11 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-最新快照（2026-11-04）：Git 跟踪文件 3005 个；可识别源码 1546 文件 / 459721 行；文档 217 文件 / 27124 行；测试 490 文件 / 102904 源码行。主线提交节奏：本仓库为浅克隆，可见历史跨度 2026-07-28 至 2026-11-04 共 99 天、1197 次非合并提交，折算约 363 次/30 天；其中近 90 天 929 次。浅克隆意味着更早的历史不在本地，节奏只能按可见区间估算。
+Git 跟踪 3,136 个文件；其中可识别源码 1,783 个文件、525,088 行，文档 222 个文件、28,008 行，测试 661 个文件、121,205 源码行。可见主线自 2026-07-28 至 2026-11-18，跨度 114 天，共 293 次主线提交，折合每 30 天 77.11 次；截至调查时近 90 天有 254 次。仓库为浅克隆，统计仅覆盖本地可见主线。
 
 ## 结论摘要
 
-Jan 把 Web 前端、Tauri/Rust 原生层、独立 CLI crate、可在运行时安装的扩展、共享能力包与文档站放进同一个 workspace。前端 `web-app/src` 约 17.3 万行；原生层 `src-tauri/`（含插件、utils 与 jan-cli）约 24.4 万行，这里的体量增长主要来自并入 src-tauri/src/core 的 Agent 核心与 CLI/TUI，其中 `tui.rs` 单文件就约 5.4 万行。仓库还含两类目录：packages/ 下的 extension-api、extension-runtime 与 adk 把扩展契约和 SDK 抽成可发布包，protocol/ 与 adk/ 把对外 RPC 协议和 Python 实现一并纳入仓库。
+Jan 把 Web 前端、Tauri/Rust 原生层、独立 CLI crate、可在运行时安装的扩展、共享能力包与文档站放进同一个 workspace。前端 `web-app/src` 约 19.4 万行；原生层 `src-tauri/`（含插件、utils 与 jan-cli）约 27.5 万行，这里的体量增长主要来自并入 src-tauri/src/core 的 Agent 核心与 CLI/TUI，其中 `tui.rs` 单文件就约 5.6 万行。仓库还含两类目录：packages/ 下的 extension-api、extension-runtime 与 adk 把扩展契约和 SDK 抽成可发布包，protocol/ 与 adk/ 把对外 RPC 协议和 Python 实现一并纳入仓库。
 
 ## 统计口径与仓库形态
 
@@ -24,9 +24,7 @@ Jan 把 Web 前端、Tauri/Rust 原生层、独立 CLI crate、可在运行时�
 - **量级单位**：同时记录文件数与物理行数；行数含空行和注释，只用于仓库内部与同口径项目间的近似量级比较。
 - **语言识别**：按源文件扩展名归类（ts/tsx/mts/cts → TypeScript，rs → Rust，swift → Swift）；JSON、YAML、锁文件、图片与二进制不计入编程语言行数。
 - **文档识别**：`.md/.mdx/.rst/.adoc/.asciidoc/.txt`，按一级目录与用途解释分布。
-- **测试识别**：源码文件的目录名或文件名命中测试标记才计入测试，Rust 以 `tests.rs` 内嵌模块写的测试不在其中，下文测试规模对 Rust 侧偏保守。
-  - 目录名含 `__tests__`、`tests`、`specs`、`e2e`、`playwright`、`cypress` 之一
-  - 文件名含 `.test.` 或 `.spec.`
+- **测试识别**：使用调查指南的测试目录和文件名规则，文件数包含这些路径下的夹具与资源，行数只统计识别到的源码。个别命名为 tests.rs 的 Rust 模块需要单独识别。
 - **仓库形态**：Yarn workspaces monorepo。
   - workspace 声明：根 `package.json` 把 core、web-app、extensions/*、packages/* 与 extensions-samples/* 纳入 workspace
   - 构建工具：web-app 用 Vite 构建，core 用 rolldown 打包（配置在 core/rolldown.config.mjs），扩展包各自带 rolldown 配置
@@ -38,25 +36,25 @@ Jan 把 Web 前端、Tauri/Rust 原生层、独立 CLI crate、可在运行时�
 
 | 指标 | 数量 |
 | --- | ---: |
-| Git 跟踪文件 | 3005 |
-| 可识别源码 | 1546 文件 / 459721 行 |
-| 文档 | 217 文件 / 27124 行 |
-| 测试 | 490 文件 / 102904 源码行 |
+| Git 跟踪文件 | 3,136 |
+| 可识别源码 | 1,783 文件 / 525,088 行 |
+| 文档 | 222 文件 / 28,008 行 |
+| 测试 | 661 文件 / 121,205 源码行 |
 
 主要区域（文件数含该区域全部跟踪文件，行数只统计可识别源码扩展名）：
 
 | 区域 | 文件 / 源码行数 |
 | --- | ---: |
-| `web-app/src` | 1204 / 172,951 |
-| `src-tauri/src` | 224 / 177,046 |
-| `src-tauri/plugins` | 230 / 58,474 |
-| `extensions/` | 71 / 15,047 |
-| `src-tauri/jan-cli` | 13 / 7,280 |
+| `web-app/src` | 1,305 / 194,033 |
+| `src-tauri/src` | 236 / 191,338 |
+| `src-tauri/plugins` | 239 / 72,256 |
+| `extensions/` | 73 / 15,544 |
+| `src-tauri/jan-cli` | 13 / 7,435 |
 | `src-tauri/utils` | 14 / 2,826 |
-| `packages/` | 61 / 6,661 |
-| `core/src` | 86 / 4,358 |
-| `e2e/` | 27 / 3,919 |
-| `docs/src` | 632 / 7,333 |
+| `packages/` | 61 / 10,166 |
+| `core/src` | 86 / 4,360 |
+| `e2e/` | 27 / 3,922 |
+| `docs/src` | 632 / 7,975 |
 
 按职责分：
 
@@ -64,14 +62,14 @@ Jan 把 Web 前端、Tauri/Rust 原生层、独立 CLI crate、可在运行时�
 - `core/`：浏览器侧共享的 TypeScript 运行时，约 4.4 千行，提供扩展工具箱、设置、模型类型，以及创建服务注册表用的 `createServiceRegistry`，单独打包发布到 npm；
 - `packages/`：三个可发布包。extension-api 是扩展可用的稳定 API，负责清单校验、贡献点、能力、语义化版本兼容与 API 报告；extension-runtime 承载 worker 侧的扩展运行协议，包括握手、句柄与端点；adk 是由 RPC schema 生成类型的 JavaScript 客户端与运行时安装器；
 - `protocol/`：对外协议产物，事件 schema 与 RPC schema 各一份 JSON，和服务端实现一起做契约一致性校验；
-- `extensions/*`（71 文件 / 15,047 行）：6 个扩展包，分别覆盖本地推理、MLX、助手、RAG、向量库与下载，助手能力由 assistant-extension 承担。包清单：
+- `extensions/*`（73 文件 / 15,544 行）：6 个扩展包，分别覆盖本地推理、MLX、助手、RAG、向量库与下载，助手能力由 assistant-extension 承担。包清单：
   - `llamacpp-extension`（本地推理）
   - `mlx-extension`
   - `assistant-extension`
   - `rag-extension`
   - `vector-db-extension`
   - `download-extension`
-- `src-tauri/`（约 24 万行）：src 放核心命令、并入的 Agent 核心与 CLI/TUI、服务端代理；此外还有 utils、build-utils 两个目录，以及独立 crate jan-cli（入口 src/main.rs 加 9 个集成测试文件，覆盖 ACP、agent RPC、host tools、遥测与 TUI 信号）。plugins 目录下是 8 个各自带 guest-js 的 Tauri 插件：
+- `src-tauri/`（约 27.5 万行）：src 放核心命令、并入的 Agent 核心与 CLI/TUI、服务端代理；此外还有 utils、build-utils 两个目录，以及独立 crate jan-cli（入口 src/main.rs 加 9 个集成测试文件，覆盖 ACP、agent RPC、host tools、遥测与 TUI 信号）。plugins 目录下是 8 个各自带 guest-js 的 Tauri 插件：
   - agent-tools
   - extensions
   - hardware
@@ -86,10 +84,10 @@ Jan 把 Web 前端、Tauri/Rust 原生层、独立 CLI crate、可在运行时�
 
 ## 2. 语言分布与运行时分工
 
-TypeScript 213,044 行（46.3%，ts 124,914 + tsx 88,130）、Rust 244,451 行（53.2%）、Swift 2,226 行（0.5%）；其余为 Shell、Python（autoqa 与文档测试）、JavaScript、CSS/SCSS、C++、PowerShell、HTML 等。
+Rust 270,574 行（51.5%），TypeScript 234,235 行（44.6%），Python 6,020 行（1.1%）。其余包括 JavaScript、Shell 和 Swift。
 
 - TypeScript：web-app、core、packages 与全部扩展包的前端/扩展逻辑；
-- Rust：src-tauri 原生层——并入的 Agent 核心与 CLI/TUI（`src-tauri/src/core/cli/tui.rs` 约 5.4 万行，占 Rust 主体）、服务端代理（`src-tauri/src/core/server/proxy.rs` 约 3.1 千行）、threads/mcp/downloads 命令、8 个 Tauri 插件；
+- Rust：src-tauri 原生层——并入的 Agent 核心与 CLI/TUI（`src-tauri/src/core/cli/tui.rs` 约 5.6 万行）、服务端代理（`src-tauri/src/core/server/proxy.rs` 约 3.1 千行）、threads/mcp/downloads 命令、8 个 Tauri 插件；
 - Swift：全部位于 `mlx-server/`（macOS 专属）；
 - Python：`autoqa/` 测试框架、`adk/python/` SDK 与文档测试。
 
@@ -97,46 +95,40 @@ TypeScript 213,044 行（46.3%，ts 124,914 + tsx 88,130）、Rust 244,451 行�
 
 ## 3. 文档分布与数量
 
-文档共 217 文件 / 27,124 行，主要位置：
+文档共 222 文件 / 28,008 行，主要位置：
 
 | 位置 | 文件数 | 内容 |
 | --- | ---: | --- |
 | `docs/src` | 179 | Nextra 文档站主体，构建入口是 docs/package.json 里的 `next build` |
 | `src-tauri/plugins` | 7 | 各插件 README |
-| `extensions/` | 3 | 贡献指南与包说明 |
+| `extensions/` | 2 | 贡献指南与包说明 |
 | 根目录 README、SECURITY、CONTRIBUTING | 5 | — |
 | `.github/ISSUE_TEMPLATE` | 4 | — |
 | `packages/` | 2 | adk 与 extension-api 的 README |
 | `adk/`、`extensions-samples/` | 各 1 | — |
 
-`docs/` 共 759 个跟踪文件，其中 578 个为站点资产（`docs/src` 里的图片与样式、`docs/public` 等），不计入文档行数。
+`docs/` 共 764 个跟踪文件，其中 186 个命中文档扩展名。其余多为图片、样式和站点代码。
 
 ## 4. 测试分布与数量
 
-测试 490 文件 / 102,904 源码行，主要分布：
+测试 661 文件 / 121,205 源码行，占可识别源码文件数的 37.1%（计数含夹具）。
 
-| 位置 | 文件数 | 测试组织 |
-| --- | ---: | --- |
-| `web-app/src` | 389 | vitest 用例随组件与 lib 共置在各自的 `__tests__` 目录 |
-| `core/src` | 31 | — |
-| `extensions/*` | 26 | 每个扩展包带自己的 vitest 配置与测试 |
-| `src-tauri/` | 23 | jan-cli 的 9 个集成测试加插件测试文件 |
-| `packages/` | 9 | extension-api 的清单、版本与可释放对象测试，extension-runtime 的 RPC 与打包测试，adk 的安装与类型测试 |
-| `e2e/` | 9 | WebdriverIO |
+| 位置 | 文件数 | 源码行数 | 组织方式 |
+| --- | ---: | ---: | --- |
+| Web 前端 | 444 | 90,029 | Vitest 用例与组件、hooks 和 lib 共置 |
+| Tauri 原生层 | 107 | 12,241 | Rust CLI 集成测试、插件测试和按规则识别到的资源 |
+| 扩展包 | 27 | 7,877 | 各包维护自己的 Vitest 配置与用例 |
+| Core | 31 | 1,482 | 共享能力的单元测试 |
+| SDK 与扩展契约包 | 11 | 3,351 | 扩展契约、RPC、打包与 SDK |
+| 端到端树 | 27 | 3,922 | WebdriverIO 配置、迁移与桌面功能用例 |
 
-`src-tauri/` 一侧的集成测试位于 jan-cli 的 tests 目录，示例入口：
-
-- `jan-cli/tests/agent_rpc.rs`
-- `jan-cli/tests/rpc_parity.rs`
-- `jan-cli/tests/stream_json_host_tools.rs`
-
-Rust 侧另有以 tests.rs 内嵌模块为主的单元测试，threads 与 server 两部分各有一处，分别位于 `src-tauri/src/core/threads/tests.rs` 和 `src-tauri/src/core/server/tests.rs`，这部分未计入上述测试文件数。端到端测试放在 e2e/，由 WebdriverIO 驱动，入口 `e2e/wdio.conf.ts`，冒烟用例在 `e2e/specs/smoke.e2e.ts`；它自成一套 TypeScript 工程，不计入 vitest 口径。
+Rust 侧另有模块内嵌的测试，如 `src-tauri/src/core/threads/tests.rs`，只有命中统一规则的文件才进入表中。端到端配置见 `e2e/wdio.conf.ts`。
 
 ## 5. 跨平台与发布组织
 
 桌面发布覆盖 Windows、macOS、Linux；构建脚本还提供 Tauri iOS/Android 入口。前端共用 `web-app`，桌面/移动差异进入 Tauri feature、原生插件和资源复制步骤；README 当前主要列出桌面发行物，因此移动端仅能确认源码与构建入口存在，未确认发行成熟度。
 
-发布流水线集中在 `.github/workflows/`，共 42 个文件，SDK 与扩展示例另有相关流水线。主要入口：
+发布流水线集中在 `.github/workflows/`，共 44 个文件，SDK 与扩展示例另有相关流水线。主要入口：
 
 | 流水线 | 说明 |
 | --- | --- |
@@ -151,7 +143,7 @@ Rust 侧另有以 tests.rs 内嵌模块为主的单元测试，threads 与 serve
 
 ## 6. 工程配套与结构特征
 
-CI 由 `.github/workflows/` 下的 42 个文件承担，各流水线职责如下：
+CI 由 `.github/workflows/` 下的 44 个文件承担，各流水线职责如下：
 
 | 流水线 | 职责 |
 | --- | --- |

@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：直接阅读源码（React 组件、renderer store、上下文构建与压缩包、模型调用层），符号与行号对照当前 HEAD 逐一核实，未运行应用
 >
@@ -41,18 +41,18 @@ InputBox.handleSubmit（收集文本/附件/开关状态）
 
 ## 1. 提交入口、任务对象与状态机
 
-- 用户在输入区提交时，入口先根据禁用态、模型存在性与会话锁等条件判断动作；命中阻断就直接返回，会话锁可另行提示。通过后，只有未就绪且未被 blocked 的 session-retrieval 附件会触发“文档仍在索引中”确认（`InputBox.tsx:922-991`）。
+- 用户在输入区提交时，入口先根据禁用态、模型存在性与会话锁等条件判断动作；命中阻断就直接返回，会话锁可另行提示。通过后，只有未就绪且未被 blocked 的 session-retrieval 附件会触发“文档仍在索引中”确认（`InputBox.tsx:923-992`）。
 
-  校验通过后调用 `constructUserMessage`（`sessionHelpers.ts:872-`），把图片、文件、链接分别归入消息的 contentParts、files 与 links 字段，再经路由层提交。提交完成回调负责清空草稿与输入历史；提交参数额外携带推理级别修改。
-- 提交动作由 `submitNewUserMessage`（`messages.ts:177-310`）接管，内部由会话级生成锁串行执行（`generation-lock.ts:8-26`）。进入锁后：先跑一次发送前压缩检查（见第 3 节），再插入用户消息和带生成中标记的 assistant 占位——附件与链接场景下占位消息分别带 `sending_file / loading_webpage` 状态，最后按会话类型进入 chat 或 picture 生成（`generation.ts:15-37`）。
-- **任务对象就是目标消息本身**，没有独立的“任务记录”，生成状态直接落在消息字段上。占位消息由 `stores/session/utils.ts:129-148` 置为 `generating: true` 并填入 provider、model 与流式模式标记；`orchestration.ts:466-514` 随后创建 `AbortController`，把取消函数同时挂到本地目标消息与缓存中的权威消息上，并登记、结算“会话生成中”计数（`generation-runtime.ts:13-35`）。
+  校验通过后调用 `constructUserMessage`（`sessionHelpers.ts:930-`），把图片、文件、链接分别归入消息的 contentParts、files 与 links 字段，再经路由层提交。提交完成回调负责清空草稿与输入历史；提交参数额外携带推理级别修改。
+- 提交动作由 `submitNewUserMessage`（`messages.ts:177-310`）接管，内部由会话级生成锁串行执行（`generation-lock.ts:8-26`）。进入锁后：先跑一次发送前压缩检查（见第 3 节），再插入用户消息和带生成中标记的 assistant 占位——附件与链接场景下占位消息分别带 `sending_file / loading_webpage` 状态，最后按会话类型进入 chat 或 picture 生成（`generation.ts:16-39`）。
+- **任务对象就是目标消息本身**，没有独立的“任务记录”，生成状态直接落在消息字段上。占位消息由 `stores/session/utils.ts:130-149` 置为 `generating: true` 并填入 provider、model 与流式模式标记；`orchestration.ts:466-514` 随后创建 `AbortController`，把取消函数同时挂到本地目标消息与缓存中的权威消息上，并登记、结算“会话生成中”计数（`generation-runtime.ts:13-35`）。
 - 生成锁由 `withSessionGenerationLock` 实现：每会话维护一条 promise 尾链，前一个任务完成后才轮到下一个，某个任务失败也不影响后续（`generation-lock.ts:3-7`）。
 - 首页"假会话"首次发送时会先走 `createPersistedChatSession` 创建真实 Session 再提交（数据语义见会话与消息管理笔记 3.1）。
 - 停止时存在 `generating: true` 的消息调用其 `cancel()`；停止收口逻辑在 `stores/session/generation-cancellation.ts`（`stopGeneratingMessages`/`cancelRunningToolCallBatch`/`finishAbortedGeneration`，见第 7 节）。
 
 ## 2. 历史选择与上下文拼装顺序
 
-`runGeneration`（`orchestration.ts:516-977`）先用定位函数找到目标消息所在的列表与下标（`utils.ts:107-113`），这一步支持消息在归档 thread 中重试；随后把目标消息之前的历史切片 `messages.slice(0, targetMsgIx)` 交给上下文构建，切片点见 `agent-harness.ts:206`：
+`runGeneration`（`orchestration.ts:516-977`）先用定位函数找到目标消息所在的列表与下标（`utils.ts:107-113`），这一步支持消息在归档 thread 中重试；随后把目标消息之前的历史切片 `messages.slice(0, targetMsgIx)` 交给上下文构建，切片点见 `agent-harness.ts:207`：
 
 1. 过滤不合格消息：仍在生成的消息与 fork 标记消息直接排除（`shared/context/message-eligibility.ts:12`）；
 2. 应用压缩点（见第 3 节）；
@@ -72,7 +72,7 @@ InputBox.handleSubmit（收集文本/附件/开关状态）
 7. `sequenceMessages` 对消息排序；
 8. `convertToModelMessages` 做模型消息转换，其间处理 DeepSeek reasoning 保留等模型差异。
 
-八个步骤都在 `src/renderer/stores/session/agent-harness.ts:249-337` 内完成。
+八个步骤都在 `src/renderer/stores/session/agent-harness.ts:250-334` 内完成。
 
 - **system prompt**：Copilot 的 `prompt` 在选中时写入 `session.messages[0]`（`{ role: 'system', contentParts: [...] }`），随历史一起进入请求（数据语义见会话与消息管理笔记 8）。
 - **附件**保留在用户消息的 parts/files 字段中，随消息模型进入请求（第 2 步注入内容）。
@@ -81,12 +81,14 @@ InputBox.handleSubmit（收集文本/附件/开关状态）
 
 ## 3. 预算、截断、摘要与压缩
 
-- **消息数上限**：会话设置里的 `maxContextMessageCount` 只按条数裁剪历史，裁剪量取"历史消息数 + 1 条当前输入"，与实际 token 量无关。该上限在 `buildContext` 内应用，定位见 `agent-harness.ts:253` 与 `builder.ts:44-46`。
-- **自动压缩触发**（发送前同步检查，阻塞发送）：判定入口在 `compaction.ts:57-125`，它先估算当前上下文的 token 用量（结果带 react-query 缓存，见 `context-tokens.ts`），再与预算比较（溢出判定见 `compaction-detector.ts:31-58`），溢出条件为 `isOverflow = tokens > max(contextWindow - 32000, contextWindow*0.5) * compactionThreshold`。阈值默认 0.6、可全局调整；上下文窗口取自 provider 设置或模型注册表，未知模型不触发压缩。检查由 `messages.ts:201` 的发送前压缩流程发起。
-- **执行与提交**：摘要由 `compaction.ts:167-263` 流式生成，UI 展示进度，摘要消息标记 `isSummary: true`。boundary 取"最后一个通过上下文合格性过滤、且本身不是摘要的消息"（`compaction-boundary.ts:12-21`），据此生成压缩点，再由 `compaction-commit.ts:28` 原子提交；摘要流式期间若该 boundary 消息被删除，则放弃提交。压缩点 `compactionPoints` 随 fork 与复制重映射（数据语义见会话与消息管理笔记 1.4）。
-- **自定义摘要指令**：全局 `compactionPrompt` 可在聊天设置或手动压缩弹窗编辑；执行服务优先使用本次显式 prompt，其次使用全局配置，再回退本地化默认提示。`packages/chatbox-core/src/application/context/CompactionService.ts:158`、`src/renderer/routes/settings/chat.tsx:579-586`。
+- **消息数上限**：会话设置里的 `maxContextMessageCount` 只按条数裁剪历史，裁剪量取"历史消息数 + 1 条当前输入"，与实际 token 量无关。该上限在 `buildContext` 内应用，定位见 `agent-harness.ts:254` 与 `builder.ts:44-46`。
+- **自动压缩触发**（发送前同步检查，阻塞发送）：判定入口在 `compaction.ts:58-129`，它先估算当前上下文的 token 用量（结果带 react-query 缓存，见 `context-tokens.ts`），再与预算比较（溢出判定见 `compaction-detector.ts:31-58`），溢出条件为 `isOverflow = tokens > max(contextWindow - 32000, contextWindow*0.5) * compactionThreshold`。阈值默认 0.6、可全局调整；上下文窗口取自 provider 设置或模型注册表，未知模型不触发压缩。检查由 `messages.ts:201` 的发送前压缩流程发起。
+- **执行与提交**：摘要由 `compaction.ts:176-306` 流式生成，UI 展示进度，摘要消息标记 `isSummary: true`。boundary 取"最后一个通过上下文合格性过滤、且本身不是摘要的消息"（`compaction-boundary.ts:12-21`），据此生成压缩点，再由 `compaction-commit.ts:28` 原子提交；摘要流式期间若该 boundary 消息被删除，则放弃提交。压缩点 `compactionPoints` 随 fork 与复制重映射（数据语义见会话与消息管理笔记 1.4）。
+- **自定义摘要指令**：全局 `compactionPrompt` 可在聊天设置或手动压缩弹窗编辑；执行服务优先使用本次显式 prompt，其次使用全局配置，再回退本地化默认提示。`packages/chatbox-core/src/application/context/CompactionService.ts:272-286`、`src/renderer/routes/settings/chat.tsx:560-567`。
 - **压缩可逆**：删除摘要消息（UI 上 SummaryMessage 的"删除摘要"操作）即恢复原文参与上下文计算，`compactionPoints` 中对应点随之清理（压缩提交与压缩点维护在 `@chatbox/core` 的 `SessionService`）。
 - provider 侧 token 截断策略未在本次入口范围内完全核实（`packages/model-calls` 适配层职责）。
+
+**从消息位置压缩**：消息菜单的“压缩到这里”把选中消息作为含边界交给压缩服务，摘要覆盖此前合格上下文，后续消息留在上下文路径。摘要提交时重查边界与既有压缩点，再原子插入摘要与压缩点。见 `src/renderer/packages/context-management/compaction.ts:174-229` 与 `packages/chatbox-core/src/application/context/compaction-plan.ts:20-56`。
 
 ## 4. SDK、Provider、模型与协议交接
 
@@ -142,6 +144,8 @@ if (shouldPersist) {
 
 节流写入只有一条实现路径：`persistStreamingMessage`（`messages.ts:143-155`）配合每会话一个的串行更新队列（`stores/updateQueue.ts`），flush interval 固定为 2000ms。该模块里"创建/写入 atom"的部分已脱离调用链：全仓库搜索 `createSessionAtom` 只命中定义文件自身的第 74-90 行（导出经 atoms 索引透传），运行时没有任何外部调用点；仍在用的只有"清理"这一半，删除会话时由 `chatStore.ts:37, 477` 调用清缓存。因此创建/写入这一半与对应的 WriteQueue 属于未被调用的旧实现。
 
+协议层另保留多种渠道的缓存命中用量，处理 Groq 推理字段及 Ollama 工具调用前后的推理内容。旧 Android WebView 缺失 `AbortSignal.throwIfAborted` 时，由 renderer 启动补装，以便沿用同一套取消检查。见 `src/shared/models/cache-read-usage.ts` 和 `src/renderer/setup/abort-signal-polyfill.ts:8-27`。
+
 ## 6. 完成、异常、半截流与最终回写
 
 - **成功收口**（`orchestration.ts:930-946`）：把消息的 `generating` 置回 false 并清除 `cancel`。随后写回 `finishReason / usage / generationDuration` 三个字段，并做一次无条件落盘（带 `refreshCounting: true`）确保写入；首次成功完成的会话还会打上首次成功完成标记。
@@ -156,8 +160,8 @@ if (shouldPersist) {
   - `contentParts` 为空（还没产出任何内容的占位）→ 用 `removeMessage` 直接删除；
   - 内容非空 → 走中止收口，其中未完成的工具批由批取消函数处理（`generation-cancellation.ts:21-101`）。`user_exec / code_execution` 收口为 `result` 状态（退出码 130、`cancelled: true`），其余工具收口为 `error` 状态（带同样的取消标记），reasoning part 补上耗时，最后落盘。
   界面入口（停止按钮、消息内停止）见 Chat UI 笔记。
-- **重新生成/在新分支里重试**：`regenerateInNewFork` 在目标消息之前最近的一条非摘要消息处创建新 fork 并重新生成，fork 的切点会跳过锚定的压缩摘要；`generateMoreInNewFork` 则先建 fork，再在分叉点下方续写。两个入口都在 `generation.ts:95-139` 内。分支数据语义见会话与消息管理笔记 1.3。
-- **在下方继续回复**：`generateMore` 在 picture 会话里走生成锁串行执行；chat 会话刻意绕过锁，先经 `createInactiveFork` 保存当前分支，再以"替代回复"并行生成，消息写入由每会话的 UpdateQueue 串行化兜底（`generation.ts:63-93`）。
+- **重新生成/在新分支里重试**：`regenerateInNewFork` 在目标消息之前最近的一条非摘要消息处创建新 fork 并重新生成，fork 的切点会跳过锚定的压缩摘要；`generateMoreInNewFork` 则先建 fork，再在分叉点下方续写。两个入口都在 `generation.ts:97-141` 内。分支数据语义见会话与消息管理笔记 1.3。
+- **在下方继续回复**：`generateMore` 在 picture 会话里走生成锁串行执行；chat 会话刻意绕过锁，先经 `createInactiveFork` 保存当前分支，再以"替代回复"并行生成，消息写入由每会话的 UpdateQueue 串行化兜底（`generation.ts:65-95`）。
 - **工具错误重试**：`retryFromLastToolCallAfterApiError`（`orchestration.ts:1399-`）从最后可重试工具步骤继续；UI 上用户可选择重试整条消息或从最后工具步骤重试（入口见 Chat UI 笔记的消息操作）。
 - **暂停后继续**：`continuePausedToolCall` 与 `disableToolCallLimitPauseAndContinue` 都用于把暂停的 tool-call 批恢复执行，后者对应界面上的"继续并本次不再暂停确认"（`orchestration.ts:1157-`）。
 
@@ -182,11 +186,11 @@ if (shouldPersist) {
   tags, screenshots, createdAt, updatedAt, usedCount, sourceId, starred }
 ```
 
-选中一个 copilot 时（`routes/index.tsx:211-234, 302-306`，后者为用量上报），行为是把 `session.copilotId` 设成该 id，并把 `session.messages[0]` 设成 `{ role: 'system', contentParts: [{type:'text', text: copilot.prompt}] }`。创建出来的仍然是一个普通 `type: 'chat'` 的 Session，只是多了一个 copilotId 字段用于用量统计。
+选中 Copilot 后，首页保存角色引用、展示身份和提示词。首次提交创建普通 chat 会话时，当前提示词作为系统消息落盘；会话名称仍走普通对话命名。见 `src/renderer/routes/index.tsx:221-233,254-305`。
 
 ### 9.2 知识库：前端只持有 id/name 句柄，检索以工具形式注册
 
-前端状态只是 `Pick<KnowledgeBase, 'id'|'name'>`，没有把知识库内容拉到前端。真正生效的地方是生成阶段的 `buildToolsForSession`（`stores/session/tools-builder.ts:241, 246-253`），判定逻辑见下方代码块：
+前端状态只是 `Pick<KnowledgeBase, 'id'|'name'>`，没有把知识库内容拉到前端。真正生效的地方是生成阶段的 `buildToolsForSession`（`stores/session/tools-builder.ts:245, 250-257`），判定逻辑见下方代码块：
 
 ```ts
 const kbSupported = Boolean(knowledgeBase) && model.isSupportToolUse('knowledge-base')
@@ -200,11 +204,11 @@ if (knowledgeBase && kbSupported) {
 
 ### 9.3 网页浏览：每会话布尔开关 + provider 默认值
 
-生成时先由 `getSessionWebBrowsing`（`stores/session/utils.ts:33-40`）解析出本会话的网页浏览开关：有显式设置就用显式设置，否则 ChatboxAI 的会话默认开启、其他 provider 默认关闭。随后在 `tools-builder.ts:242-306` 判断该开关与模型是否支持 `'web-browsing'`，两者都满足才注册 `web_search / parse_link` 工具（后者取决于所选搜索 provider 的能力）。界面上的默认值规则与按钮状态见 Chat UI 笔记。
+生成时先由 `getSessionWebBrowsing`（`stores/session/utils.ts:33-40`）解析出本会话的网页浏览开关：有显式设置就用显式设置，否则 ChatboxAI 的会话默认开启、其他 provider 默认关闭。随后在 `tools-builder.ts:246-310` 判断该开关与模型是否支持 `'web-browsing'`，两者都满足才注册 `web_search / parse_link` 工具（后者取决于所选搜索 provider 的能力）。界面上的默认值规则与按钮状态见 Chat UI 笔记。
 
 ### 9.4 三者收敛到同一条流水线
 
-Agent 模式、知识库、网页浏览三个开关最终都汇入同一次调用：`orchestration.ts:713` 的生成准备流程，内部统一走 `buildToolsForSession`（`agent-harness.ts:215, 306-317`）。Agent 模式本身由会话的工作模式输入结合平台与模型能力收敛（`agent-mode.ts`）。工具注册顺序（`tools-builder.ts:291-365`）：
+Agent 模式、知识库、网页浏览三个开关最终都汇入同一次调用：`orchestration.ts:713` 的生成准备流程，内部统一走 `buildToolsForSession`（`agent-harness.ts:216, 303-314`）。Agent 模式本身由会话的工作模式输入结合平台与模型能力收敛（`agent-mode.ts`）。工具注册顺序（`tools-builder.ts:295-370`）：
 
 - MCP（仅 agent 模式）；
 - `web_search`/`parse_link`（独立于 agent 模式）；
@@ -221,9 +225,11 @@ Agent 模式、知识库、网页浏览三个开关最终都汇入同一次调�
 
 `pauseOnToolCallLimit` 设置可**按会话覆盖或全局关闭**该确认点（判定见 `tool-call-limit-pause.ts:14-19`，全局默认 true）；关闭时工具不再被该包装。继续按钮拆分为"继续/继续并本次不再暂停确认"（`orchestration.ts:1170-`）。暂停类审批（`user_exec / file_mutation / app_action`）不受该开关影响，暂停状态随消息以 `finishReason: 'tool-call-paused'` 落盘（第 6 节）。审批的界面工作流见 Chat UI 笔记；工具执行循环内部语义属于 Agent 工具类目。
 
-### 9.6 Agent 模式建议（本次新增核实）
+### 9.6 Agent 模式建议
 
 会话的 `agentMode` 为 auto、且本次是首轮用户消息时，`orchestration.ts:636-711` 会在正式生成前先用分类器模型判断是否建议开启 Agent 模式。判定为建议时，目标消息不再进入模型生成，直接以 `agent-mode-suggestion` part 和 `finishReason: 'agent-mode-suggested'` 收口落盘，接受或拒绝在 UI 的建议卡（`Message.tsx`）上处理。分类器模型可独立于会话模型，其参数按实际运行模型的作用域解析。
+
+**找回旧上下文**：若开启会话历史搜索且模型支持工具，装配层可提供当前会话的历史片段查询；它属于模型按需调用，发送时仍按既有裁剪和压缩路径拼装历史。OCR 已有结果会随消息保存供后续轮次复用；DeepSeek 文档 OCR 是另一个可选解析入口。见 `src/renderer/stores/session/tools-builder.ts:656-664`、`src/renderer/stores/session/ocr-helper.ts`。
 
 ## 10. 退出恢复、日志与已确认边界
 

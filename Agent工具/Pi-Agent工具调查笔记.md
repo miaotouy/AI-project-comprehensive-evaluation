@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/agent/src/agent-loop.ts`、`packages/coding-agent/src/core/tools/`、`core/extensions/`）
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：只读源码梳理工具定义、注入、校验、编排循环与执行；未运行真实工具调用
+> 调查方式：只读源码梳理工具定义、注入、校验、编排循环与执行；未运行真实工具调用；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：工具来源与注册、发现与注入、模型协议、参数校验、编排循环、审批授权、执行边界、结果回注、状态恢复与旁路能力
+> 调查范围：工具来源与注册、发现与注入、模型协议、参数校验、编排循环、审批授权、执行边界、结果回注、状态恢复与旁路能力；p4 专题覆盖 MCP 对象与工具装配
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -136,7 +136,15 @@ codemode 已通过内建扩展接入 coding-agent：注册默认不激活，工�
 
 稳定扩展加载器拒绝参数 schema 根节点不是 object 的工具；read/bash/edit/write 默认请求 strict-prefer JSON schema 采样。实际参数仍在执行前经 pi-schema 校验，因此采样约束不替代执行端校验（`packages/coding-agent/src/core/extensions/loader.ts`、`packages/coding-agent/src/core/tools/read.ts`、`packages/ai/src/utils/validation.ts:54`）。
 
-## 12. 关键源码索引
+## 12. p4 的 MCP 注册、授予与调用
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 中，一个 MCP 服务配置就是一个可放在工作区的对象。服务端持有并复用连接：读权限可查看状态和工具清单，使用权限可读调用 schema 并执行工具，编辑权限才可改连接或重新连接。stdio 配置涉及本机进程，创建和改动都要检查当前工作区对本机的使用权。服务端为指定对象发起 OAuth 流程，并接纳该调用者完成的登录；连接随最后一个持有者释放而结束。见 `apps/p4/plugins/mcp/mcp-server.ts:40-121`；权限映射见同目录 `contract.ts`。
+
+worker 只把会话 Agent 持有且可使用的服务装进 Code Mode。工具按远端声明的对象型输入 schema 发布，各服务有独立命名空间。服务名归一化冲突时，最近的服务保留短名，其余附哈希；同一服务内的工具名冲突也用哈希区分。服务更名或列表更新可重新装配；实际执行经对象接口回到服务端连接。见 `apps/p4/plugins/mcp/worker.ts:47-126` 及同文件 `mcpTool`。这是工作区权限和工具装配的证据；登录交互、各传输稳定性、工具结果重放未运行复验。
+
+## 13. 关键源码索引
 
 - `packages/agent/src/agent-loop.ts:47`：agentLoop；`:111`：runAgentLoop；`:518`/`:540`/`:596`：工具执行与串/并行；`:718`：prepareToolCall
 - `packages/coding-agent/src/core/tools/index.ts:83-84`：内置工具清单；`tools/bash.ts:88-126`：本地执行后端

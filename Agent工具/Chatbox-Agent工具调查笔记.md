@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：只读源码逐文件精读；未修改被调查仓库任何文件
 >
@@ -20,7 +20,7 @@
 
 2. **命令契约分新旧两代**：新会话使用 `run_command`；macOS/Linux 在沙箱可用且未开启 Full Access 时优先走 OS 文件沙箱，真实失败后的精确重试可按审批策略申请宿主执行；无沙箱或启动失败时走宿主审批，Full Access 则直接在宿主执行。Windows 无 OS 命令沙箱，同样按会话审批策略走宿主。旧会话快照继续暴露 `code_execution`/`user_exec`，保证历史工具调用可续跑。
 
-3. **知识库与文件工具有独立路由**：知识库统一暴露 `knowledge_base`，通过命令字段选择检索、分块读取或列举；文件系统保留 `list_files`。上传附件和沙箱文件共享一个 `read_file` 入口，按虚拟路径分派。MCP 收集阶段遇到规范化名称碰撞会抛错。
+3. **知识库与文件工具有独立路由**：`knowledge_base` 按命令选择检索、分块读取或列举；`list_files` 负责文件列表。上传附件和沙箱文件共享 `read_file`，按虚拟路径分派。MCP 工具遇到名称碰撞时追加稳定的服务器标识摘要。
 
 4. **AppActionApprovalPausedError 不可被 agentFullAccess 绕过**：full_access 影响 run_command 的宿主审批与文件变更逐次确认；chatbox_cli 的计费/状态变更操作始终走独立暂停路径。
 
@@ -78,19 +78,19 @@
 
 ## 1. 工具定义与注册
 
-会话快照里带工具契约版本号 `agentToolContractVersion`，装配哪一代命令工具由它决定：版本 2 只提供 `run_command`，同时保留文件、图像和记忆工具；版本 1 面向带旧命令历史的会话，继续装配 code_execution 与 user_exec。下文关于这两个旧命令的名称、超时与输出结论都按 v1 兼容契约理解，v2 的命令入口见第 10.2 节。版本判定见 `src/renderer/stores/session/prompt-context-snapshot.ts:147-156`，装配分支见同目录 `tools-builder.ts:340-584`。
+会话快照里带工具契约版本号 `agentToolContractVersion`，装配哪一代命令工具由它决定：版本 2 只提供 `run_command`，同时保留文件、图像和记忆工具；版本 1 面向带旧命令历史的会话，继续装配 code_execution 与 user_exec。下文关于这两个旧命令的名称、超时与输出结论都按 v1 兼容契约理解，v2 的命令入口见第 10.2 节。版本判定见 `src/renderer/stores/session/prompt-context-snapshot.ts:147-156`，装配分支见同目录 `tools-builder.ts:344-589`。
 
 ### 1.1 唯一构造点
 
 桌面 renderer 生成主链由 `buildToolsForSession` 组装 AI SDK 工具及其说明，移动端另有专用装配路径。通用装配器按顺序展开多个工具对象，重复键以后写入者为准；MCP 子目录另有碰撞检查。
 
-工具集按 MCP、网页、知识库/附件检索、执行文件工具、上传附件、命令、图像、浏览器、文件系统及 Skills 等条件逐步合并；通用装配器仍使用普通对象展开。MCP 自身的名称碰撞检测在其收集器内完成。见 `src/renderer/stores/session/tools-builder.ts:436-581`。
+工具集按 MCP、网页、知识库/附件检索、执行文件工具、上传附件、命令、图像、浏览器、文件系统及 Skills 等条件逐步合并；通用装配器仍使用普通对象展开。MCP 自身的名称碰撞检测在其收集器内完成。见 `src/renderer/stores/session/tools-builder.ts:441-586`。
 
 ### 1.2 知识库命令与文件读取路由
 
 知识库使用单一工具 `knowledge_base`，其命令枚举为 search、read、list；注册返回值只包含这个键。文件系统的目录列举仍使用 `list_files`，二者可同时进入 Work Mode 工具集。检索结果附文件索引状态，读取会注明已完成或尚未完成的分块范围，帮助模型处理部分索引文档。见 `src/shared/tools/knowledge-base.ts:1-10`、`src/renderer/packages/model-calls/toolsets/knowledge-base.ts:64-107,197-225`。
 
-附件读取也能与沙箱文件读取共存。装配器先建立代码执行文件工具，再调用附件工具构造器并传入原有读取器；附件虚拟路径只访问本会话已登记的附件或长工具结果，其余路径委托原读取器。启用条件已允许存在代码执行选项。见 `src/renderer/stores/session/tools-builder.ts:355-356,461-494`、`src/renderer/packages/model-calls/toolsets/file.ts:106-145`。
+附件读取也能与沙箱文件读取共存。装配器先建立代码执行文件工具，再调用附件工具构造器并传入原有读取器；附件虚拟路径只访问本会话已登记的附件或长工具结果，其余路径委托原读取器。启用条件已允许存在代码执行选项。见 `src/renderer/stores/session/tools-builder.ts:475-506`、`src/renderer/packages/model-calls/toolsets/file.ts:106-145`。
 
 ### 1.3 Schema 来源
 
@@ -98,31 +98,17 @@
 
 ### 1.4 MCP 工具命名与冲突处理
 
-可用工具收集入口遍历所有 running 状态的 server，并对每个工具调用 normalizeToolName：
+运行中的 MCP 服务先按服务器名与原始工具名生成候选名。候选名冲突时，相关工具都加上基于稳定服务器 ID 与工具名的短后缀，并在工具说明中补上服务器名称。同名服务器或非 ASCII 名称退化后的常见冲突由这一步消解，展开成工具集的最后一步仍保留重复键检查。见 `packages/chatbox-core/src/mcp/controller.ts:719-752`。
 
-```ts
-const SERVER_NAME_REGEX = /^[A-Za-z0-9_-]+$/
-function normalizeToolName(serverName: string, toolName: string) {
-  serverName = serverName.replace(/\s+/g, '_')
-  if (SERVER_NAME_REGEX.test(serverName)) {
-    return `mcp__${serverName.toLowerCase()}__${toolName}`
-  }
-  return `mcp__${toolName}`
-}
-```
-（`packages/chatbox-core/src/mcp/controller.ts:717-724`）
+MCP 工具的 execute 被统一包一层 try/catch：调用失败不会抛出到 AI SDK 层，而是返回 `{isError: true, content: [...]}` 结构，避免脏 Error 对象写入对话历史导致下次请求本地校验失败（AI_InvalidPromptError）。实现见 `packages/chatbox-core/src/mcp/controller.ts` 的工具组装回调。
 
-常规工具名带服务器名前缀；服务器名称含中文或 emoji 等字符时，名称退化为 `mcp__<tool>`，仍会丢失服务器归属信息。收集器在写入前检查重复键，碰撞时抛出 `MCP tool name collision`，因此该场景会使工具集构造失败。实现已迁入 `packages/chatbox-core/src/mcp/controller.ts:680-724`；renderer 的同名文件只负责注入平台依赖。
-
-MCP 工具的 execute 被统一包一层 try/catch：调用失败不会抛出到 AI SDK 层，而是返回 `{isError: true, content: [...]}` 结构，避免脏 Error 对象写入对话历史导致下次请求本地校验失败（AI_InvalidPromptError）。实现见 `packages/chatbox-core/src/mcp/controller.ts:689-705`。
-
-**依据**：[tools-builder.ts:291-359](../../chatbox/src/renderer/stores/session/tools-builder.ts)、[knowledge-base.ts:154-190,219-229](../../chatbox/src/renderer/packages/model-calls/toolsets/knowledge-base.ts)、[filesystem.ts](../../chatbox/src/renderer/packages/model-calls/toolsets/filesystem.ts)、[mcp/controller.ts](../../chatbox/src/renderer/packages/mcp/controller.ts)
+**依据**：[tools-builder.ts:295-364](../../chatbox/src/renderer/stores/session/tools-builder.ts)、[knowledge-base.ts:154-190,219-229](../../chatbox/src/renderer/packages/model-calls/toolsets/knowledge-base.ts)、[filesystem.ts](../../chatbox/src/renderer/packages/model-calls/toolsets/filesystem.ts)、[mcp/controller.ts](../../chatbox/src/renderer/packages/mcp/controller.ts)
 
 ---
 
 ### 1.5 桌面内置浏览器与上传审批
 
-Work Mode 可注册 `browser`，前提是平台提供会话级浏览器实例；截图还要求视觉模型与图像结果管线。工具可读取渲染文本、列举交互控件、运行页面脚本、上传文件及截图。页面驻留在会话侧面板，用户可直接登录或操作，后续工具结果报告用户交互与已完成操作，供模型接续当前页面。见 `src/renderer/stores/session/tools-builder.ts:552-569`、`src/renderer/packages/model-calls/toolsets/built-in-browser.ts:189-203,222-228`。
+Work Mode 可注册 `browser`，前提是平台提供会话级浏览器实例；截图还要求视觉模型与图像结果管线。工具可读取渲染文本、列举交互控件、运行页面脚本、上传文件及截图。页面驻留在会话侧面板，用户可直接登录或操作，后续工具结果报告用户交互与已完成操作，供模型接续当前页面。见 `src/renderer/stores/session/tools-builder.ts:557-574`、`src/renderer/packages/model-calls/toolsets/built-in-browser.ts:189-203,222-228`。
 
 页面脚本持有最近结果的页面身份，返回已知或未知的执行结算；未知操作随后通过结果事件回报。上传按规范化路径检查会话工作目录和已授予目录，范围外文件需应用动作审批；审批绑定文件版本，Full Access 可跳过这项上传确认。图像生成等计费审批仍采用自己的强制路径。见同文件 `:278-309,313-368`。
 
@@ -130,7 +116,7 @@ Work Mode 可注册 `browser`，前提是平台提供会话级浏览器实例；
 
 ## 2. 工具发现与注入：条件判定
 
-buildToolsForSession 中每类工具的启用条件如下（`tools-builder.ts:221-366`）：
+buildToolsForSession 中每类工具的启用条件如下（`tools-builder.ts:225-371`）：
 
 | 工具/工具集 | 启用条件 | 是否需 agentMode |
 | --- | --- | --- |
@@ -146,9 +132,9 @@ buildToolsForSession 中每类工具的启用条件如下（`tools-builder.ts:22
 | `install_skill` | `includeAgentTools && codeExecution` | 是 |
 | `chatbox_cli` | `includeAgentTools && enabledSkills 含 'chatbox-product-info'` | 是 |
 
-includeAgentTools 要求 agentMode 为 on 且模型支持 agent 工具。注释明确指出：函数调用能力弱的模型（如 DeepSeek V3/R1）会因此拿不到任何 agent 专属工具（MCP、沙箱、Skills 与命令），但仍可用 web_search，判断见 `tools-builder.ts:231-232`。
+includeAgentTools 要求 agentMode 为 on 且模型支持 agent 工具。注释明确指出：函数调用能力弱的模型（如 DeepSeek V3/R1）会因此拿不到任何 agent 专属工具（MCP、沙箱、Skills 与命令），但仍可用 web_search，判断见 `tools-builder.ts:235-236`。
 
-桌面主链由模型工具能力和会话模式决定是否装配 Agent 工具。移动端另有 Capacitor Work Mode 路由：开启模式且模型支持工具时，构造移动执行工具并注入移动 MCP、Web 与图像工具；不能由桌面主链的支持判定推导移动端完全无工具。见 `src/renderer/adapters/CurrentGenerationService.ts:117-129`；移动宿主的具体权限与实机执行未在本节展开。
+桌面主链由模型工具能力和会话模式决定是否装配 Agent 工具。移动端另有 Capacitor Work Mode 路由：开启模式且模型支持工具时，构造移动执行工具并注入移动 MCP、Web 与图像工具；不能由桌面主链的支持判定推导移动端完全无工具。见 `src/renderer/adapters/CurrentGenerationService.ts:118-130`；移动宿主的具体权限与实机执行未在本节展开。
 
 `codeExecution` 选项本身还叠加了 Pro 校验和沙箱可用性探测：
 ```ts
@@ -159,9 +145,9 @@ if (canExecuteCode && sandboxProvider) {
   if (!availability.available) canExecuteCode = false
 }
 ```
-（`agent-harness.ts:216-227`）云沙箱（Mobile/Web 场景）需要 Pro 账号；本机沙箱在 Windows 上 `checkAvailability()` 恒为 `available: true`（见第 7 节），在 Linux 上依赖 `bubblewrap`/`socat` 依赖检测。
+（`agent-harness.ts:217-228`）云沙箱（Mobile/Web 场景）需要 Pro 账号；本机沙箱在 Windows 上 `checkAvailability()` 恒为 `available: true`（见第 7 节），在 Linux 上依赖 `bubblewrap`/`socat` 依赖检测。
 
-**依据**：[tools-builder.ts:221-359](../../chatbox/src/renderer/stores/session/tools-builder.ts)、[agent-harness.ts:85-88,204-227](../../chatbox/src/renderer/stores/session/agent-harness.ts)、[GenerationService.ts](../../chatbox/packages/chatbox-core/src/generation/GenerationService.ts)
+**依据**：[tools-builder.ts:225-364](../../chatbox/src/renderer/stores/session/tools-builder.ts)、[agent-harness.ts:86-89,205-228](../../chatbox/src/renderer/stores/session/agent-harness.ts)、[GenerationService.ts](../../chatbox/packages/chatbox-core/src/generation/GenerationService.ts)
 
 ---
 
@@ -171,7 +157,7 @@ if (canExecuteCode && sandboxProvider) {
 
 Chatbox 完全依赖 AI SDK v6 的原生 streamText 工具调用协议，不解析文本块里的自定义工具调用标记；AIO Hub 当前的 VCP 实现与 VCPToolBox 则走文本协议路径。Provider 差异由 AI SDK 的各 provider adapter 处理，Chatbox 只处理归一化后的 ModelStreamPart 流，入口见 `shared/models/abstract-ai-sdk.ts`。
 
-一个 Provider 特化点：`ensureGoogleFunctionCallSignatures: model.apiStyle === 'google'`（`agent-harness.ts:330`），为 Gemini 的函数调用签名做专门处理；以及 `providerMetadata` 中携带 Gemini 3 的 `thoughtSignature`（`stream-chunk-processor.ts:44` 注释：并行工具调用批次中，Gemini 3 只对批次首个 functionCall 签名）。
+一个 Provider 特化点：`ensureGoogleFunctionCallSignatures: model.apiStyle === 'google'`（`agent-harness.ts:327`），为 Gemini 的函数调用签名做专门处理；以及 `providerMetadata` 中携带 Gemini 3 的 `thoughtSignature`（`stream-chunk-processor.ts:44` 注释：并行工具调用批次中，Gemini 3 只对批次首个 functionCall 签名）。
 
 ### 3.2 流式期间的 tool call 组装
 
@@ -181,13 +167,13 @@ Chatbox 完全依赖 AI SDK v6 的原生 streamText 工具调用协议，不解�
 tool-input-start → tool-input-delta(多次，累积inputText，做parsePartialJson预览) → tool-input-end → tool-call
 ```
 
-tool-call chunk 落地时创建 call 状态的 part；tool-result/tool-error 原位更新已有 part。**toolCallId 去重**有两层：流处理层按调用 ID 更新而不重复追加；执行层缓存同一调用的 Promise，参数不同则拒绝，参数相同则复用，以防重试造成重复副作用。后者以 user_exec 为例，源码见 `tools-builder.ts:489,513-519`；chatbox_cli 也采用相同模式。
+tool-call chunk 落地时创建 call 状态的 part；tool-result/tool-error 原位更新已有 part。**toolCallId 去重**有两层：流处理层按调用 ID 更新而不重复追加；执行层缓存同一调用的 Promise，参数不同则拒绝，参数相同则复用，以防重试造成重复副作用。后者以 user_exec 为例，源码见 `tools-builder.ts:494,518-524`；chatbox_cli 也采用相同模式。
 
 ### 3.3 并行工具调用与 `stepIndex`
 
 stepIndex 区分同一响应内并行发出的调用与多轮串行 step。tool_call_limit 暂停会冻结整个批次，而审批类暂停默认只针对触发暂停的调用；递增逻辑和批次查找见 `stream-chunk-processor.ts:373-378`、`GenerationService.ts`。
 
-**依据**：[abstract-ai-sdk.ts:1-80,320-335](../../chatbox/src/shared/models/abstract-ai-sdk.ts)、[agent-harness.ts:324-331](../../chatbox/src/renderer/stores/session/agent-harness.ts)、[stream-chunk-processor.ts:92-354](../../chatbox/packages/chatbox-core/src/generation/stream-chunk-processor.ts)、[tools-builder.ts:485-591](../../chatbox/src/renderer/stores/session/tools-builder.ts)
+**依据**：[abstract-ai-sdk.ts:1-82,335-352](../../chatbox/src/shared/models/abstract-ai-sdk.ts)、[agent-harness.ts:321-328](../../chatbox/src/renderer/stores/session/agent-harness.ts)、[stream-chunk-processor.ts:92-354](../../chatbox/packages/chatbox-core/src/generation/stream-chunk-processor.ts)、[tools-builder.ts:490-596](../../chatbox/src/renderer/stores/session/tools-builder.ts)
 
 ---
 
@@ -223,7 +209,7 @@ renderer 侧的路径判断**不做 realpath 解析**，只做字符串前缀匹
 
 ### 5.1 最大步数
 
-AI SDK 的停止条件使用 maxSteps 或 Number.MAX_SAFE_INTEGER；**搜索全仓库未发现任何调用点显式传入 maxSteps**，因此实际生效值恒为后者。SDK 层面没有步数上限，真正的约束来自应用层工具调用上限（流式与非流式入口见 abstract-ai-sdk.ts:330,764）。这是横向笔记未提及的细节。
+AI SDK 的停止条件使用 maxSteps 或 Number.MAX_SAFE_INTEGER；**搜索全仓库未发现任何调用点显式传入 maxSteps**，因此实际生效值恒为后者。SDK 层面没有步数上限，真正的约束来自应用层工具调用上限（流式与非流式入口见 abstract-ai-sdk.ts:346,781）。这是横向笔记未提及的细节。
 
 ### 5.2 应用层工具调用计数上限
 
@@ -261,7 +247,7 @@ AI SDK 允许模型在同一 step 内发出多个并行 tool call；Chatbox 未�
 
 暂停类“错误”会被识别为持久暂停信号，不写成模型可见的错误结果；同时停止条件会阻止 SDK 自动开始下一轮，否则暂停语义会被绕过。暂停状态写入消息 part 并持久化，用户批准或拒绝后再手动恢复工具执行，而不是重新发起模型流。具体停止条件见 `stream-chunk-processor.ts:335-341` 与 `persistent-tool-call-pause.ts:24-28`。
 
-**依据**：[abstract-ai-sdk.ts:330-764](../../chatbox/src/shared/models/abstract-ai-sdk.ts)、[types.ts](../../chatbox/src/shared/models/types.ts)、[GenerationService.ts](../../chatbox/packages/chatbox-core/src/generation/GenerationService.ts)、[sandbox-provider.ts](../../chatbox/src/shared/sandbox-provider.ts)、[code-execution.ts](../../chatbox/src/renderer/packages/model-calls/toolsets/code-execution.ts)、[manager.ts:652-935](../../chatbox/src/main/sandbox/manager.ts)、[user-exec-runner.ts](../../chatbox/src/main/skills/user-exec-runner.ts)、[ipc-handlers.ts](../../chatbox/src/main/skills/ipc-handlers.ts)、[persistent-tool-call-pause.ts](../../chatbox/src/shared/models/persistent-tool-call-pause.ts)、[stream-chunk-processor.ts:335-354](../../chatbox/packages/chatbox-core/src/generation/stream-chunk-processor.ts)
+**依据**：[abstract-ai-sdk.ts:346-781](../../chatbox/src/shared/models/abstract-ai-sdk.ts)、[types.ts](../../chatbox/src/shared/models/types.ts)、[GenerationService.ts](../../chatbox/packages/chatbox-core/src/generation/GenerationService.ts)、[sandbox-provider.ts](../../chatbox/src/shared/sandbox-provider.ts)、[code-execution.ts](../../chatbox/src/renderer/packages/model-calls/toolsets/code-execution.ts)、[manager.ts:652-935](../../chatbox/src/main/sandbox/manager.ts)、[user-exec-runner.ts](../../chatbox/src/main/skills/user-exec-runner.ts)、[ipc-handlers.ts](../../chatbox/src/main/skills/ipc-handlers.ts)、[persistent-tool-call-pause.ts](../../chatbox/src/shared/models/persistent-tool-call-pause.ts)、[stream-chunk-processor.ts:335-354](../../chatbox/packages/chatbox-core/src/generation/stream-chunk-processor.ts)
 
 ---
 
@@ -298,7 +284,7 @@ write_file/edit_file 判定是否需要审批的核心逻辑是 shouldUseSandbox
 ### 6.3 `agentFullAccess` 的覆盖范围
 
 agentFullAccess 是会话级设置（SessionSettings.agentFullAccess），生效点分散在三处：
-1. user_exec 跳过白名单、AI 和人工三级评估，直接执行（`tools-builder.ts:542-544`）。
+1. user_exec 跳过白名单、AI 和人工三级评估，直接执行（`tools-builder.ts:547-549`）。
 2. write_file/edit_file 在 fullAccess=true 时不请求文件变更审批，因此不会抛暂停错误（`filesystem.ts:450-457,510-519`）。
 3. 每次绕过都会记录审计埋点，无论后续执行成功与否；这不是拦截。
 
@@ -312,9 +298,9 @@ agentFullAccess 是会话级设置（SessionSettings.agentFullAccess），生效
 
 ### 6.5 review 提示中的可信度
 
-审批卡片中的 explanation 由**模型自己**生成，是模型对自己请求执行的命令做自我说明。因此它不构成独立的安全判定来源，只给用户提供上下文；是否暂停仍由代码中的白名单和 AI eligibility 规则决定，解释生成失败也不会跳过审批，详见 `command-explanation.ts`。
+审批卡片中的 explanation 由**模型自己**生成，是模型对自己请求执行的命令做自我说明。它为用户提供上下文；是否暂停由代码中的白名单和 AI eligibility 规则决定，解释生成失败也不会跳过审批，详见 `command-explanation.ts`。
 
-**依据**：[user-exec-whitelist.ts全文](../../chatbox/src/renderer/packages/user-exec-whitelist.ts)、[user-exec-ai-policy.ts全文](../../chatbox/src/renderer/packages/user-exec-ai-policy.ts)、[user-exec-approval.ts全文](../../chatbox/src/renderer/packages/user-exec-approval.ts)、[app-action-approval.ts全文](../../chatbox/src/renderer/packages/app-action-approval.ts)、[filesystem.ts:220-241,403-533](../../chatbox/src/renderer/packages/model-calls/toolsets/filesystem.ts)、[tools-builder.ts:485-591](../../chatbox/src/renderer/stores/session/tools-builder.ts)、[GenerationService.ts](../../chatbox/packages/chatbox-core/src/generation/GenerationService.ts)
+**依据**：[user-exec-whitelist.ts全文](../../chatbox/src/renderer/packages/user-exec-whitelist.ts)、[user-exec-ai-policy.ts全文](../../chatbox/src/renderer/packages/user-exec-ai-policy.ts)、[user-exec-approval.ts全文](../../chatbox/src/renderer/packages/user-exec-approval.ts)、[app-action-approval.ts全文](../../chatbox/src/renderer/packages/app-action-approval.ts)、[filesystem.ts:220-241,403-533](../../chatbox/src/renderer/packages/model-calls/toolsets/filesystem.ts)、[tools-builder.ts:490-596](../../chatbox/src/renderer/stores/session/tools-builder.ts)、[GenerationService.ts](../../chatbox/packages/chatbox-core/src/generation/GenerationService.ts)
 
 ---
 
@@ -395,7 +381,7 @@ MCP 工具的错误另走一层包装，结构为 `{isError: true, content: [{ty
 
 ### 8.4 外部来源结果的信任标注与内容检测
 
-- **Skill 正文**：加载 `load_skill` 时，Skill 正文（由 GitHub 仓库、市场、用户或模型自己生成的第三方自然语言指令）被原样回注给模型，既没有内容过滤，也没有“以下内容不可信”一类框定文本。第 11 节的后台任务通知则显式附带了 untrusted data 声明，两类第三方内容在信任标注上存在已确认的差异。见 `src/renderer/stores/session/tools-builder.ts:156-173`。
+- **Skill 正文**：加载 `load_skill` 时，Skill 正文（由 GitHub 仓库、市场、用户或模型自己生成的第三方自然语言指令）被原样回注给模型，既没有内容过滤，也没有“以下内容不可信”一类框定文本。第 11 节的后台任务通知则显式附带了 untrusted data 声明，两类第三方内容在信任标注上存在已确认的差异。见 `src/renderer/stores/session/tools-builder.ts:160-177`。
 - **网页与知识库检索结果**：`web_search`、`parse_link` 与知识库检索返回的外部内容同样原样拼进模型上下文，本次未发现针对结果内容的注入检测或转义处理。
 - **MCP 工具结果**：内容由第三方 MCP server 决定，本次同样未发现注入检测层。
 
@@ -409,6 +395,7 @@ MCP 工具的错误另走一层包装，结构为 `{isError: true, content: [{ty
 
 | 工具名 | 用途 | 执行位置 | 是否需审批 | 风险点 |
 | --- | --- | --- | --- | --- |
+| `search_conversation_history` | 当前会话历史关键词查询 | renderer 调用会话搜索服务 | 无 | 设置需开启，最多五条消息片段 |
 | `web_search` | 网页搜索 | renderer（`webSearchExecutor`→远程 API） | 无 | 外部网络请求；结果 URL 经 `sanitize-url`（渲染层） |
 | `parse_link` | 抓取指定 URL 正文 | renderer（`remote.parseUserLinkPro/Free` 或第三方 provider） | 无 | SSRF 面：URL 完全由模型/用户提供，无域名白名单校验 |
 | `knowledge_base` | 按命令检索、读取分块或列举知识库文件 | renderer→知识库 controller | 无 | 以会话绑定的知识库 ID 为范围，见 1.2 |
@@ -438,6 +425,8 @@ MCP 工具的错误另走一层包装，结构为 `{isError: true, content: [{ty
 
 ---
 
+网页工具新增 DeepSeek 官方搜索与页面提取。配置复用 DeepSeek 模型渠道的 API Key，搜索和读页各有适配器入口；读页沿用 `parse_link` 的工具结果契约。见 `src/renderer/packages/web-search/deepseek.ts:18-47`。
+
 ## 10. 扩展机制
 
 ### 10.1 MCP
@@ -457,11 +446,13 @@ MCP 工具的错误另走一层包装，结构为 `{isError: true, content: [{ty
 
 **执行边界**：stdio MCP server 是 main 进程的子进程，与 Chatbox 应用进程同一 OS 用户权限；HTTP/SSE MCP server 是远程服务，Chatbox 不对其请求内容做额外脱敏或速率限制。两类 server 暴露的工具都在 `getAvailableTools()` 中无逐次确认地进入 `ToolSet`（见 1.4 节），工具的 `execute()` 直接转发给 MCP server 实现，行为取决于该 server 自身。
 
+会话历史搜索是单独的模型工具 `search_conversation_history`：设置明确开启且模型支持工具时注册，移动 Work Mode 有对应装配入口。搜索限定当前会话，要求空白分隔的词都命中同一条用户或助手消息，排除本轮用户输入、后台任务与长期记忆；最多返回五条消息 ID 和片段。见 `src/renderer/packages/model-calls/toolsets/conversation-history-search.ts:6-47`。
+
 ### 10.2 图像读取与持久记忆
 
 `view_image` 把图片文件转换为模型可见的真实图像内容，而不是只返回路径文本；支持工具结果图片的模型直接接收 image part，不支持时通过后续 user 消息注入，并对单次传输和历史保留数量设限。入口见 `src/renderer/packages/model-calls/toolsets/view-image.ts:302-488`。
 
-持久记忆工具为 `save_memory` 与 `delete_memory`。它们在模型支持工具且相应记忆开关开启时可在 Chat/Work 两种模式注册；Copilot 启用独立记忆后改写自己的 scope，不再使用全局记忆。写入只影响未来会话，当前会话继续使用冻结快照。实现见 `src/renderer/packages/model-calls/toolsets/agent-memory.ts:16-93` 与 `src/renderer/stores/session/tools-builder.ts:594-609`。
+持久记忆工具为 `save_memory` 与 `delete_memory`。它们在模型支持工具且相应记忆开关开启时可在 Chat/Work 两种模式注册；Copilot 启用独立记忆后改写自己的 scope，不再使用全局记忆。写入只影响未来会话，当前会话继续使用冻结快照。实现见 `src/renderer/packages/model-calls/toolsets/agent-memory.ts:16-93` 与 `src/renderer/stores/session/tools-builder.ts:599-614`。
 
 `run_command` 是 v2 当前命令工具。macOS/Linux 在沙箱可用且不是 Full Access 时先执行 sandbox call；模型只有在一次真实失败后，携带相同命令、工作目录、shell 与 justification 才能请求宿主重试，harness 内部验证一次性 retry reference。Windows 或无沙箱平台直接进入会话审批策略。输出正文压到约 12000 字符，完整长输出另给 capture 文件路径。`src/renderer/packages/model-calls/toolsets/run-command.ts:103-117,136-185,240-357`。
 
@@ -494,11 +485,11 @@ MCP 工具的错误另走一层包装，结构为 `{isError: true, content: [{ty
 - 大小上限 50MB；
 - `isValidSkillName`：校验命名。
 
-`SKILL.md` 正文内容的语义或危险指令不在校验范围内。安装完成后，`tools-builder.ts:457-463` 会把新 skill 名加入 `enabledSkillNames` 并**自动启用**，无需用户二次确认"是否启用这个 skill"。
+`SKILL.md` 正文内容的语义或危险指令不在校验范围内。安装完成后，`tools-builder.ts:462-468` 会把新 skill 名加入 `enabledSkillNames` 并**自动启用**，无需用户二次确认"是否启用这个 skill"。
 
 **GitHub 安装**：GitHub 与市场两条安装路径共用 `github-fetcher.ts`（其网络请求实现本次未深入读取）。该路径解析 `github.com/owner/repo` 形式 URL，下载指定路径的文件到临时目录后原子重命名到目标目录，同时记录 `treeSha`/`commitHash` 供后续检查更新比对。
 
-**依据**：[ipc-stdio-transport.ts(main)全文](../../chatbox/src/main/mcp/ipc-stdio-transport.ts)、[mcp/controller.ts:1-71,120-245](../../chatbox/src/renderer/packages/mcp/controller.ts)、[mcp/builtin.ts全文](../../chatbox/src/renderer/packages/mcp/builtin.ts)、[mcp_bootstrap.ts全文](../../chatbox/src/renderer/setup/mcp_bootstrap.ts)、[shared/types/mcp.ts全文](../../chatbox/src/shared/types/mcp.ts)、[skills/ipc-handlers.ts:27-66,110-145](../../chatbox/src/main/skills/ipc-handlers.ts)、[skills/discovery.ts全文](../../chatbox/src/main/skills/discovery.ts)、[skills/validation.ts全文](../../chatbox/src/main/skills/validation.ts)、[skills/installer.ts:365-438](../../chatbox/src/main/skills/installer.ts)、[skills/builtin-sync.ts:1-80](../../chatbox/src/main/skills/builtin-sync.ts)、[tools-builder.ts:415-483](../../chatbox/src/renderer/stores/session/tools-builder.ts)
+**依据**：[ipc-stdio-transport.ts(main)全文](../../chatbox/src/main/mcp/ipc-stdio-transport.ts)、[mcp/controller.ts:1-71,120-245](../../chatbox/src/renderer/packages/mcp/controller.ts)、[mcp/builtin.ts全文](../../chatbox/src/renderer/packages/mcp/builtin.ts)、[mcp_bootstrap.ts全文](../../chatbox/src/renderer/setup/mcp_bootstrap.ts)、[shared/types/mcp.ts全文](../../chatbox/src/shared/types/mcp.ts)、[skills/ipc-handlers.ts:27-66,110-145](../../chatbox/src/main/skills/ipc-handlers.ts)、[skills/discovery.ts全文](../../chatbox/src/main/skills/discovery.ts)、[skills/validation.ts全文](../../chatbox/src/main/skills/validation.ts)、[skills/installer.ts:365-438](../../chatbox/src/main/skills/installer.ts)、[skills/builtin-sync.ts:1-80](../../chatbox/src/main/skills/builtin-sync.ts)、[tools-builder.ts:420-488](../../chatbox/src/renderer/stores/session/tools-builder.ts)
 
 ---
 

@@ -1,12 +1,12 @@
-# DeepSeek Harness Chat 概览
+# DeepSeek-Harness Chat 调查笔记
 
 > 调查对象：`https://github.com/deepseek-ai/deepseek-harness`（重点 `packages/core/agent-loop`、`packages/core/agent`、`packages/core/tools`、`packages/core/session`、`docs/architecture.md`、`docs/agent-lifecycle.md`、`docs/subsystems/core.md`）
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`8bd073392eef6f54e921a093b95076248eb08cbb`（分支：`master`）
+> 代码快照：`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`（分支：`master`）
 >
-> 调查方式：只读静态源码阅读，并以官方文档（architecture.md 的 turn flow 与 session log 两节、agent-lifecycle.md 时序图、subsystems/core.md 的 the-agent-handle 一节）交叉核对；未运行交互会话
+> 调查方式：按快照差异复核 Agent Loop、队列认领、取消与中断恢复，并核对 headless 恢复入口；未运行交互会话
 >
 > 调查范围：agent loop 的 turn/step 生命周期与事件流、事件域划分、inbox 与唤醒、取消与错误恢复、guard 与交互插件对循环的影响、工具执行器边界、headless 运行模式、与 pi 的关系；排除 GUI 与 SDK/ACP 传输细节、会话持久化后端实现、系统提示词与工具流水线的完整机制
 >
@@ -54,7 +54,7 @@ DeepSeek Harness（dsh）是构建在 vendored Cordis 插件框架上的 agent h
   -> 驱动收敛 idle -> agent/status idle；调用方读 session/event 或 flush
 ```
 
-关键交接点：输入进入 inbox 时 durable 事件先于任何 live 派生提交；驱动在 turn 打开后于 preStep 阶段完成 claim，并重新组装提示词与工具 schema；请求配置每步经 `agent/request` 重新决定，这是模型路由可插拔的落点。系统提示词以 `system/message` 表面节点协调（空文本清除、可路由追加、其余路由归并到首节点）。
+关键交接点：输入进入 inbox 时 durable 事件先于任何 live 派生提交；驱动在 turn 打开后于 preStep 阶段完成 claim，并重新组装提示词与工具 schema；请求配置每步经 `agent/request` 重新决定，这是模型路由可插拔的落点。已提交的系统指令与请求参数分别记在会话表面和请求头。指令如何增量生效见[对话请求与上下文](../对话请求与上下文/DeepSeek-Harness-对话请求与上下文调查笔记.md)。
 
 ## 核心对象与状态权威
 
@@ -102,7 +102,7 @@ step/start -> system/message（按需协调）-> user/message（进入批次）
 
 ## inbox 与唤醒
 
-inbox 的每个变更都先落一条 `agent/inbox/spliced`（标准化 splice 坐标，durable），再更新投影；两个 pending 列表内消息 id 全局唯一。`claim(target, turn)` 以纯删除 splice 取出全部 next-step 输入，turn 边界再加一条 next-turn 消息（`inbox.ts:108`）。由于 inbox 是纯投影，重启后的 Session 也能直接重建待办输入，无需 live Agent。
+每次队列变更先追加 `agent/inbox/spliced`，再由投影更新两条队列。认领一次取出全部 next-step 输入，在回合边界另带一条 next-turn 消息。认领与最终消费分开：纯删除先生成待确认认领，等 `step/start` 才结清，因此已排队、已认领和已进入执行可分别从日志恢复。见 `packages/core/agent-loop/src/inbox.ts:59-117,201-225`。
 
 三种投递预设（`agent.ts:179` 起的 followup/steer/inject）只组合两个维度：投递目标与是否唤醒。
 
@@ -114,9 +114,11 @@ inbox 的每个变更都先落一条 `agent/inbox/spliced`（标准化 splice �
 
 唤醒机制（`agent.ts:230`）：idle 时直接开 driver；maintenance 或已 abort 的活动把唤醒暂存，收敛后再放行；disposed 取消不暂存。取消之后到达的唤醒输入被改投 next-turn。idle 时即使消息随后被清掉，唤醒也照样开一个 turn 边界（出现 transient 的 idle→running→idle 状态对）。
 
+**认领恢复。** pre-step 在真正进入 step 前抛错时，循环先将尚未消费的认领放回 next-turn 队首，再关闭回合；若用户已清空队列，则取消这次回填。进程中断留下的认领由恢复产生的 `turn/end` 转入中断投影，创建恢复态 Agent 时重新入队并跳过重复 ID。进入 step 以后的消息由日志历史接续；继承前缀的 fork 只保留原队列，清除来源尚未开始的认领。见 `packages/core/agent-loop/src/agent.ts:385-410`、同目录 `inbox.ts:93-117,154-195` 与 `index.ts:625`。
+
 ## 取消与错误恢复
 
-`cancel()` 除非 `keepInbox`，先清空两条 pending 列表（记 canceled splice）再 abort 当前活动的信号（`agent.ts:191`）。取消原因只存在于 AbortSignal.reason 里，turn/end 只保留粗粒度 aborted；想记录"谁"需要独立 durable 事件。
+`cancel()` 除非 `keepInbox`，先清空两条 pending 列表（记 canceled splice）再 abort 当前活动的信号（`agent.ts:191`）。中止信号携带回合取消原因，关闭回合时写入 `turn/end`，原因可区分用户、父级、hook 或卸载；旧日志另有兼容值（`packages/core/session/src/types.ts:178-196`）。
 
 错误路径分三段。驱动把每步失败结构化：`LlmError` 保留事实，其余拍平为 UNKNOWN 文本，随后记 turn/end error；agent/error 在 live 边界报告一次后由 driver 兜底。模型请求失败走 agent/request-error waterfall：监听者返回 retry 时 step 内原地重试，`dsh-llm-retry` 与 `dsh-compaction-basic` 是现成消费者。取消中断的工具调用由执行器收口：已启动的排干并提交结果，未启动的补合成 call/result 错误对，保证重放自洽。取消前已流出的文本不会丢失，而是以 `interrupted: true` 的 `assistant/message` 提交。
 
@@ -144,9 +146,11 @@ inbox 的每个变更都先落一条 `agent/inbox/spliced`（标准化 splice �
 
 `dsh --profile headless "task"` 由 dsh-headless bundle 实现：不挂 Host/HTTP/browser，headless-runner 插件创建 agent、投递任务文本、等待静止、flush 落盘后从事件日志折叠出最后一个非空 assistant 文本打印到 stdout；`--json` 输出 machine-readable 事件流，`--session-id` 用于续跑同一会话。turn/end 为 completed 时退出 0，aborted 或 error 退出 1 并把原因写到 stderr。agent-spine-demo 是组成这套脊柱的最小参考 bundle：会话、提示词、工具注册表、agent 注册表、agent-loop 与 invariants，外加可选的 jobs/goals/skills/bash 子装配。
 
+通过 `--session-id` 续跑前，runner 会检查该身份已存在，排除子代理、工作目录不一致及当前 headless 未装配的 preset。preset 读取的是当前投影值，可覆盖创建时的 header（`packages/bundle/headless/src/index.ts:177-208,234-266`）。
+
 ## 与 pi 的关系
 
-在 agent-loop 与 agent 两个核心包中未找到对 earendil-works/pi 的任何引用：对 `packages/` 下全部 `*.ts` 搜索 earendil 字样与来自 pi 的导入，唯一命中是 `packages/llm/llm-pi-ai`。该包把 `@earendil-works/pi-ai` 的模型目录与流式能力适配为 dsh 的 LLM provider seam 之一（强制 SDK 重试为 0，重试预算归 dsh-llm-retry）。因此 dsh 与 pi 的关联只在 LLM 适配器层；agent loop 是 dsh 自己的设计，与 pi 的 loop 无继承证据。概念上"steer 运行中输入、循环直到停止"与 pi 相似，但这是无证据的横向印象，不构成继承结论。
+在 `packages/core` 的 TypeScript 路径检索 `@earendil-works`，本次未找到直接导入。对话循环在 Core 内实现，通过 LLM 契约接入包括 pi-ai 在内的适配器；依赖版本和持有的职责见 [LLM 渠道管理](../LLM渠道管理/DeepSeek-Harness-LLM渠道管理调查笔记.md)。
 
 ## 专项导航
 
@@ -197,3 +201,5 @@ inbox 的每个变更都先落一条 `agent/inbox/spliced`（标准化 splice �
 - `packages/guard/repeat-tool-reminder/src/index.ts`、`packages/guard/timeout-policy/src/index.ts`
 - `packages/bundle/headless/src/{index,json-stream}.ts`：headless 一键运行与 JSON 事件流
 - 文档：`docs/architecture.md`（turn flow、session log）、`docs/agent-lifecycle.md`（时序图）、`docs/subsystems/core.md`（the-agent-handle）、`docs/subsystems/session.md`（事件词汇与派生规则）、`docs/tool-execution-pipeline.md`
+
+返回[已调查能力汇总](../已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md#agent-运行时与外部协作)。

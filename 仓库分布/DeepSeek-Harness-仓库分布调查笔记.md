@@ -2,241 +2,87 @@
 
 > 调查对象：`https://github.com/deepseek-ai/deepseek-harness`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`8bd073392eef6f54e921a093b95076248eb08cbb`（分支：`master`）
+> 代码快照：`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`（分支：`master`）
 >
-> 调查方式：在当前 HEAD 上用 `git ls-tree -r` 枚举全部跟踪文件、用 `git grep -c ""` 按扩展名累计行数，直接统计文件数与行数；再核对根 `package.json`、`pnpm-workspace.yaml`、`packages/README.md`、`vendor/README.md`、`apps/` 与 CI 工作流清单。未运行构建与测试
+> 调查方式：用本类目统一统计脚本统计干净工作树中的 Git 跟踪文件，对照上一调查快照的目录差异、工作区清单、产品入口与发布配置；未运行构建和测试
 >
-> 调查范围：覆盖模块、语言、文档、测试、跨平台与工程配套分布；排除运行时行为、性能与构建产物；仓库为浅克隆，历史长度受克隆边界影响
+> 调查范围：模块、语言、文档、测试、平台与工程组织；历史指标受浅克隆范围限制
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-当前快照：Git 跟踪文件 20,531 个；可识别源码 7,712 文件、1,595,947 行；文档 5,237 文件、460,605 行；按 tests 目录与 spec/test 命名识别的测试代码 4,338 个，另有 1,999 个快照与夹具文件（其中顶层 `snapshots/` 目录 1,943 个）。统计口径是当前提交的 Git 跟踪文件，行数由逐文件 grep 计数求和，未计入二进制文件。
-
 ## 结论摘要
 
-DeepSeek Harness 是 DeepSeek AI 官方的开源 agent harness，以“一切皆插件”为架构主张。仓库仍是 TypeScript monorepo，产品面已扩到 CLI、Web、Electron 桌面端、Python SDK、ACP/SDK profiles 与实验性浏览器/桌面自动化 worker；包组 53 个，`packages/` 下 11,048 个文件、`apps/` 1,559 个、`.agents/` 4,068 个。与 2026-09 快照相比，仓库规模接近翻倍，主要增量来自实验能力组、桌面端装配、模板快照回放语料与测试代码。
+DeepSeek-Harness 是以 Cordis 插件装配为主的 TypeScript monorepo。源码量集中在客户端和实验插件；CLI、Web、Electron 桌面、Python 及 TypeScript SDK 均消费同一宿主体系。工作区新增 `vendor/im/*` 成员模式，IM 适配与消息元素层作为一组有独立清单的源码包维护。
 
-横向比较字段：
-
-| 字段 | 数值 |
+| 横向字段 | 当前快照 |
 | --- | --- |
-| 仓库形态 | TypeScript monorepo（插件集合，另含 Swift/C/C++/Python 原生与 SDK 层） |
-| workspace/构建 | pnpm 11.28.5 workspace，7 个成员层级；`scripts/build.ts` 统一构建/检查图，tsc -b 分 host/client 两面 + tsdown 打包；vitest 9 个配置 |
-| Git 跟踪文件 | 20,531 |
-| 源码文件 / 行 | 7,712 / 1,595,947 |
-| 主要语言 | TypeScript/TSX 约占源码行 94%；CSS、Python、Swift、Shell、C/C++ 为局部层 |
-| 主要模块 | 53 个 package group；`core` 是 API 脊柱，`api`/`host`/`client` 构成 Web 面，另有 session、llm、experimental、bundle 等 |
-| 文档文件数/集中位置 | 5,237 / 460,605 行；`.agents/notes`（4,022 文件）、`docs/` 与各包 README 为主要集中区 |
-| 测试 | 4,338 个测试代码文件，1,999 个快照/夹具文件；测试源码行未重算 |
-| 产品平台 | 本地优先 agent harness：CLI + Web GUI + Electron 桌面端 + 本地 Host + SDK/ACP |
-| 平台代码组织 | 按平台拆 provider 包（sandbox、shell、terminal、native/system 等），非条件编译目录 |
-| 生成/第三方代码影响 | Cordis 家族 9 个包位于 `vendor/`；pi-ai 以 npm 依赖 `^1.3.0` 消费，未 vendored |
+| 产品版本 | 0.2.3-alpha.4（根 `package.json`） |
+| 仓库形态 | pnpm 11.28.5 workspace；8 条成员路径或匹配模式；`packages/` 下 56 个一级组目录 |
+| Git 跟踪文件 | 25,279 |
+| 源码文件 / 物理行 | 9,885 / 2,078,694 |
+| 主语言 | TypeScript / TSX：1,944,211 行，约 93.5% |
+| 文档文件 / 物理行 | 6,168 / 540,577 |
+| 测试模式命中文件 / 测试源码行 | 5,593 / 1,169,926 |
+| 独立回放语料目录 | `snapshots/`：2,335 个跟踪文件 |
+| 平台 | CLI、本地 Host、Web、Electron、TypeScript / Python SDK、ACP |
 
-产品 API 脊柱集中在 `packages/core`；其余能力按 Service Definition / Provider / Consumer 向外扩展。`packages/client` 现有 60 个 `ui-*` 包与 12 个非 UI 包（connection、web、modules、store 等），浏览器对象服务已迁入 `packages/api/*-controller` 的 Client face。中英双语 README、Agent Notes、生成参考页、Web e2e、`snapshots/` 回放语料与 scripts 门禁都在当前树中持续存在。
+跟踪文件数由上一快照的 20,531 增至 25,279，增加 4,748（23.1%）。本文源码、文档和测试均使用统一脚本；旧笔记采用 grep 与自定义分类，测试数尤其受夹具与命名模式差异影响，增长对比仅列同口径的跟踪文件总数。当前浅克隆可见 first-parent 提交 2,259 条，脚本报告的可见日期区间为 2026-08-13 至 2026-12-05。
 
-框架层对两套外部框架的持有方式不同：Cordis 全家被 vendored 进 `vendor/`（9 个包、本地修改清单 V1–V27），Pi 家族的 `@earendil-works/pi-ai` 则以 npm 依赖被消费，另有 `@earendil-works/pi-telemetry`。适配包 `llm-pi-ai` 与 `dsh-llm-deepseek` 构成同一 LLM 缝隙的 twin 双实现，详见第 1 节 llm 组。
+## 统计口径与模块分布
 
-## 统计口径与仓库形态
+[`统计仓库.ps1`](统计仓库.ps1) 以 `git ls-files` 取样，按扩展名识别源文件和文档，按目录与文件名识别测试。行数包含空行和注释；目录源码行数也包含其中的测试、生成源码和 vendored 源码。快照、夹具和期望输出按各自文件类型分布，只有匹配测试规则的文件进入测试计数。
 
-统计只覆盖当前提交的 Git 跟踪文件。源码按常见程序语言扩展名识别，文档按 md/mdx/rst/adoc/asciidoc/txt 识别，测试按 tests 目录与 `*.spec.*`/`*.test.*` 命名识别。文件数可精确复算；行数来自 `git grep -c ""` 求和，跳过了被判定为二进制的文件，因此与文本编辑器行数可能有极小差异。
+| 目录 | 跟踪文件 | 源码行 | 职责 |
+| --- | ---: | ---: | --- |
+| `packages/` | 13,803 | 1,686,079 | 插件与运行时系统主体 |
+| `apps/` | 1,844 | 191,495 | CLI、Web、桌面装配与发布工具 |
+| `scripts/` | 529 | 106,646 | 构建、发布、文档和仓库维护 |
+| `vendor/` | 375 | 53,534 | Cordis 家族与 IM 包 |
+| `python/` | 70 | 9,141 | Python SDK、发布及运行时依赖清单 |
+| `native/` | 79 | 3,003 | 原生系统组件与平台构建 |
+| `snapshots/` | 2,335 | 7,289 | 会话、SDK 和 Web 回放语料 |
+| `.agents/` | 4,447 | 1,110 | 技术记录、技能和开发辅助 |
+| `docs/` | 1,555 | 0 | 文档正文、升级条目和配套源文件 |
 
-工作区范围与构建流程由根目录配置确定。根 `package.json` 声明 workspace 并登记 246 条脚本，这些脚本集中在 scripts 段（`package.json:1-300`）；工作区成员由 `pnpm-workspace.yaml` 扩为七个层级：
+`packages/` 约占全仓 81.1% 的源码行。其中客户端 483,960 行，负责 UI 插件、连接和浏览器服务；实验组 441,724 行，承载可独立组合的产品能力。核心循环和公共接口集中在 Core（58,761 行）；API（74,103 行）暴露 Host 与客户端控制面，会话组（68,514 行）维护持久化与投影，LLM 组（46,732 行）负责路由、适配和流式契约。实现装配关系见 `packages/README.md` 与 `packages/bundle/base/cordis.patch.yml`；目录只是统计单位，各组内有多个独立包。
 
-- `vendor/*`
-- `packages/*/*`
-- `native/system` 及其 `packages/*`
-- `apps/*`
-- `benchmarks`
-- `website`
-- `python/sdk-runtime`
+## 语言、生成与第三方代码
 
-构建入口是 `scripts/build.ts`，按 `--scope` 分 artifacts、check、typecheck 三条流程，并调用 `compile-referenced-projects.ts` 生成 Typert 声明、驱动 tsc 工程引用。host 与 client 两个编译面分别由 `tsconfig.host.json`、`tsconfig.client.json` 定义，产物再经 tsdown 打包。开发态 `dsh` 命令以 `node --import tsx/esm apps/cli/src/bin.ts` 直接跑源码。
+| 语言 | 文件 | 物理行 |
+| --- | ---: | ---: |
+| TypeScript / TSX | 8,865 | 1,944,211 |
+| CSS | 303 | 49,619 |
+| JavaScript | 319 | 26,589 |
+| Python | 86 | 20,046 |
+| Swift | 99 | 15,120 |
+| C++ | 30 | 7,893 |
+| C# | 48 | 6,286 |
 
-顶层目录按职责分工：
+TypeScript 横跨客户端、Host、Agent 和测试工具。Python 主要用于 SDK 及相关验证；Swift、C++、C# 等见系统能力和桌面平台集成。`vendor/` 约占全仓源码行的 2.6%，其中 `vendor/im/` 为 44,339 行。Cordis 家族和 IM 子树各有来源清单；后者也含仓库自行编写的 Telegram 适配包。
 
-- `packages/`：产品能力
-- `apps/`：CLI、Web、desktop、desktop-host 与 plugin-market-generator
-- `scripts/`：门禁和生成器
-- `vendor/`：Cordis
-- `python/`、`native/`：SDK/runtime 与原生平台层
-- `.agents/`、`docs/`：决策记录及参考文档
-- `snapshots/`：跨端回放语料
-- `benchmarks/`：私有基准包
-- `patches/`：依赖补丁
+依赖 pi-ai 通过 npm 引入，当前锁定 1.8.0 并应用本地 patch（`pnpm-workspace.yaml:patchedDependencies`）。语言汇总包含已跟踪的生成文件，例如 pi-ai 适配包内的模型目录；本次未独立统计生成源码体积。
 
-## 1. 模块分布与量级
+## 文档与测试分布
 
-顶层目录的跟踪文件数如下：
+文档数量最多的是 `.agents/`（2,976 份），其中 `.agents/notes/` 有 2,932 份；`packages/` 有 1,207 份，主要随包维护；`docs/` 有 985 份，集中在子系统、升级指南与持久化变更说明。顶层 `snapshots/` 还有 465 个识别为文档的文件，部分是回放工作区素材；双语 README 也各算一个文件。因此物理文档总数和独立主题数采用不同口径。
 
-| 目录 | 文件数 | 职责 |
-| --- | ---: | --- |
-| `packages/` | 11,048 | 产品能力包，53 个组 |
-| `.agents/` | 4,068 | Agent Notes（4,022 文件）与 23 个开发 skill |
-| `snapshots/` | 1,943 | acp/sdk/session/web 四套回放语料 |
-| `apps/` | 1,559 | CLI、Web、Electron 桌面端与装配 |
-| `docs/` | 1,015 | 双语参考文档与生成目录 |
-| `scripts/` | 456 | 门禁、生成器、发布 |
-| `vendor/` | 82 | vendored Cordis 家族 |
-| `native/` | 79 | `native/system` 原生启动器与平台包 |
-| `python/` | 70 | Python SDK 与捆绑运行时 |
-| `benchmarks/` | 48 | 仓库级基准依赖与场景 |
-| `website/` | 37 | docs 投影站 |
-| `patches/` | 12 | 依赖补丁 |
-| 根目录 | 47 | 配置与门禁中枢 |
+测试文件集中在 `packages/`（3,769 个、938,928 源码行）和 `apps/`（1,375 个、153,925 源码行）。包内以单元和 Host 集成为主，Web 应用另有浏览器端到端与性能套件。顶层 `snapshots/` 按会话、SDK 和 Web 场景组织回放；其 2,335 个跟踪文件单列，和按测试命名识别的 5,593 个文件使用不同口径。测试运行与目录职责见 `docs/testing.md`。
 
-包组清单以 `packages/README.md` 的 53 行表格为准，与 `packages/` 下 53 个组目录一一对应。组目录的归类约定有两条：
+## 跨平台与工程配套
 
-- deliverables、document、team、telemetry 各自独立成组。
-- hooks、runtime-diagnostics、webhook 的能力归入 `experimental/` 组。
+CLI 可执行入口由 `apps/cli/package.json` 登记；Web 与 Electron 使用各自的应用装配，桌面另有 `apps/desktop-host` 与发布工具 `apps/desktop-publisher`。工作区也纳入原生系统组件、文档站、benchmark 与 Python 单可执行文件的依赖根。
 
-仓库内不提供 e2b provider，相关决策记录见 `.agents/notes/implemented/simplification/2026-09-11-remove-e2b-providers.md`。
+`scripts/build.ts` 分 Host / Client 类型检查与产物构建；平台分工见 `.github/workflows/desktop-publish.yml` 及同目录的原生组件和 Python 构建工作流。平台支持仅静态确认；各系统构建、安装和发布未实测。
 
-`packages/experimental` 是规模最大的单组，含 60 余个子包，覆盖 CUA（含 macOS Swift 原生辅助程序）、browser-use 的 playwright/stagehand/chrome-devtools 后端、插件市场与 forge、liveshare、webhook、webworker、语音转写、worktree、session inspector/search、ralph 与多套 bundle。实验包的地位由该组 README 的 status 政策单独声明，与发布/安装无关。
+目录结构的两条维护线分别是可选插件组合和平台产物。客户端与实验组体量相近，但前者主要提供共同界面基础，后者按组合配置选择。供应链上同时保留跟踪源码的 vendor 包和从 npm 引入、由本地 patch 调整的依赖，统计对这些文件使用一致的扩展名口径。
 
-`packages/client` 的 60 个 `ui-*` 包承载浏览器半区，壳与对象层由同组十个非 UI 包提供：
+## 关键源码索引
 
-```
-connection  web  modules  store  locale
-resources  hmr  file-upload  shortcuts  product-analytics
-```
+- `pnpm-workspace.yaml:packages`：成员模式与包管理配置。
+- `packages/README.md`、`packages/bundle/base/cordis.patch.yml`：包分组与宿主基座装配。
+- `scripts/build.ts`、`apps/cli/package.json`：构建入口与 CLI 发布声明。
+- `vendor/README.md`、`vendor/im/README.md`：两组 vendor 来源清单。
 
-`packages/api` 的 controller 族除 Session、Workspace、Settings、Terminal 外，另有 account、job、remote-access 三族。
-
-`apps/` 下五个成员：
-
-- `cli` 提供 `dsh` bin 与 profile 启动
-- `web` 是 Vite 构建的前端入口，649 文件，其中 tests 目录 629 文件
-- `desktop` 是 Electron 壳，668 文件
-- `desktop-host` 是桌面端私有的 Node host 进程
-- `plugin-market-generator`
-
-### llm 组与 pi-ai 复用关系
-
-`packages/llm` 组以缝隙包 llm 为核心，它定义抽象服务、内容块词汇与流式装配，其余包按角色分成三类：
-
-- token-meter 与 llm-retry：缝隙的消费方
-- llm-deepseek 与 llm-pi-ai：并行注册到 `ctx.llm` 的两个 provider 适配器
-- llm-deepseek-account 与 llm-deepseek-api-key：第一方两种认证形态
-
-后者包描述仍自称是前者的 design-verification twin，即同一缝隙契约的双实现。
-
-`llm-pi-ai` 的外部运行时依赖只有 `@earendil-works/pi-ai@^1.3.0` 一个 npm 包（另有 vendored 的 schemastery），Pi 家族包未被 vendored。继承与复用发生在三个层面：路由配置直接映射 pi-ai 的 Provider、Model、ThinkingBudgets 类型；运行时用 createModels 构造 provider 并做流式转换；目录层从 `@earendil-works/pi-ai/providers/all` 读取内置 provider 与模型目录。模型询问入口对 pi-ai 目录内的路由直接以目录作答、不发网络请求，只对目录外的 OpenAI 兼容端点做在线列举。
-
-pi-ai 的配套管理分布在三处：
-
-- `pnpm-workspace.yaml` 对其传递依赖 `@google/genai` 与 `protobufjs` 显式 deny 生命周期脚本。同一文件用 `minimumReleaseAgeExclude` 把 pi-ai 与 pi-telemetry 排除在发布年龄门槛之外。
-- `pi-ai-provider-e2e.yml` 提供仅手动触发的 Azure OpenAI + Anthropic 可选 e2e。
-- twin 取舍理由记录在 Agent Note `2026-06-13-twin-llm-adapters.md`。
-
-## 2. 语言分布与运行时分工
-
-| 语言 | 文件 | 行数 | 占源码行 | 角色 |
-| --- | ---: | ---: | ---: | --- |
-| TypeScript（.ts/.tsx/.mts） | 6,987 | 1,501,310 | 94.1% | 全部产品包、scripts、测试与 Web 前端 |
-| CSS | 262 | 39,544 | 2.5% | `ui-*` 包样式 |
-| Swift | 56 | 7,407 | 0.5% | `experimental/cua-macos/native` 的 macOS 辅助程序 |
-| Python | 84 | 21,230 | 1.3% | SDK 源码、捆绑运行时与 release/校验脚本 |
-| JavaScript（mjs/cjs） | 257 | 20,459 | 1.3% | 脚本、覆盖率辅助 |
-| Shell（sh/ps1） | 37 | 3,983 | 0.2% | CI 与本地辅助 |
-| C/C++ | 13 | 1,794 | 0.1% | `native/system` 启动器与 Windows ACL ABI 探针 |
-| HTML | 16 | 220 | — | 各前端入口页 |
-
-TypeScript 独占主体。前端样式以独立 CSS 文件存在，是仅次于 TS 的源码类型。Swift 是新出现的原生层，集中在 macOS 的辅助功能自动化（CUA）驱动；C/C++ 分两处：`native/system` 的原生启动器与 `sandbox-windows-acl` 的 ABI 探针。Python 分两处：`python/` 下的 SDK 与 `sdk-runtime` 捆绑运行时，其余是发布构建脚本。
-
-运行时分工共五个：Node（引擎 `>=24.9.0`，全仓 ESM，开发态经 tsx 跑源码）承载 CLI、Host 与桌面 host 进程；浏览器（React 18.3 + Vite 6）承载 Web GUI；Electron 承载桌面壳；Python（SDK 与捆绑运行时）作为外部边界经 JSON-RPC 连接；原生层（C 启动器、C++ 探针、Swift 辅助程序）做进程隔离与系统级交互。各语言间没有共享业务代码，Python SDK、桌面壳与原生程序都是独立对外边界。
-
-## 3. 文档分布与数量
-
-当前共识别 5,237 个文档文件、460,605 行。主要集中区是 `.agents/notes`（4,022 文件）、`docs/`（1,015 文件）和各包 README；`docs/` 顶层有 23 篇英文主文档，配对 317 组 i18n 页面清单。
-
-双语继续采用“三件套”而非翻译目录：英文 Markdown、中译 `*.zh.md` 与 `.i18n.yaml` 配对清单由门禁检查。`docs/` 按 subsystems、user（guide/develop）、cookbook、cordis 教程/API、postmortem、defensive-patterns、upgrade-guide 与 persistence-changes 分区；`website/` 投影 docs 源而不复制正文。
-
-`docs/` 中还有一类生成物，由 `scripts/gen-*.ts` 从源码与配置生成，配 `verify-*` 门禁保证与代码同步，`THIRD_PARTY_NOTICES.md` 同样由生成器维护：
-
-- 生成目录（六个）：tool-catalog、config-catalog、persistence-catalog、experimental-persistence-catalog、module-graph、graph-atlas
-- 生成数据：`dependency-catalog.json`、`persistence-schema.json`
-
-`.agents/notes` 按状态分目录（implemented、archived、proposed、rejected），归档笔记冻结不可改，另有 23 个开发 skill 分布在 `.agents/skills`。
-
-## 4. 测试分布与数量
-
-按 tests 目录与 spec/test 命名识别出 4,338 个测试代码文件，另有 1,999 个快照、期望输出与夹具文件。顶层 `snapshots/` 按 acp、sdk、session、web 四套场景组织（1,943 文件），其中会话快照同时保留 `session.v2/v3/v4.jsonl` 三个格式代，用于跨格式回放。测试分布于 packages、apps、scripts、Python SDK 与原生层，覆盖单包行为、真实 API e2e、Web keyless replay、构建产物和仓库门禁。
-
-跨模块测试的主要类型如下：
-
-- `apps/web/tests`：629 个文件的 keyless 回放语料，先在 jsdom 中组装构建产物，再由 FixtureApiClient 驱动，一直跑到聊天内容的端到端验证。
-- `snapshots/` 与 profile fixtures：JSONL、JSON 与期望文本组成的 keyless 回放，对应 `test:snapshot` 档。
-- `apps/cli/tests`：覆盖 built-bin 与配置装配。
-- `native/system/test` 与 `sandbox-windows-acl`：原生层与 Windows ACL 的契约测试。
-
-真实 API e2e 在无 `DEEPSEEK_API_KEY` 的环境自跳过。仓库规范要求 packages 源码按文件 100% 覆盖率，并区分 GUI 单测、Web snapshot replay 与 SDK expected-output 表面；该声明和当前覆盖率均未运行验证。
-
-## 5. 跨平台与发布组织
-
-产品平台是本地优先的 agent harness，共有五个对外运行面：CLI（`apps/cli` 的 `dsh` 命令）、Web GUI（浏览器 React + 本地 HTTP 服务端）、Electron 桌面端（`apps/desktop` 与 `apps/desktop-host`，含自动更新与安装器脚本）、进程外 SDK（JSON-RPC 协议三包与 Python SDK）、自动化协议（ACP 服务端、MCP client 包）。没有移动端；没有云端 SaaS 组装层，api/gateway 只是本机 BFF 装配。
-
-平台差异以“同缝隙多 provider 包”组织，而非目录级条件编译：sandbox 组收敛为四个包，`sandbox-local` 内部按 Linux bwrap→Landlock、macOS Seatbelt、Windows 受限令牌分后端，Windows 写限制另由 `sandbox-windows-acl` 挂载；shell 组按实现拆 bash 与 pwsh 的 local/sandbox 变体；会话持久化第一方只保留 JSONL，SQLite 仍用于搜索索引和非会话 storage domain。
-
-操作系统专属代码可见四处：`native/system` 提供 Linux/macOS 原生启动器与按平台拆分的预构建包（linux-x64/arm64、darwin-x64/arm64）；Windows 侧有 `sandbox-windows-acl`（C++ ABI 探针与测试）、terminal 组经 node-pty 的 ConPTY 后端、JSONL 落盘经 koffi 的 MoveFileExW 写穿发布；macOS 除 Seatbelt 外还有 CUA 的 Swift 辅助程序与打包/签名工作流。
-
-CI 现有 31 个工作流，按平台与产物分线。`ci.yml` 是主干门禁，其余工作流按用途分布，常见的有：
-
-- 分支、平台与 e2e：ci-master.yml、ci-windows.yml、ci-python.yml、e2e.yml
-- 打包：macos-package.yml、windows-package.yml、macos-intel-package.yml
-- 发布与辅助：desktop-publish.yml、release*.yml、cua-helper-package.yml
-- 原生 addon：node-addon-system*.yml
-
-Windows 侧另用双线策略：一条以 Wine 跑 Node 作为阻塞门禁，一条维护 windows-native 的完整内核清单，分别由 `scripts/wine-windows-gates.sh` 与 `ci-windows.yml` 落实。
-
-当前产品版本为 `0.2.2-alpha.3`（根 `package.json` 与 apps 各包一致）。发布仍按 npm 产品/vendor、Python wheel 与原生平台资产分流；桌面端经 `desktop-publish.yml` 发布 NSIS 安装器与自动更新通道。开发工具链使用 pnpm、lefthook、oxlint、jscpd、knip/publint 等仓库级门禁。
-
-## 6. 工程配套与结构特征
-
-`scripts/`（456 文件 / 111,997 行）是工程配套的主干，按用途分三类：仓库门禁由 `run-gates.ts` 编排 check-all/ci 各档，含 `check-workspace-constraints.ts` 与 verify-* 系列验证器；生成器是 gen-* 系列，输出 docs 下目录并配 verify 命令；发布与清理包括 release 子目录、publish-npm-baseline、build-exe-for-python-sdk 与原生包构建。该目录自带大量 `.spec.ts`，意味着仓库治理逻辑本身有测试。
-
-结构特征观察（源码确认，非评价）：
-
-- 根目录 47 个文件，是配置与门禁的中枢：6 个 tsconfig（host/client/base 分面）、9 个 vitest 配置（unit、e2e、snapshot、expected、web、web-stress、web-perf、bench、shared）、三份 lint 配置、pnpm workspace 与锁文件、lefthook 钩子、Makefile 与 pytest.ini。
-- 包命名与依赖方向一致：产品包 `@deepseek-ai/dsh-<pkg>`，vendored 包 `@deepseek-ai/cordis*`；组 README 声明“扩展插件只依赖 Service Definition，不依赖具体 provider”，模块图由 `gen-module-graph` 生成并做 freshness 门禁。
-- 历史实现并存是设计内现象：`llm-deepseek`/`llm-pi-ai` 明确以 twin 双实现共存（Agent Note 记录取舍），第一方 DeepSeek 适配器又按认证形态拆出 account/api-key 两包；session-title 有 llm、首条提示等多个变体且旧变体移入 experimental。
-- 文档与代码同仓治理：Agent Notes 有状态机（implemented/archived/proposed/rejected）与归档冻结策略，skills 以文件形式随仓库版本控制。
-
-## 7. 设计取舍与已确认边界
-
-已确认的取舍（均有源码或仓内文档依据）：
-
-- 框架层“完全持有”：Cordis 以 vendored 源码形式随仓维护，不经 npm 依赖引入，manifest 钉上游 SHA、本地修改逐条登记（V1–V27，下一条为 V28），换来的代价是每次上游同步要重放修改清单；`vendor/README.md` 与 `scripts/rescope-vendor.ts` 支撑该流程，另有 `cordis-rc11-upgrade-plan.md` 记录升级计划。
-- 对比之下 pi-ai 走“消费不持有”：依赖目录、协议与模型目录交给外部包，本仓只写适配与漂移门禁，两者形成了框架层“vendor 或依赖”的对照样本。
-- 插件颗粒度取到包级：53 个组、60 个 `ui-*` 包；能力按缝隙角色拆分，依赖方向由生成模块图与约束门禁强制。
-- 实验能力集中托管：无法稳定承诺的能力（CUA、browser-use 后端、插件市场、liveshare、worktree 等）统一归入 `experimental/`，以状态政策隔离发布承诺，避免主组数量继续膨胀。
-- 双语与生成文档的自动化：i18n 三件套 + 生成目录 + freshness 门禁，使 docs 树可机械校验，但也让仓库文档计数远高于单语言仓库。
-- 仓库自验证文化：scripts 带测试、CI 工作流本身被 spec 校验、覆盖率门禁按文件 100%、发布前基线检查，治理逻辑与产品逻辑同仓同管；测试代码文件数（4,338）已接近源码文件数的一半。
-
-边界与限制（已确认）：仓库为浅克隆，历史统计受克隆边界影响；`vendor/` 的同步目标在清单中声明为外部 fork，本次未核对这些上游 URL 与清单一致性之外的演进；所有统计均为静态口径，行数只反映代码规模。
-
-## 8. 未验证事项
-
-- 未运行构建（`scripts/build.ts` 各 scope）、测试（vitest 各档）与门禁，覆盖率“按文件 100%”的声明未验证。
-- 未运行网站构建，`docs.ts` 投影行为与死链检查基于静态阅读。
-- pi-ai 1.3.0 的模型目录、流式协议与推理参数在运行时是否与适配器注释一致，未验证（专用 e2e 需真实 API key，仅手动触发）。
-- Electron 桌面端的打包、签名、自动更新与 NSIS 安装器未实际执行；发布流水线（npm、PyPI wheel、原生资产）同样未执行。
-- macOS CUA 的 Swift 辅助程序、`native/system` 启动器、Windows ACL 探针与 node-pty/ConPTY 行为只在静态层面确认，未在对应平台运行。
-- `docs/` 中 317 组 i18n 页面为文件级计数，未逐页核对内容对应关系与缺失翻译。
-- 源码行数由 `git grep -c ""` 统计，含生成代码与测试代码；未按“产品代码/测试/生成物”再拆分占比。
-
-## 9. 关键源码索引
-
-- `package.json`：workspace、246 条构建/测试/门禁/发布脚本
-- `pnpm-workspace.yaml`：七个工作区层级、依赖覆盖、允许/拒绝生命周期脚本清单
-- `vendor/README.md`：vendored 清单（上游 SHA）、本地修改日志 V1–V27、升级流程
-- `packages/README.md`：53 组职责表与依赖规则
-- `packages/experimental/README.md`：实验能力清单与 status 政策
-- `packages/llm/llm-pi-ai/package.json` 与 `src/{adapter,catalog,config,discovery}.ts`：pi-ai 依赖与适配层
-- `scripts/build.ts`、`scripts/compile-referenced-projects.ts`、`tsconfig.host.json`、`tsconfig.client.json`：双编译面构建图
-- `apps/cli/src/bin.ts`：`dsh` 源码启动入口；`apps/desktop/package.json`：Electron 桌面壳与打包脚本
-- `apps/web/src/main.ts`、`apps/web/vite.config.ts`：Web 壳构建
-- `native/system/`：原生启动器与按平台拆分的包
-- `docs/{tool,config,persistence,experimental-persistence}-catalog.md`、`docs/module-graph.md`、`docs/graph-atlas.md`：生成目录
-- `scripts/run-gates.ts`：门禁编排；`.github/workflows/ci.yml` 等 31 个工作流：CI 与发布
+返回[已调查能力汇总](../已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md#工程与基础设施摘要)。

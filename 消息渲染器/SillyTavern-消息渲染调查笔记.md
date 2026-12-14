@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-09-16
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：只读源码梳理，未修改目标仓库
 >
@@ -273,6 +273,8 @@ Markdown 处理器初始化函数创建全局 Showdown converter，开启：
 
 为保留消息自定义样式，代码在进入 DOMPurify 前把 style 标签的内容做 URL 编码、暂存到 custom-style 元素上，净化结束后再用 `@adobe/css-tools` 解析这段 CSS，还原成真实样式节点。还原时会改写 CSS 内容：
 
+CSS 解析和作用域改写结束后，序列化器还会转义可能被 HTML 当成结束标签起始的字符串，再包回样式节点。该检查位于净化后的样式恢复阶段（`public/scripts/chats.js:613-625`）。
+
 - 删除 `@import` 规则。
 - 给选择器统一加 `.mes_text ` 前缀。
 - 选择器中的 `.foo` 同步改写成 `.custom-foo`。
@@ -417,7 +419,7 @@ Translate、TTS、memory、quick reply、logprobs 等扩展依靠这些事件运
 | 文件 | 关键入口 |
 |---|---|
 | `public/script.js` | 消息模板引用 447；Markdown 转换 520；历史打印 1475；历史批量重显 1497；正文格式化 1800；格式化钩子调用 1855、1866、1948；局部消息更新 1974；媒体装配 2157；代码高亮与复制 2479；正文覆盖选择 2523；单条消息入口 2551 与装配 2618；主聊天流处理器 3481；assistant 消息写入 6583 |
-| `public/scripts/chats.js` | CSS encode/decode 536、551；DOMPurify hook 1901 |
+| `public/scripts/chats.js` | CSS encode/decode 536、551；DOMPurify hook 1903 |
 | `public/scripts/reasoning.js` | reasoning DOM 更新 254；可见内容标记（data-has-content）579 |
 | `public/index.html` | 消息 HTML 模板 7378 |
 | `src/server-main.js` | CSP 关闭 104 |

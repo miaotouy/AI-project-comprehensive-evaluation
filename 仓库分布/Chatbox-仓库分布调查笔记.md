@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：Git 跟踪文件机械统计，并复核 pnpm、Electron、Web、Capacitor 构建入口与主要目录
 >
@@ -12,34 +12,35 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-当前快照包含 2,595 个 Git 跟踪文件、2,288 个 TypeScript/JavaScript 源码文件；`docs/` 下 42 个文档文件，按测试文件名与测试目录识别出 754 个测试文件。源码行数本次未重新统计，只按文件数量级观察。
-
 ## 结论摘要
 
-Chatbox 已从根包共享 `src` 的单体形态演进为 pnpm workspace：根应用仍承载 Electron、Web 与 Capacitor 产品入口，`packages/chatbox-core` 抽取宿主无关的会话、上下文、生成和设置领域逻辑，`packages/chatbox-react` 承接 React 查询与 store 绑定。`src/renderer` 仍是最大实现区（1,159 个 TS/JS 文件），`src/shared` 379 个、`src/main` 191 个；`packages/chatbox-core` 已有 412 个 TS/JS 文件，`packages/chatbox-react` 47 个、`packages/chatbox-i18n` 5 个。原先集中在 renderer store 的责任已形成可移植边界。
+Chatbox 是 pnpm workspace。根应用用 electron-vite 构建 Electron、Web 与 Capacitor 共享的界面，Electron 安装包由 electron-builder 打包，`packages/chatbox-core` 提供宿主无关的会话、上下文、生成、设置及备份导入逻辑，`packages/chatbox-react` 提供 React 查询与状态绑定。渲染层仍是最大的实现区，占全仓源码物理行的 51.2%；core 约占 18.8%。
 
 ## 统计与模块分布
 
-| 指标 | 数量 |
-| --- | ---: |
-| Git 跟踪文件 | 2,595 |
-| TypeScript/JavaScript 源码 | 2,288 文件（ts 1,824、tsx 419、mjs 23、js 11、cjs 11） |
-| 文档（`docs/`） | 42 文件 |
-| 测试文件 | 754 |
+以同类工具 `统计仓库.ps1` 扫描该快照的 Git 跟踪文件；源码及测试行数均为含空行与注释的物理行。测试文件按照路径与文件名识别，含少量夹具。源码包含测试、生成代码，语言仅按文件扩展名识别。
 
-| 区域 | 文件数 |
+| 指标 | 量级 |
 | --- | ---: |
-| `src/renderer` | 1,159 个 TS/JS 文件 |
-| `src/shared` | 379 个 TS/JS 文件 |
-| `src/main` | 191 个 TS/JS 文件 |
-| `packages/chatbox-core` / `chatbox-react` / `chatbox-i18n` | 412 / 47 / 5 个 TS/JS 文件 |
-| `docs/` | 42 个文档文件 |
+| Git 跟踪文件 | 2,710 |
+| 源码 | 2,409 文件 / 426,958 行 |
+| TypeScript / JavaScript / CSS | 415,850 / 9,252 / 1,547 行（97.40% / 2.17% / 0.36%） |
+| 文档 | 72 文件 / 13,551 行，`docs/` 45 份 |
+| 测试 | 835 文件 / 166,935 源码行；测试文件数 / 源码文件数 34.66% |
 
-大量单元测试与实现就地放在三个 `src` 区域。
+| 区域 | 跟踪文件 | 源码行 | 测试文件 |
+| --- | ---: | ---: | ---: |
+| `src/renderer` | 1,329 | 218,580 | 402 |
+| `packages/chatbox-core` | 449 | 80,149 | 147 |
+| `src/shared` | 401 | 63,772 | 146 |
+| `src/main` | 194 | 38,039 | 76 |
+| `packages/chatbox-react` | 49 | 9,689 | 17 |
+| `test/integration` | 34 | 7,468 | 34 |
+| `packages/chatbox-i18n` | 24 | 218 | 1 |
 
 ## 语言、文档与测试
 
-源码仍以 TypeScript 为绝对主体。文档继续集中在 `docs`，其中 technical 与 product 文档分别记录实现契约和产品行为；测试除了三个 `src` 运行层和 `test/integration`，还进入两个 workspace 包，覆盖抽取后的会话服务、action gates、模式策略、上下文压缩与 React 绑定。
+TypeScript 同时覆盖三个运行层和 workspace 包。React 组件集中在 renderer；主进程处理桌面宿主和 IPC，shared 放置多端复用的类型及模型协议。统计包含生成的模型目录 `src/shared/model-registry/snapshot.generated.ts` 和头像映射 `packages/chatbox-core/src/session/provider-avatars.generated.ts`；翻译 JSON 和二进制资源只影响跟踪文件量。`docs/technical` 有 28 份文档，`docs/product` 有 4 份；测试分布以同目录单测为主，`test/integration` 集中放跨层用例。开发构建与发布配置分布在 `.erb/`、`.github/` 和根包。
 
 ## 跨平台组织与边界
 

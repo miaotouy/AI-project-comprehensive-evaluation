@@ -2,29 +2,29 @@
 
 > 汇总对象：`Hermes-Agent`（远端仓库 `https://github.com/NousResearch/hermes-agent`，产品命令 `hermes`）
 >
-> 汇总更新日期：2026-11-05
+> 汇总更新日期：2026-12-11
 >
-> 依据：Agent 工具、Agent 角色、Chat、Chat UI、LLM 渠道管理、仓库分布、会话与消息管理、主动Agent与后台任务、外部执行体与应用协作、对话导出与分享、对话请求与上下文、应用界面基础设施、消息渲染器、独特功能、生成式输出与运行时、检索增强与认知编排共 16 个类目的 Hermes-Agent 调查笔记（完整清单见文末来源笔记索引），基于代码快照 `71736c9f32597bbca9d89cede5aa136e55946b2f`（分支：`main`）
+> 依据：仓库分布、Agent 工具、主动 Agent 与后台任务、对话请求与上下文使用 `46f3e49067d81a3f868177cdbefe7e92fb6f2574`；其余 12 个类目使用 `71736c9f32597bbca9d89cede5aa136e55946b2f`，均为 main（完整清单见文末）
 >
-> 汇总方法：阅读各来源笔记的结论摘要与关键章节，按功能主题合并重复能力，保留证据状态并链接来源；定向源码复核覆盖规范桌面 owner、输入受理与重启、cron 交接恢复与投递、预览工具生产消费链，其余沿用来源证据；未运行应用与模型请求
+> 汇总方法：按功能合并来源，分列两套代码快照的证据；使用 Git 跟踪树统计与静态调用路径
 >
-> 汇总范围：上述 16 个类目的既有调查结论；仓库分布与应用界面基础设施两个工程向类目单列于"工程与基础设施摘要"小节；排除跨项目横向比较、评分与排序
+> 汇总范围：现有 16 个专题的机制与工程组织；产品结构与设计基因另行调查
 >
 > 文档定位：按项目检索已调查能力摘要，不作为横向比较或整改依据
 
 ## 项目概览
 
-Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用同一套 Python agent 核心，是一个可跨这些前端使用的个人 AI 助手；README 将其定位为 "self-improving agent"，核心卖点是内置的学习闭环。仓库是混合 monorepo：Python 核心含 run_agent、cli、gateway 与 tools 四个模块，TypeScript 前端含 Electron 桌面、Ink TUI 与 Web dashboard，两者同仓。桌面端通过 gateway ensure 附着或启动规范本地 owner，renderer 经私有端点与 WebSocket JSON-RPC 通信，关闭桌面只断开 viewer；后端 SQLite 是会话与消息的唯一真相源，各前端只是缓存投影。当前快照约 2.2 万个受版本控制文件：agent、hermes_cli、gateway 与 cron 已完成模块化拆分，单个 `hermes_state.py` 拆成约 65 个 `hermes_state_*` 模块；`plugin-catalog/` 的 SHA 固定插件清单从 99 条增长到 978 条，核心 `plugins/` 有 24 个条目，其中 computer_use 负责计算机操作，delegation 负责子代理委派，teams_pipeline 与 kanban 分别覆盖团队流水线与看板；终端后端为六个内建加插件后端。本次汇总覆盖 16 个类目，证据全部来自静态源码阅读，未运行应用、测试与真实模型请求。
+Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用 Python Agent 核心。客户端负责交互和展示，规范 Gateway 持有会话运行权威，SQLite 保存输入受理与会话记录。Agent、调度器、前端与文档同仓。来源：[对话请求与上下文](../对话请求与上下文/Hermes-Agent-对话请求与上下文调查笔记.md)、[仓库分布](../仓库分布/Hermes-Agent-仓库分布调查笔记.md)。
 
 ## 完成度速览
 
 功能摘要以“主链确认”“静态源码确认”“入口确认”和“归并已有类目”区分证据成熟度。协议契约、同一能力的新增控制面和工程统计不重复计为独立产品能力；声明不符、外部依赖、已回退实现和候选观察也不混入功能能力正文，集中在文末“已知边界与待验证事项”。
 
-**证据口径**：本汇总的“主链确认/静态源码确认”表示已在当前代码快照 `71736c9f32597bbca9d89cede5aa136e55946b2f` 复查入口、状态、执行与结果处理构成的实现路径。“未运行验证”只保留需要在目标环境观察的 UI、端到端、时序与外部依赖表现，不使实现结论失效。能力条目中的“默认关闭/依赖外部服务/依赖用户配置”等边界均来自来源笔记的明确表述。
+**2026-12-11 快照**：仓库分布、工具目录与分发、heartbeat 与 cron、规范 Gateway 的对话请求主链。以下条目以「12 月快照」标注。纯静态证据，目标环境的重连、投递和第三方服务仍待验证。
+
+**11 月快照**：其余专题条目按各篇原有证据强度记录，涵盖交互界面、会话资料、角色、渠道、输出、检索及外部协作。专项未覆盖的实现以来源笔记的范围为准。
 
 ## 功能能力摘要
-
-当前快照中，JSON-RPC 方法、请求与事件由 Python Pydantic 契约生成 TypeScript/OpenRPC；客户端重连以每会话事件序号补取缺口，桌面端以 connection + profile 路由同 ID 会话。默认上下文压缩保留 10K--25K token 的 lean tail，`execute_code` 使用会话持久内核；Provider 可从已启用的 pip entry point 发现，浏览器真实档案、加密 Vault、Connector 与终端环境后端分别受用户同意、服务端秘密边界和插件注册约束。
 
 ### 角色与上下文
 
@@ -45,7 +45,7 @@ Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用同一套 P
   - volatile：技能索引、记忆与时间戳。
 
   完整构建结果写入 `system_prompts` hash 去重表，会话行引用 model/model_config 快照。证据：静态源码阅读确认（未运行）。链接：[Agent 角色调查笔记](../Agent角色/Hermes-Agent-Agent角色配置调查笔记.md)、[对话请求与上下文调查笔记](../对话请求与上下文/Hermes-Agent-对话请求与上下文调查笔记.md)。
-- **上下文构建、预算与压缩**：`build_turn_context` 用约 30 个动作分组组装本轮上下文，覆盖恢复轮转会话、刷新 MCP 工具、恢复系统提示词、确保 DB 行、检查压缩、执行插件钩子、预取记忆、注入 sidecar 与崩溃持久化。压缩由三套机制叠加完成，没有 token 级截断原语：preflight 多 pass（至多 3 轮，要求行数减少或 token 降幅超过 5%）、idle 压缩（以墙上时间为门）、服务端 native compaction（gpt-5.6）。`prompt_cache_boundary` 注册表声明 stable 与 volatile 的缓存边界断点；轮转压缩生成新的 session_key 并连成血缘链，原地压缩在同一 ID 上软归档。证据：静态源码阅读确认（未运行）。链接：[对话请求与上下文调查笔记](../对话请求与上下文/Hermes-Agent-对话请求与上下文调查笔记.md)、[会话与消息管理调查笔记](../会话与消息管理/Hermes-Agent-会话与消息管理调查笔记.md)。
+- **上下文与预算（12 月快照）**：Agent 绑定当前会话与历史，再合并用户输入、记忆、附件及 Gateway 附注；请求前和工具回合后各有预算处理。来源：[对话请求与上下文](../对话请求与上下文/Hermes-Agent-对话请求与上下文调查笔记.md)。
 - **会话级绑定与覆盖优先级**：模型、人格与提示词的绑定粒度都在会话级，`model_override` 等字段按会话保存；模型优先级按"会话 > 渠道 > 全局"解析，运行中用 `/model` 切换会以 `model_switch` 时间线条目写入历史，且不计入 user 轮计数。证据：静态源码阅读确认（未运行）。链接：[会话与消息管理调查笔记](../会话与消息管理/Hermes-Agent-会话与消息管理调查笔记.md)、[Agent 角色调查笔记](../Agent角色/Hermes-Agent-Agent角色配置调查笔记.md)、[Chat UI 调查笔记](<../Chat UI/Hermes-Agent-ChatUI调查笔记.md>)。
 
 - **记忆与跨会话检索的三条路径**：内置 `MEMORY.md`/`USER.md` 在下一会话以冻结快照进入系统提示词；可选外部 MemoryProvider 在每轮用户消息前预取上下文并附加到该轮 API sidecar，完成回合后异步写回；`session_search` 则以 SQLite FTS5 搜索会话并返回命中锚点窗口，支持时间边界、整条 lineage 排除和无命中时的 OR 放宽提示。三者均不是统一文档知识库或固定多阶段认知编排。证据：静态源码确认（未运行）。来源：[检索增强与认知编排调查笔记](../检索增强与认知编排/Hermes-Agent-检索增强与认知编排调查笔记.md)。
@@ -53,7 +53,8 @@ Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用同一套 P
 ### 会话与消息
 
 - **状态权威与双 ID 身份**：会话与消息以 SQLite `state.db` 为唯一事实源，进程内的 UI 句柄 sid 与持久化的 `session_key` 分开保存。压缩轮转时，新会话通过 `parent_session_id` 指向父会话，父会话写入结束时间与 compression 结束原因，由此连成轮转链；跨轮转不变的稳定标识是由此派生的只读字段 `_lineage_root_id`，桌面端的 pin、路由匹配与草稿作用域都以它为键。证据：主链确认（静态）。链接：[会话与消息管理调查笔记](../会话与消息管理/Hermes-Agent-会话与消息管理调查笔记.md)、[Chat 调查笔记](../Chat/Hermes-Agent-Chat调查笔记.md)。
-- **会话生命周期与崩溃恢复**：会话行按需创建，首次真实 turn 才落库，空草稿不留痕。resume 沿压缩链跳到活 tip；close 只标记 `ended_at/end_reason`，不删数据；归档以 `archived=1` 软隐藏，硬删除没有回收站。规范网关的输入先持久受理再执行，同一身份与 payload 的重试返回原回执，payload 变更则报冲突；owner 重启会把已开始的输入置为 unknown 并暂停后续队列，legacy tui_gateway 另有一套中断标记恢复。子代理是真实会话，带 `_delegate_from` 标记，删除时沿标记级联。证据：静态源码阅读确认（未运行）。链接：[会话与消息管理调查笔记](../会话与消息管理/Hermes-Agent-会话与消息管理调查笔记.md)、[对话请求与上下文调查笔记](../对话请求与上下文/Hermes-Agent-对话请求与上下文调查笔记.md)。
+- **会话生命周期（11 月快照）**：会话按需创建，恢复沿压缩谱系找到当前记录；关闭、归档与硬删除是三类操作。来源：[会话与消息管理](../会话与消息管理/Hermes-Agent-会话与消息管理调查笔记.md)。
+- **输入与恢复（12 月快照）**：规范 Gateway 用稳定输入 ID 受理并排队。兼容桥在规范 owner 可用时可转发合格的纯文本；终态回执可附结构化结果及用量。事件缓冲不足时重新加载会话快照。来源：[对话请求与上下文](../对话请求与上下文/Hermes-Agent-对话请求与上下文调查笔记.md)。
 - **消息数据模型与持久化**：`messages` 表一行一条消息，内容字段为 role、content、tool_calls 与 reasoning，另有四个字段决定消息如何保留与回放：
 
   - `active`：软删除标记；
@@ -77,19 +78,8 @@ Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用同一套 P
 
 ### Agent 运行时与外部协作
 
-- **工具来源、注册与发现**：工具面汇总六类来源，最终都进入同一份工具定义：
-
-  - 仓库 `tools/` 目录的工具在模块导入时自动注册；
-  - `plugins/` 提供插件工具；
-  - MCP 客户端在运行时动态发现；
-  - skills 以指令文本的形式贡献工具；
-  - Agent Plugins 便携包（v1 目录包兼容层）提供打包工具；
-  - `toolsets.py` 按平台装配工具集。
-
-  注册集中在 `tools/registry.py`，各工具在模块 import 时调用 `register()`；另有四个 agent-level 工具由 `_AGENT_LOOP_TOOLS` 拦截，不进入 registry。`get_tool_definitions` 负责白名单与黑名单过滤、动态 schema override，并在进程级记录 `_last_resolved_tool_names`。tools 数组在每次 API 调用时全量发送，prompt caching 只缓存 system prompt 前缀。证据：主链确认（静态源码阅读）。链接：[Agent 工具调查笔记](../Agent工具/Hermes-Agent-Agent工具调查笔记.md)。
-- **工具执行编排与参数校验**：核心执行链沿 `run_agent.py`、`model_tools.py` 与 `tools/registry.py` 三层组织。模型回吐的 tool_calls 先按 id 去重、校验 name（近似名字会被修复），JSON 解析失败时最多重试 3 次。执行分单条、并发与分段三路，并发路径使用 DaemonThreadPoolExecutor 默认 8 线程，审批顺序由 `ConcurrentToolAuthorizationGate` 串行化。参数校验依赖 `coerce_tool_args` 与 `_normalize_json_strings_for_schema`，没有独立的 schema 强制校验器。结果回注为 tool 消息，并有三层持久化预算：per-tool、per-turn 与 preview 各有一份，超出限额时落盘并以 preview 加文件引用回填。证据：主链确认（静态源码阅读）。链接：[Agent 工具调查笔记](../Agent工具/Hermes-Agent-Agent工具调查笔记.md)。
-- **审批、持久代码内核与执行边界**：CLI 交互审批是危险命令检查的一环，YOLO 模式可绕过整个审批门；`execute_code` 按稳定会话身份复用本地或远端 Python 内核，每个 cell 重新绑定当前工具权限，子 Agent 独立，超时/中断/会话关闭销毁内核。大输出溢写到文件；本地后端仍是本机进程和临时目录，容器类后端另有资源上限。证据：主链确认（静态源码阅读）。链接：[Agent 工具调查笔记](../Agent工具/Hermes-Agent-Agent工具调查笔记.md)、[生成式输出与运行时调查笔记](../生成式输出与运行时/Hermes-Agent-生成式输出与运行时调查笔记.md)。
-- **MCP、插件、Skill 与便携包扩展**：插件由 `discover_plugins` 在加载时注册副作用，并提供五类 hooks；`resolve_pre_tool_block` 是每个工具分发点唯一的安全入口，任何错误都按 fail-closed 处理。MCP server 注册为 `mcp-<name>` 形式的 toolset，`tools/list_changed` 变化会动态触发 nuke-and-repave，trust-tier 门控分 full 与 untrusted 两档。Skill 以文本指令的形式生效，使用 Skill 不改变工具权限。Agent Plugins 便携包把其中的技能与 MCP 组件翻译进 Hermes 运行时。证据：静态源码阅读确认（未运行）。链接：[Agent 工具调查笔记](../Agent工具/Hermes-Agent-Agent工具调查笔记.md)。
+- **目录与工具执行（12 月快照）**：Python Agent 按工具集、可用性和上下文装配目录。达到阈值时，通过搜索桥延迟加载部分 schema；直接调用本会话的延迟工具也转入同一桥。调用先保存再执行，结果按调用 ID 回到模型。来源：[Agent 工具](../Agent工具/Hermes-Agent-Agent工具调查笔记.md)。
+- **代码内核与委派专题（11 月快照）**：代码内核的扩展证据见[生成式输出与运行时](../生成式输出与运行时/Hermes-Agent-生成式输出与运行时调查笔记.md)，委派证据以会话和 Chat UI 笔记为主。
 - **子代理委派与实时控制**：`delegate_task` 创建占 DB 行的子会话，子会话拥有独立的 session 与 terminal，并支持结构化输出；当前会话还能按运行代际枚举 live roster、读取有界的 transcript tail，并对子 Agent 执行 steer 或 interrupt。已经结束、来自其他会话或代际失效的子 Agent 不再暴露内容。证据：静态源码阅读确认（未运行）。链接：[Agent 工具调查笔记](../Agent工具/Hermes-Agent-Agent工具调查笔记.md)、[会话与消息管理调查笔记](../会话与消息管理/Hermes-Agent-会话与消息管理调查笔记.md)、[Chat UI 调查笔记](<../Chat UI/Hermes-Agent-ChatUI调查笔记.md>)。
 - **外部执行体与控制面（多表面）**：桌面、TUI 与 Web 复用同一套 Python Agent、profile 数据库与 lineage；常规桌面本地路径连接规范网关，legacy tui_gateway 桥保留原有控制协议，两边方法名相同，受理与恢复契约需要分别看待。`acp_adapter/` 把 Hermes 作为 ACP agent 暴露给 VS Code、Zed、JetBrains 等外部宿主。REST API gateway 提供三类接口：
 
@@ -114,10 +104,10 @@ Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用同一套 P
 - **能力三：持久记忆与用户建模**：记忆分两轨：内置的 `MEMORY.md` 与 `USER.md` 文件记忆注入 system prompt 的 volatile 段；外部后端通过 `MemoryProvider` ABC 接入，仓库内置 byterover 与 retaindb，Honcho、Mem0 等经 plugin-catalog 安装，同一时刻至多激活一个。模型写记忆可能被人审的写审批门拦下，用户执行 `/memory approve` 之后才落盘。跨会话用户建模的 dialectic 多轮推理由 Honcho 承担，本仓库只含接入链（建模质量见末尾小节）。证据：主链确认（内置）/ 入口确认（外部 provider）。链接：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)、[Agent 角色调查笔记](../Agent角色/Hermes-Agent-Agent角色配置调查笔记.md)。
 - **能力四：研究数据工具链（会话轨迹生产）**：打开 `save_trajectories` 开关（默认关闭）后，每轮会话按 ShareGPT 格式追加为 JSONL，成功与失败分别成文件；`trajectory_compressor.py` 保留首尾、只压缩中间段并替换为摘要。批量生产由 `batch_runner.py`、`mini_swe_runner.py` 与 `datagen-config-examples/` 一套配套组件承担。`hermes sessions export --format trace --upload` 把会话发布为 Hugging Face Agent Trace 数据集，默认私有并强制脱敏。证据：主链确认（保存/压缩）/ 入口确认（批量与数据集）。链接：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)、[对话导出与分享调查笔记](../对话导出与分享/Hermes-Agent-对话导出与分享调查笔记.md)。
 - **跨会话检索（session_search）**：FTS5 + 会话谱系去重 + 锚定窗口，属于闭环学习"搜索自己过去对话"的组成件，已并入学习闭环描述；同时是 `_AGENT_LOOP_TOOLS` 四个 agent-level 工具之一。证据：主链确认（静态证据）。链接：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)、[Agent 工具调查笔记](../Agent工具/Hermes-Agent-Agent工具调查笔记.md)、[会话与消息管理调查笔记](../会话与消息管理/Hermes-Agent-会话与消息管理调查笔记.md)。
-- **会话心跳（`/heartbeat`，候选能力）**：会话级重复重入指令到期且空闲时作为普通用户回合注入，忙碌时合并 tick；状态持久化在会话数据库。它与创建独立会话、执行账本和交付目标的 cron 分型不同。证据：主链确认（静态证据）。链接：[主动 Agent 与后台任务调查笔记](../主动Agent与后台任务/Hermes-Agent-主动Agent与后台任务调查笔记.md)、[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)。
+- **会话心跳（12 月快照）**：到期的 heartbeat 使用原会话的普通回合。Gateway 将同会话尚未执行的心跳合并，未开始的尝试可退回本次触发记录。来源：[主动 Agent 与后台任务](../主动Agent与后台任务/Hermes-Agent-主动Agent与后台任务调查笔记.md)。
 - **目标质量门（`/goal`，候选能力）**：目标循环每次"可能完成"时用 judge 复查，并可配置确定性命令质量门，通过后才允许目标完成；续接提示只是普通用户消息，真实用户消息可抢占。证据：主链确认（静态证据）。链接：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)。
 - **终端后端（6 类内建 + 插件后端）**：已归并到 Agent 工具类目：`tools/environments/` 下提供 local、ssh、docker、modal、daytona 与 vercel_sandbox 六种后端，Singularity 与 Apptainer 由插件提供；容器资源上限、execute_code 沙箱与容器风险豁免一并归在该类目。状态：归并已有类目。链接：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)。
-- **cron 定时任务**：profile 范围的 job、execution、输出与认领协议形成隔离日程运行；预推进后尚未取得 fire claim 的 pending_slot 可恢复一次，已认领运行避免盲目重放。headless tick 无 ready 网关时保留到期 Agent job、拒绝隐式启动 daemon。成功交付可按目标与开关镜像或播种为可继续会话，执行会话仍独立；暂停阻止新派发，取消进入 Agent/脚本路径。循环 job 若在零模型 API 调用阶段因网络/DNS 失败，可按 5/15/30 分钟有限重排；一次性任务或已可能产生副作用的失败不重跑。证据：主链确认（静态证据）。链接：[主动 Agent 与后台任务调查笔记](../主动Agent与后台任务/Hermes-Agent-主动Agent与后台任务调查笔记.md)。
+- **Cron 与 Inbox（12 月快照）**：调度器按 Profile 领取独立 fire，Agent 工作由 Gateway 执行，调度侧负责落盘和投递。Inbox 指向运行会话；首次回复可切换为普通对话策略并续用其历史。来源：[主动 Agent 与后台任务](../主动Agent与后台任务/Hermes-Agent-主动Agent与后台任务调查笔记.md)。
 - **verify-on-stop**：已归并到 Agent 工具类目（回合终止前对候选回复跑 run-recipe 检测与验证）。状态：归并已有类目。链接：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)。
 - **委派 / 子 Agent、MCP、插件体系、人格系统**：已归并到 Agent 工具与 Agent 角色类目，本汇总不重写。状态：归并已有类目。链接：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)。
 
@@ -125,17 +115,8 @@ Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用同一套 P
 
 **仓库分布**
 
-- **仓库形态与规模**：仓库是混合 monorepo，Python 侧包含 Agent、CLI、gateway 与 tools，TypeScript 侧包含桌面、Web 与 TUI，另有 skills、插件与文档站。Git 跟踪文件 13,516 个，可识别源码 9,948 个文件、共 2,739,531 行；文档 1,673 个文件；测试 5,812 个文件、共 1,381,872 源码行，约占全仓可识别源码的 50.4%。证据：Git 跟踪文件机械统计 + 源码复核（静态）。链接：[仓库分布调查笔记](../仓库分布/Hermes-Agent-仓库分布调查笔记.md)。
-- **语言与产品区域**：Python 1,899,875 行，占 69.4%；TypeScript 752,790 行，占 27.5%。产品区域集中在四个目录：
-
-  - `apps/desktop`：2,639 个文件，596,485 行；
-  - `hermes_cli`：370 个文件，187,370 行；
-  - `agent`：224 个文件，100,446 行；
-  - `tools`：257 个文件，94,028 行。
-
-  证据：静态统计。链接：[仓库分布调查笔记](../仓库分布/Hermes-Agent-仓库分布调查笔记.md)。
-- **跨平台与入口组织**：README 明确区分 Linux/macOS/WSL2、原生 Windows 与 Android/Termux 的安装方式；npm workspace 把 apps/ui-tui、web 与 tests-js 组织为独立成员；桌面壳、Web 与 TUI 是三个独立入口，共享 Agent 与 gateway 协议。证据：静态确认。链接：[仓库分布调查笔记](../仓库分布/Hermes-Agent-仓库分布调查笔记.md)。
-
+- **仓库规模（12 月快照）**：30,786 个 Git 跟踪文件，21,714 个源码文件、5,115,873 行；文档 1,602 份，测试 13,480 个文件、2,778,687 源码行。其中 Python 64.41%、TypeScript 32.16%、JavaScript 1.85%。源码行数最多的是 `tests/`，产品区域以桌面端为首。
+- **独立前端与构建（12 月快照）**：Python 运行时由 setuptools 构建；桌面、TUI、Web、共享包和工程测试在 pnpm 工作区，文档站使用独立 npm 安装。来源：[仓库分布](../仓库分布/Hermes-Agent-仓库分布调查笔记.md)。
 **应用界面基础设施**
 
 - **三套界面与共享协议**：Electron 桌面、Ink TUI、Web dashboard 三端不共享组件实现，但共享后端皮肤/通知协议和由 Python Pydantic 契约生成的 JSON-RPC TypeScript/OpenRPC 描述；共享代码集中在 `apps/shared` 连接与协议层。证据：静态源码阅读确认。链接：[应用界面基础设施调查笔记](../应用界面基础设施/Hermes-Agent-应用界面基础设施调查笔记.md)、[Chat 调查笔记](../Chat/Hermes-Agent-Chat调查笔记.md)。
@@ -149,7 +130,7 @@ Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用同一套 P
 
 - README "the only agent with a built-in learning loop" 的强度超出可验证范围，但学习闭环本体在快照中有完整实现（按实现事实记录，不背书宣传强度）。来源：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)。
 - agentskills.io 兼容为 README 声明，协议细节未核验。来源：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)。
-- Collective Wisdom V1 曾在 `a6ee31f55a` 引入，随后由 `0dcadf6f41` 明确整包回退；当前 HEAD 不含该 package、工具或 UI，因此不列为现行能力。来源：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)。
+- Collective Wisdom V1 曾在 `a6ee31f55a` 引入，随后由 `0dcadf6f41` 明确整包回退；独特功能笔记的 11 月快照记录了整包回退后的状态。来源：[独特功能调查笔记](../独特功能/Hermes-Agent-独特功能调查笔记.md)。
 
 ### 暂缓与外部依赖
 
@@ -167,7 +148,7 @@ Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用同一套 P
 - artifact 注册表对模型不可见：无列出 artifact、读取版本源码、选择版本的模型侧通道；`[Preview: …]` 协议只有消费端、无生产端；无 notebook / 画布 / 白板运行时。来源：[生成式输出与运行时调查笔记](../生成式输出与运行时/Hermes-Agent-生成式输出与运行时调查笔记.md)。
 - 检索与记忆：本仓未找到内置文档摄取、切块、Embedding 和向量库主链，也未找到召回结果自动驱动下一阶段查询的宿主协议；外部 MemoryProvider 的检索质量、索引结构、数据驻留和自动演化不在本仓已确认范围。来源：[检索增强与认知编排调查笔记](../检索增强与认知编排/Hermes-Agent-检索增强与认知编排调查笔记.md)。
 - `display_type` 参数全树 grep 零命中。来源：[对话请求与上下文调查笔记](../对话请求与上下文/Hermes-Agent-对话请求与上下文调查笔记.md)。
-- Web 端、cron/kanban/插件体系为 Chat 笔记声明的范围排除项，未纳入本次汇总。来源：[Chat 调查笔记](../Chat/Hermes-Agent-Chat调查笔记.md)。
+- Kanban 主链和外部适配器的当前运行契约仍待专项核对。Cron 的受理、执行与 Inbox 投递见[主动 Agent 与后台任务](../主动Agent与后台任务/Hermes-Agent-主动Agent与后台任务调查笔记.md)。
 
 ### 共性未验证
 
@@ -179,7 +160,7 @@ Hermes Agent 在 CLI、TUI、桌面、Web 与消息网关之间复用同一套 P
 
 ## 来源笔记索引
 
-- [Agent 工具调查笔记](../Agent工具/Hermes-Agent-Agent工具调查笔记.md)：工具来源与注册、发现与注入、执行编排与并发、审批与执行边界、结果回注、MCP/插件/Skill/子代理、Agent Plugins 便携包。
+- [Agent 工具调查笔记](../Agent工具/Hermes-Agent-Agent工具调查笔记.md)：工具目录、延迟桥的参数与权限边界、执行和回注。
 - [Agent 角色调查笔记](../Agent角色/Hermes-Agent-Agent角色配置调查笔记.md)：分层角色机制、SOUL/personalities/system prompt 拼装、模型/工具/记忆绑定、导入导出、配置 UI 与运行时可见性。
 - [Chat 调查笔记](../Chat/Hermes-Agent-Chat调查笔记.md)：跨界面端到端聊天主链、核心对象与状态权威、编辑/中断/崩溃安全、压缩触发、搜索与标题机制。
 - [Chat UI 调查笔记](<../Chat UI/Hermes-Agent-ChatUI调查笔记.md>)：桌面工作台页面结构、会话列表与搜索、Composer/草稿/附件、发送与流式反馈、消息操作与分支、状态所有权、键盘与响应式。

@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/kwaroran/Risuai`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`39f1ac1472d0ef6907ee933c4cf25182ee2aec9f`（分支：`main`）
+> 代码快照：`b50f29ab63d644626fd90c065f037d786da30056`（分支：`main`）
 >
-> 调查方式：直接阅读源码（`src/ts/storage` 持久化层、`globalApi.svelte.ts` 的保存循环、`bootstrap.ts` 加载主链、`process/index.svelte.ts` 生成入口、UI 层 Chat/DefaultChatScreen/SideChatList/ChatList、冷存储、角色与聊天导入导出、多用户同步），针对必查问题逐一核对当前 HEAD 的可执行路径；本次为静态调查，未运行应用
+> 调查方式：按目标快照差异核对变更跟踪、RISUSAVE 编解码、本地备份与 Google Drive，再对照会话数据、加载和写入主链；未运行应用
 >
 > 调查范围：会话/消息/分支/reroll/冷存储的数据模型、.bin 保存格式与事实源、加载与格式迁移、删除与恢复、导入导出边界、多窗口与多端一致性；生成请求的上下文拼装与流式事件、界面操作的具体交互流程分别进入对话请求与上下文、Chat UI 类目
 >
@@ -18,7 +18,7 @@ Risuai 的会话和消息内嵌于角色数据，主存档采用块编码并由�
 
 - 角色（含群聊）对象内嵌一个会话数组 chats，当前会话就是 chatPage 下标指向的那一项；会话的 id 是 UUID，启动时由 assignIds 统一补齐并去重（`database.svelte.ts:1817-1839`、`bootstrap.ts:645-671`）。
 - 消息是**线性数组中的扁平对象**，正文、说话角色、会话标识、时间戳、生成快照与禁用态等字段都平铺在同一条目上，`disabled` 含 'allBefore' 语义，无 swipe/版本字段（`database.svelte.ts:1848-1860`，字段定义见 1.2）。
-- 运行时与持久化的事实源都是内存中的 `DBState.db`：渲染、生成与保存都直接操作这个响应式对象；保存入口 `saveDb`（`globalApi.svelte.ts:292-486`）以快照依赖加 500ms 防抖触发，由编码器做**块级增量编码**（根块 + 每角色一块）并整库写回主存档 database/database.bin，每次保存另写一份 dbbackup 备份（保留 20 份），加载失败时按时间倒序回退；外置角色与冷数据通过存档内的引用接入。
+- 运行事实源是内存中的 `DBState.db`。保存循环按变更重编码，再整库写回主存档；默认会话随角色块保存，本地可实验性地把会话拆成独立编码块。非账户路径生成轮换快照，加载失败时按时间倒序回退（见第 2 节）。
 - 分支 = **复制整个会话对象并截断**，再在尾部插入一条 `isComment` 的 `branchedfrom` 特殊注释消息作为回链；父会话不记录子分支。分支导航视图由 `getChatBranches` 对消息内容哈希做前缀树**实时计算**，不依赖持久化元数据（`gui/branches.ts:69-93`）。
 - Reroll（重生成）是**纯内存候选机制**：候选文本挂在 `process/prereroll.ts` 按生成 ID 索引的模块级对象上，切换时原地替换最后一条消息的 `data`，候选不落盘；没有候选时则物理删除尾部 char 消息后重新生成。
 - 冷存储（Cold Storage）是自动归档机制：角色 10 天未交互或会话 10 天无新消息（且 ≥4 条）时，把消息等数据外置到 Tauri 文件/OPFS/账户远端，原地留下带 `COLDSTORAGE` 头的占位消息，打开时惰性恢复（`process/coldstorage.svelte.ts`）。
@@ -29,13 +29,13 @@ Risuai 的会话和消息内嵌于角色数据，主存档采用块编码并由�
 ```text
 bootstrap.loadData()（bootstrap.ts:55-269）
   -> Tauri: 读 AppData/database/database.bin（fetch assetUrl） / Web: forageStorage 读 'database/database.bin'
-  -> decodeRisuSave()（risuSave.ts:623-667）：按魔数头分派 4 种编码（msgpack raw/compressed/stream + RISUSAVE 块式）
+  -> decodeRisuSave()（risuSave.ts:1071-1135）：按魔数头分派 4 种编码（msgpack raw/compressed/stream + RISUSAVE 块式）
   -> setDatabase() 补默认值 -> checkNewFormat() 逐版本迁移（formatversion -> 5）
   -> assignIds() 补 chaId/chat.id -> makeColdData() 归档过期数据 -> cleanChunks() 清理孤儿资源
-  -> saveDb() 常驻循环（$effect 监听 -> 500ms 防抖 -> 块级重编码 -> 整库写回 + 备份）
+  -> saveDb() 常驻循环（$effect 监听 -> 500ms 防抖 -> 块级重编码 -> 整库写回；非账户存储保留备份）
 ```
 
-保存主链由 `saveDb()` 承担（`globalApi.svelte.ts:292-486`）：它用 `$effect` 对 `DBState.db` 建立深层依赖，快照读取除大块外的全部字段、当前角色（`selIdState` 指向的对象）的全部字段以及 chats 数组；任一可观察变化先置 changed，经 500ms 防抖后进入保存。变化只记下最近修改的一组 [chaId, chat.id]，循环里通过 encoder.set() 重编码这些块，最后把整个文件写回。会话与消息没有按条或按会话的落盘单位，任何修改的持久化路径都是块重编码加整库覆写。
+保存监听把全局设置、当前角色、当前会话以及该角色的其他会话分开。当前会话响应的流式变化进入当前会话的跟踪路径；会话列表或其他会话变更会标记该角色的整组会话。变更经 500 ms 防抖进入串行保存（`src/ts/storage/saveChangeTracking.svelte.ts:33-135`）。
 
 边界：请求如何从 `chat.message` 组装上下文、流式事件如何驱动 `message[i].data` 属于对话请求与上下文类目；消息渲染窗口、滚动与折叠交互属于消息渲染器/Chat UI 类目。本笔记只记录这些操作改变的数据对象与最终持久化结果。
 
@@ -83,16 +83,17 @@ bootstrap.loadData()（bootstrap.ts:55-269）
 
 - 每块为 `[类型字节][压缩标志][名称长度][名称][长度][数据]`，数据是 JSON 文本（可 gzip）；根块内含 `__directory` 块名清单作为**块索引**。
 - 块类型十余种，覆盖配置、角色、预设、模块、插件、插件存储与会话内 KV 等；其中决定机制边界的是四种：root（普通配置与 `__directory` 块索引的宿主）、character-with-chat（角色含全部会话）、remote（外置数据占位）、`kv:<namespace>`（保存格式内的非响应式键值块）。
-- 每个角色（含全部会话）是一个以 `chaId` 命名的块；增量保存时只重编码变化角色块与根块，再拼装整文件。
+- 默认一个角色块包含角色及全部会话。开启实验性分块后，角色块保留有序会话 ID，正文分别存入同一存档内的 `CHAT` 块。账户模式与外置角色仍走角色级路径；缺失、重复或产生名称冲突的 ID 可使相应角色回到整块编码（`src/ts/storage/risuSave.ts:434-580`）。
 - **kv 块**：`saveKV.ts` 提供不进入 `DBState` 的 JSON 键值存储，每个命名空间对应一个 `kv:<namespace>` 块，只有该命名空间发生变化时才重编码；值以 JSON 字符串保存在普通 `Map` 里，因此读取与写入都是同步的，也不产生响应式开销。容量分层上，大对象归冷存储而不是这里。
 - **remote 块**：Tauri/Node 端（`enableRemoteSaving` 开启时）角色数据不写入 bin，而写到 `remotes/<chaId>.local.bin`（Tauri AppData 或 forageStorage），bin 内只放 REMOTE 占位块；解码时按名称读回，文件缺失时尝试从 `risuSaveCache` 恢复。解码器对损坏块静默跳过，root 块损坏才抛错。
 
+解码器按角色的会话 ID 顺序重组数组。缺失的会话块补占位以保持槽位；解码到但未列入顺序表的会话，在有可匹配父角色且 ID 未占用时追加（`src/ts/storage/risuSave.ts:989-1058`）。
+
 ### 2.3 保存触发与节流
 
-- 触发：`$effect` 对 `DBState.db` 的深层快照读取建立依赖（除 characters/botPresets/modules 等大块外的所有键 + 当前角色全部字段 + `chats` 数组），任何可观察变化都在 500ms 防抖后进入保存循环（`globalApi.svelte.ts:330-404`）。
-- 周期内多次变化只保留最近一组 `[chaId, chat.id]`（`changeTracker` 只留首项，429-430），因此高频修改（流式写 `message[i].data`）只会触发一次整库保存。
-- 写入：Tauri 为 `writeFile('database/database.bin')` 与 `database/dbbackup-<ts>.bin`；web 为 `forageStorage.setItem` 同两个键。**每次保存都产生一份备份**，`getDbBackups` 保留最近 20 份并清理更旧的（`globalApi.svelte.ts:493-529`）。
-- 账户模式（`forageStorage.isAccount`）：编码时压缩、不写本地备份、保存后等待 3 秒；失败重试 4 次后弹错（474-482）。
+分块开关位于高级实验设置；切换模式时保存循环重建块缓存。分块模式按角色与会话 ID 重编码变更块，其余块复用缓存。一次保存仍组装并写回整份 `database/database.bin`（`src/ts/globalApi.svelte.ts:320-370,425-505`）。
+
+每轮先取变更集合的快照；编码或写入失败会把已取出的角色、会话与键值变更归还给跟踪器。桌面与非账户存储每轮写轮换备份并保留最近 20 份；账户写入使用压缩并有额外等待。Web 使用 localForage 的 IndexedDB 驱动时，优先仅用备份键前缀枚举与清理，失败则走通用枚举（`src/ts/globalApi.svelte.ts:457-722`）。
 
 ### 2.4 加载主链
 
@@ -172,7 +173,7 @@ bootstrap.loadData()（bootstrap.ts:55-269）
 
 ### 6.1 单窗口写入节流与流式临时状态
 
-- 保存循环本身串行：changed 置位后进入编码与写入，期间用 saving.state 挡住重入，失败重试 4 次（`globalApi.svelte.ts:406-485`）。
+- 保存循环串行等待编码和写入；失败后的变更留待后续保存（见第 2.3 节）。
 - 流式生成直接写最后一条消息的正文并置 chat.isStreaming 标记；该标记与 activeStreamingDisplayOptimizationMode 在每次启动时被强制复位，重启后不会遗留"流式中"状态（`database.svelte.ts:714-719`）。中止时已写入的半截消息留在数组内，sendChat 的中止分支只返回 false 而不删消息，最终是否保留取决于 removeIncompleteResponse 对输出文本的截断。
 
 ### 6.2 多窗口：BroadcastChannel 互斥，无合并
@@ -199,15 +200,15 @@ bootstrap.loadData()（bootstrap.ts:55-269）
 
 ### 7.2 备份与恢复
 
-- **自动备份**：每次保存都写一份 dbbackup-<ts>.bin（见 2.3），加载失败时按备份回退（2.4）；getDbBackups 既供回退枚举备份，也负责清理超龄备份。
-- **手动备份**：SaveLocalBackup 把压缩编码后的数据库、全部资产与冷存储条目打成一个 `.risudat`，可选 AES-GCM 加密；账户模式的解密密钥按时间从 `sv.risuai.xyz/cryptokey` 分发。LoadLocalBackup 反向恢复，恢复前校验冷存储条目完整性，缺失或损坏时由用户确认是否继续（`backuplocal.ts:162-169,533-536`）。
+- **自动备份**：非账户路径在更新主存档时写轮换备份，加载失败时按备份时间回退（见第 2 节）。
+- **手动备份**：本地 `.risudat` 归档包含压缩数据库、资产与冷存储，账户模式可用 AES-GCM。恢复器按文件流拆出条目，先处理资产和可确认的冷数据，解码数据库后按索引识别插件冷存储值并检查缺项，再决定是否提交数据库。确认前已有资产可能写入，单个完整条目仍需在内存组装（`src/ts/drive/backuplocal.ts:407-606`）。
 - 密码学实现为 WebCrypto AES-GCM，密钥由口令 SHA-256 派生，IV 固定 12 字节全零（`util.ts:378-426`）。
 
 ### 7.3 会话/数据库导入导出
 
 - 导出有四种形态：单会话 JSON（type 为 risuChat、版本 2，带 folders）、TXT 文本流（每段以 `--名字` 起头，后接正文）、HTML 文件与 HTML embed（会话 JSON 藏在 .idat 隐藏节点里，便于网页传播后再导回）、全部会话 JSON（risuAllChats 版本 2）。实现集中在 `characters.ts:192-521`。
 - 导入按 type/ver 区分 risuChat 与 risuAllChats 的 v1、v2，folderId 冲突时重新映射；JSONL 按 Tavern 的 name/is_user/mes 行格式转换，首行当元数据跳过；HTML 从 .idat 节点里取 JSON。导入的会话一律换新 id 后插到列表头部（`characters.ts:371-505`）。
-- 数据库整体迁移：账户同步（6.3）、Drive 云同步（`drive/`，`syncDrive` 每次保存前调用）、KEI 服务器备份（`kei/backup.ts`）属于本类目边界外的多端同步，不展开。
+- 数据库整体迁移另有账户同步（见 6.3）和 KEI 服务器备份。Google Drive 在应用数据目录中分页列文件；可重复的请求遇临时错误会退避重试，创建文件失败则退出该次上传。重跑备份时重新列出已有文件并跳过适用的已存在条目；401 进入授权失效分支（`src/ts/drive/drive.ts:140-176,558-699`）。
 
 ### 7.4 角色卡与预设格式
 
@@ -226,7 +227,7 @@ bootstrap.loadData()（bootstrap.ts:55-269）
 
 ## 9. 设计取舍与已确认边界
 
-- **整库单文件 + 块级增量**：会话与消息没有独立的持久化单位，任何操作（包括改一条消息）最终都表现为角色块重编码加整库覆写，并顺带写一份备份。这样实现简单、跨端文件容易搬移，代价是保存粒度粗；remotes 外置与 risuSaveCache 回填又拉长了加载链条。
+- **整库单文件 + 块级增量**：分块减少重复编码的范围，落盘仍为整个存档；远程角色外置和缓存回填另有加载路径。
 - **reroll 不持久化**：候选只存在内存里，重启即丢。回到旧版本有两套互斥手段，即分支与复制会话；消息内没有版本切换。
 - **分支不对称**：子会话携带一条 branchedfrom 回链注释，父会话不记录任何子列表；分支视图由内容哈希前缀树实时算出，回链关系不参与建树，注释消息的正文照样按哈希入树，因此编辑消息文本就会改变树形。多分支导航走"跳回源会话"的单向链路。
 - **多窗口不合并**：BroadcastChannel 只做互斥，后到的标签页直接整页刷新，没有字段级冲突处理；多用户实时同步按会话整对象覆盖，写前检查只有 peerSafeCheck，它只看对方是否正在生成。
@@ -236,6 +237,7 @@ bootstrap.loadData()（bootstrap.ts:55-269）
 
 ## 10. 未验证事项
 
+- 未实测分块存档与其他版本的往返、缺失会话块的恢复及 Drive 中断后的重跑。
 - 全部结论基于静态代码；未运行应用，冷存储读写、备份回退、账户迁移、WebRTC 多用户同步、多标签页竞争均未实测。
 - 多窗口写入的竞争窗口（BroadcastChannel 广播与 bin 写入之间）与"后到者刷新"时的数据丢失概率未实测。
 - 流式中止后半截消息的实际 UI 行为与下次启动后的呈现未验证（数据层保留已确认，展示与清理路径未追踪）。
@@ -246,8 +248,8 @@ bootstrap.loadData()（bootstrap.ts:55-269）
 ## 11. 关键源码索引
 
 - `src/ts/storage/database.svelte.ts`：`Database`（802-1278）；`character`（1343-1499）；`groupChat`（1510-1580）；`Chat`（1817-1839）；`Message`/`MessageGenerationInfo`/`MessagePresetInfo`（1848-1880）；`setDatabase` 默认值补全（30-722）；`getCurrentChat`/`setCurrentChat`（771-780）；`isStreaming` 启动复位（714-719）；预设 `.risup` 加密导入导出（2291-2359）
-- `src/ts/storage/risuSave.ts`：魔数与 4 种格式识别（33-36, 669-716）；`RisuSaveEncoder`（124-423，remote 块 378-422）；`RisuSaveDecoder`（425-621）；`decodeRisuSave` 兜底链（623-667）
-- `src/ts/globalApi.svelte.ts`：`saveDb` 保存循环（292-486）；`getDbBackups`（493-529）；`changeChatTo`（2410-2429）；`createChatCopyName`（2431-2441）；`foldChatToMessage`/`chatFoldedState`（2341-2408）
+- `src/ts/storage/risuSave.ts`：`RisuSaveEncoder`、`RisuSaveDecoder` 与 `attachSplitChats`，分别处理块编码、读取和会话重组。
+- `src/ts/globalApi.svelte.ts`：`saveDb`、`getDbBackups`、`changeChatTo` 与 `foldChatToMessage`。
 - `src/ts/bootstrap.ts`：`loadData`（55-269）；`checkNewFormat` 迁移（335-507）；`assignIds`（645-671）；`cleanChunks`（512-639）
 - `src/ts/process/index.svelte.ts`：`sendChat`（99-2208）；chatId 惰性补齐（256-259）；流式写 `message[i].data`（1591-1794）；续写合并（1595-1599, 1807-1834）；multiline 候选（1795-1866）；`addRerolls` 调用点（1759, 1864-1866）
 - `src/ts/process/prereroll.ts`：内存候选表（1-29）
@@ -268,5 +270,5 @@ bootstrap.loadData()（bootstrap.ts:55-269）
 - `src/ts/sync/multiuser.ts`：房间与会话整对象覆盖（60-436）
 - `src/ts/process/request/request.ts`：`multiGen` 条件（464）；`openAI/requests.ts` multiline（851-869）、`cipherChat` 置位（348）
 - `src/ts/process/mcp/risuaccess/chats.ts`：`risu-get-chat-history`（42-82）
-- `src/ts/drive/backuplocal.ts`：`.risudat` 备份与加密（22-169, 533-536）
+- `src/ts/drive/backuplocal.ts`：`SaveLocalBackup` 与 `LoadLocalBackup`；`src/ts/drive/drive.ts`：`driveFetch`。
 - `src/ts/util.ts`：`encryptBuffer`/`decryptBuffer`（378-426）

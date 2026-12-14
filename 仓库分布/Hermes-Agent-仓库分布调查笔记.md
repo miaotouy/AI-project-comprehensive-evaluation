@@ -2,80 +2,86 @@
 
 > 调查对象：`https://github.com/NousResearch/hermes-agent`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`71736c9f32597bbca9d89cede5aa136e55946b2f`（分支：`main`）
+> 代码快照：`46f3e49067d81a3f868177cdbefe7e92fb6f2574`（分支：`main`）
 >
-> 调查方式：Git 跟踪文件机械统计（按扩展名与目录规则统计文件数和行数，`git grep -c` 逐文件计数），并复核 Python/npm 工作区、应用入口、`AGENTS.md` 的代码组织约定与主要目录
+> 调查方式：采用类目工具的 Git 跟踪树统计底稿，复核 Python 包清单、pnpm 工作区、客户端入口和跨平台打包配置
 >
-> 调查范围：模块、语言、文档、测试和跨平台代码组织；未运行安装、应用与测试
+> 调查范围：代码、文档、测试、发布与平台组织；历史只计本地浅克隆可见范围
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-当前快照：Git 跟踪文件 22,277 个；可识别源码 16,530 文件 / 3,926,257 行；文档 1,551 文件 / 450,056 行；测试 7,620 文件 / 1,594,365 行。主线历史在当前克隆中覆盖 2025-07-22 至 2026-11-03 共 469 天、29,465 次 first-parent 提交，折算约 1,884 次/30 天。
-
 ## 结论摘要
 
-Hermes Agent 把 Python Agent/CLI/gateway/tools 与 TypeScript 桌面、Web、TUI 放在同一仓库，另含 skills、插件、插件目录和文档站。测试约占全仓可识别源码行数的 40.6%，低于源码本身的增速；文档 1,551 文件，其中技能包与文档站占八成以上。
+Hermes Agent 是 Python 运行时与 TypeScript 客户端合仓的多运行时项目。Python 承担会话、模型与工具执行；Electron 桌面、Ink TUI 和 Web 分别组织界面。`tests/` 是源码行数最多的一级目录；产品代码中桌面区域最大，Python 侧以 CLI、Agent 核心、消息网关为主。较 11 月 4 日调查快照，跟踪文件增加 **8,509** 个，源码增加 **1,189,616** 行；按目录和文件名识别的测试源码增加 **1,184,322** 行。
 
-仓库的代码组织遵循一条成文约定：每个"巨型文件"是 facade（只保留公共入口与其他包引用的名字），实现按主题拆到同名前缀的兄弟模块（如 `hermes_state.py` 与 63 个 `hermes_state_*.py`）。`pm/`（依赖与环境管理器）、`hermes_platform/`（机器事实与可执行文件解析）、`native/fts5_cjk`（SQLite 全文检索扩展）与 `locales/`（TUI 与桌面共用词典）同样在仓库内。
+## 口径与模块量级
 
-## 统计与模块分布
+统计范围为当前 commit 的 Git 跟踪文件；按扩展名识别源码，物理行数含空行与注释。测试、文档与产品目录是重叠视角，例如桌面测试同时计入桌面源码。浅克隆可见的 first-parent 历史为 **2026-08-06 至 2026-12-11**，共 **49,836** 次提交，其中近 90 天 **42,052** 次；长期提交节奏需完整历史。
 
 | 指标 | 数量 |
 | --- | ---: |
-| Git 跟踪文件 | 22,277 |
-| 可识别源码 | 16,530 文件 / 3,926,257 行 |
-| 文档 | 1,551 文件 / 450,056 行 |
-| 测试 | 7,620 文件 / 1,594,365 行 |
+| Git 跟踪文件 | 30,786 |
+| 可识别源码 | 21,714 文件 / 5,115,873 行 |
+| 文档 | 1,602 文件 / 459,702 行 |
+| 测试 | 13,480 文件 / 2,778,687 源码行 |
+| 测试文件数 / 源码文件数 | 62.1% |
+| 测试源码行数 / 源码行数 | 54.3% |
 
-产品区域量级（仅源码扩展名）：
+| 区域 | 跟踪文件 / 源码行 | 职责 |
+| --- | ---: | --- |
+| `tests/` | 10,025 / 2,044,219 | Python 侧镜像产品模块的测试树与夹具 |
+| `apps/desktop/` | 6,643 / 1,473,864 | Electron 主进程、渲染器及同目录测试 |
+| `hermes_cli/` | 1,002 / 374,076 | CLI 命令、配置、Profile 和安装交互 |
+| `agent/` | 534 / 183,333 | 模型适配、上下文、工具回合和执行收尾 |
+| `gateway/` | 448 / 155,141 | 会话归属、消息平台适配和后台调度接入 |
+| `ui-tui/` | 685 / 130,599 | Ink TUI 与局部共享包 |
+| `tools/` | 280 / 87,192 | 工具目录、调用通路和内置能力 |
+| `web/` | 298 / 71,621 | Web Dashboard 与浏览器端界面 |
+| `persistence/` | 183 / 57,707 | 按会话、运行权威等领域划分的存储接口和 SQLite 实现 |
+| `tui_gateway/` | 140 / 55,824 | Python JSON-RPC 契约、连接和兼容桥 |
 
-| 区域 | 文件 / 行数 |
-| --- | ---: |
-| `apps/desktop` | 4,624 / 971,273 |
-| `hermes_cli` | 814 / 309,949 |
-| `agent` | 415 / 150,205 |
-| `tools` | 368 / 130,212 |
-| `gateway` | 348 / 129,760 |
-| `ui-tui` | 629 / 120,243 |
-
-测试按 CLI（约 26 万行）、gateway、agent、tools 与桌面应用等区域分别成树，`tests/` 与 `tests-js/` 合计 7,620 个源码文件；`tests/hermes_cli`、`tests/gateway`、`tests/agent` 是本快照增长最快的测试子树。
-
-`plugin-catalog/` 是插件目录条目的数据目录，978 个 JSON/YAML/Markdown 文件、22,567 行，不含可执行源码，因此不计入源码统计。
+区域文件数为**跟踪文件数**，与全仓的可识别源码文件数口径不同。`apps/` 一级目录合计 7,659 个文件、1,517,726 行源码，表中单列其主要子项目桌面端。
 
 ## 语言、文档与测试
 
-Python 2,632,227 行（67.0%）、TypeScript 1,153,846 行（29.4%）、JavaScript 75,315 行（1.9%），其余为样式、脚本与少量原生代码。
+| 语言 | 源码文件 | 行数 | 占比 |
+| --- | ---: | ---: | ---: |
+| Python | 13,709 | 3,295,236 | 64.41% |
+| TypeScript | 7,294 | 1,645,314 | 32.16% |
+| JavaScript | 432 | 94,862 | 1.85% |
+| CSS | 98 | 39,678 | 0.78% |
+| Shell | 91 | 15,384 | 0.30% |
 
-文档主要由 `website`（700 文件 / 241,922 行）、`optional-skills`（514 / 143,801）和 `skills`（240 / 49,742）组成；技能说明占比高，独立主题数不能由 1,551 直接推出。
+Python 既覆盖后端，也覆盖绝大部分 `tests/`；TypeScript 集中在桌面、TUI、Web 与共享连接层。统计保留仓库中跟踪的生成内容，例如兼容导入文件和前端协议描述；本次未分类汇总生成代码或第三方资产的净占比。插件目录以安装与发布描述为主，可执行插件另在 `plugins/`。
 
-测试文件与源码文件比为 46.1%，测试行占源码行 40.6%；这一比例包含夹具与测试资源，覆盖率需由插桩运行单独测量。
+文档站 `apps/docs/` 有 **708** 个识别为文档的文件、**246,696** 行；它覆盖用户指南、开发参考及翻译。技能区域也贡献大量 Markdown，尤其是可选 MLOps 和创作技能；全仓文件数同时包含技能说明、参考资料和语言副本。文档站使用独立 npm 安装，与产品的 pnpm 工作区分开（`pnpm-workspace.yaml:1-8`）。
 
-## 代码组织约定
+测试按目录和名称归类，包含夹具和资源。桌面区域识别出 **2,942** 个测试文件、**653,056** 行测试源码，另有 Playwright 端到端入口。Python 测试按被测模块组织：
 
-`AGENTS.md:101-118` 定义了全仓通行的 facade + siblings 布局：facade 保留公共入口，主题实现放在 `<stem>_<topic>.py` 兄弟模块；兄弟模块在函数内部延迟导入 facade，避免模块级循环；补丁要打在"生产代码读取的位置"。
+| 测试区域 | 源码行数 |
+| --- | ---: |
+| `tests/hermes_cli` | 508,430 |
+| `tests/gateway` | 456,258 |
+| `tests/agent` | 312,030 |
+| `tests/tools` | 156,272 |
+| `tests/persistence_sqlite` | 64,723 |
 
-同一节还给出按单元收紧的规模门禁（`scripts/code_health/config.py`）：新函数复杂度不超过 20、函数不超过 300 行、嵌套不超过 6 层、文件不超过 2,000 行，已超限单元只能下降。内部移动不保留 re-export 垫片，移动符号须同 PR 修正所有文档与 `AGENTS.md` 引用。
+`evals/` 另有模型和长链路评估。测试行占比用于描述文件构成，行为覆盖率需执行后另行测量。
 
-这条约定直接决定了目录形态：`run_agent.py` 是 AIAgent facade，回合循环在 `agent/turn_*.py`；`gateway/run.py` 是 facade，阶段实现是 `run_*.py`；`cli.py` 是 HermesCLI facade，混入实现是 `hermes_cli/cli_*_mixin.py`；`hermes_state.py` 是 SessionDB facade，63 个 `hermes_state_*.py` 覆盖会话、消息、压缩、搜索、锁、迁移、工作线程等主题。
+## 构建与跨平台组织
 
-## 跨平台组织与边界
+- Python 由 setuptools 构建，依赖由 uv 锁定；入口在 `pyproject.toml:602-613`，包含主 CLI、兼容 Agent CLI 和 ACP 适配器。`pm/` 与 `scripts/` 承担环境管理和构建，`.github/workflows/` 保存 CI 与发布流程。
+- pnpm 管理桌面、共享包、bootstrap 安装器、TUI、Dashboard 和 JS 工程测试包。Electron 构建分别声明 macOS、Windows、Linux 配置（`apps/desktop/electron-builder.config.cjs:186,278,328`）。TUI 与桌面经 RPC 调用 Python 后端；平台消息适配则由 Gateway 单独管理。
+- Python 边界由公开入口向子模块分层。`run_agent.py` 对外暴露 Agent，回合编排落在 `agent/`；工具目录和单次调用已拆为独立模块。当前树仍保留一批生成的兼容导入路径，供旧进程和外部调用方过渡；排查现行实现时应跟到转发目标。
 
-README 明确区分 Linux/macOS/WSL2、原生 Windows 与 Android/Termux 安装路径（`README.md:35-56`）。Python 核心跨平台，npm workspace（`package.json:6-12`）把其余部分组织为独立成员：
+## 未验证事项
 
-- `apps/*`（桌面壳与 bootstrap 安装器、共享层）
-- `ui-tui` 及 `ui-tui/packages/*`
-- `web`（dashboard SPA）
-- `tests-js`
-
-桌面壳、Web 和 TUI 是独立入口，共享 Agent/gateway 协议，各自实现界面；`tui_gateway` 作为 Ink TUI 的 Python JSON-RPC 后端同时服务桌面端。Python 侧要求 `>=3.11,<3.15`，所有直接依赖精确锁定版本（`pyproject.toml:12-30`）。
+未安装客户端或执行各平台构建、应用和测试。文档副本、生成代码与第三方资源按统一全仓口径统计，未另算排除后净值。
 
 ## 关键源码索引
 
-- `AGENTS.md:71-118`：项目结构与 facade + siblings 约定、规模门禁
-- `pyproject.toml`：Python 核心、平台条件依赖与可选能力（依赖精确锁定、Python 版本窗口）
-- `package.json:6-12`：npm workspace（Web/TUI/桌面/共享 TS 测试包）
-- `hermes_state*.py`：SessionDB facade 与 63 个主题兄弟模块
-- `pm/`、`hermes_platform/`、`native/fts5_cjk/`、`locales/`、`plugin-catalog/`：本快照新增的顶层区域
-- `apps/desktop/`、`hermes_cli/`、`agent/`、`gateway/`、`tools/`、`tests/`：主要边界
+- `pyproject.toml:602-613`、`pnpm-workspace.yaml:1-8`：构建边界与入口。
+- `apps/desktop/electron-builder.config.cjs`、`apps/desktop/playwright.config.ts`：桌面平台与测试组织。
+- `run_agent.py`、`persistence_assembly.py`：Python 运行入口与持久层装配。

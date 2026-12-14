@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/kwaroran/Risuai`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`39f1ac1472d0ef6907ee933c4cf25182ee2aec9f`（分支：`main`）
+> 代码快照：`b50f29ab63d644626fd90c065f037d786da30056`（分支：`main`）
 >
-> 调查方式：静态代码审查；关键词 grep（inlay/iframe/sandbox/eval/Function/pyodide/lua/streaming/reroll 等）定位能力边界，通读生成主链（process/index.svelte.ts 的流式与最终化）、inlay 资产层（process/files/inlays.ts）、消息解析与净化管线（parser/parser.svelte.ts）、图像与语音产出（stableDiff.ts、tts.ts）、插件沙箱（plugins/ 与 apiV3/）、脚本引擎（scriptings.ts、pyworker.ts）及持久化入口（globalApi.svelte.ts、storage/、drive/）
+> 调查方式：静态核对生成、inlay 和脚本/插件能力桥主链，并按差异检查输出资产创建、授权与元数据
 >
 > 调查范围：模型产出获得对象身份、专用表面、运行环境、编辑与持久化的整条链路；含 inlay 媒体资产、生成信息与重掷、图像生成协议、TTS、脚本与插件对输出的介入、持久化与回流。明确排除：对话请求类目的上下文装配与发送语义细节、消息渲染器的普通 Markdown 细节、MCP 与工具调度的执行语义、角色卡输入侧机制
 >
@@ -31,6 +31,8 @@ Risuai 与 SillyTavern 同为角色扮演聊天应用，输出模型以**消息�
 5. 重新打开时，启动阶段读回 `database.bin` 重建内存库，消息文本保留 inlay 占位，渲染时由 `ParseMarkdown` 把占位替换为 blob URL 指向的媒体。inlay 引用可以恢复，资产本体不随数据库文件迁移（见 §8 边界）。
 
 ## 1. 触发方式、输出协议与对象模型
+
+Inlay ID 仍由资产层生成。新写入的媒体与签名记录带创建时间；图像可从 Lua 出图或 v3 插件传来的图片数据获得名称和独立 ID。模型生成图像的选项与结果交接参见[媒体创作](../媒体创作/Risuai-媒体创作调查笔记.md)第 2、4 节。
 
 - **触发与协议**：模型只有自由文本一条内容通道，宿主用正则和标记从文本里识别产出意图，没有结构化的输出对象协议。
   - `<ImgGen="提示词">` 与 `{{ImgGen="提示词"}}`：inlay 视图模式（imggen）下的图像生成标记，生成时先替换为 `[Generating...]`，图片落 inlay 后回填占位（`src/ts/process/inlayScreen.ts:7-49`）；
@@ -91,6 +93,8 @@ Risuai 与 SillyTavern 同为角色扮演聊天应用，输出模型以**消息�
 - **协作**：应用面向单用户本地使用，没有协作能力；云同步（drive）只同步主数据库与 assets（见 §8），不涉及对象级冲突处理。
 
 ## 7. 能力桥、执行位置与权限范围
+
+v3 插件的 `createInlay` 将图片字节或图片数据 URI 交给宿主；使用前申请周期性 inlay 权限，拒绝返回空值，获准后才解码、复用图像入库逻辑并返回资产 ID。API 返回的是资产标识，后续消息投影仍由正文的内联标记触发（`src/ts/plugins/apiV3/v3.svelte.ts:931-941`、`src/ts/process/files/inlays.ts:133-164`）。
 
 - **执行位置**：模型输出只在宿主 DOM 中渲染，没有脚本执行环节。插件系统分两代：
   - API 3.0：插件代码在隐藏 iframe 内经 `eval('(async () => ...)')` 运行，与宿主通过 postMessage 桥通信；sandbox 放行脚本执行、模态框与下载三项权限，并带 CSP（`src/ts/plugins/apiV3/factory.ts:296,771-788,921`）。iframe 默认隐藏，调用容器放大接口可把 iframe 放大到全屏 UI（`v3.svelte.ts:967-994`）。

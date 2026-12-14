@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/kwaroran/Risuai`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`39f1ac1472d0ef6907ee933c4cf25182ee2aec9f`（分支：`main`）
+> 代码快照：`b50f29ab63d644626fd90c065f037d786da30056`（分支：`main`）
 >
-> 调查方式：基于当前代码快照进行静态源码核对；从应用根装配和公共实现入手，抽样核对业务消费方；依赖内部行为与运行表现单独标注
+> 调查方式：静态核对 App 装配、公共状态与设置入口；按差异核对 Aurora、Realm 加载与共享文件选择的具体分支
 >
 > 调查范围：应用装配、弹窗与浮层、通知与错误反馈、主题与视觉 token、响应式与移动端、常见内容交互、状态所有权，以及无障碍、动画、桌面集成、国际化、设置框架五项扩展调查；聊天业务主链和消息内容渲染分别由 Chat UI 与消息渲染器类目承接
 >
@@ -58,6 +58,8 @@ Risuai 是 Svelte 5 + Tailwind CSS 4 的单页应用，没有路由，根组件�
 
 ## 3. 通知、加载态与错误反馈
 
+Realm 首页先显示横幅和卡片占位，推荐列表返回后只展示前六条。“Get More”初始页复用同一个待完成或已完成的请求；屏蔽创作者列表变化、缓存超过五分钟或结果为空时，下次读取可重新请求。主页相关链接可单独隐藏（`src/lib/UI/MainMenu.svelte:19-51,87-161`）。
+
 **通知没有独立系统。** 站内提示全部复用 alertStore：`alertToast` 走右下角 toast 分支，CSS 动画 1s 淡入淡出，`animationend` 事件触发自动关闭（AlertComp.svelte:806-814、1073-1087）。toast 单条显示、不堆叠、没有队列、不能点击取消。由于 hotkey 的 Esc 处理也会把 alert 置为 none，任何模态都可以被 Esc 直接关掉。
 
 **系统通知。** 生成完成后若 `DBState.db.notification` 开启，走 Web Notification API 弹出标题为 "Risuai" 的浏览器通知，点击后 `window.focus()`（process/index.svelte.ts:1947-1961）。设置页的 NotificationToggle 会先查权限再启用（NotificationToggle.svelte:12-29）；Chromium 系浏览器持久化存储还会借用通知权限流程（persistant.ts:18-25）。没有 Tauri 通知插件或托盘。
@@ -94,7 +96,8 @@ Risuai 是 Svelte 5 + Tailwind CSS 4 的单页应用，没有路由，根组件�
 - 空字符串：Standard，经典桌面双栏；
 - `waifu`：立绘 + 聊天窗两栏（waifuMobile 为聊天窗 33% 高的移动形态）；
 - `mobilechat`、`cardboard`：消息布局与卡片样式；
-- `customHTML`：自定义聊天 HTML。
+- `customHTML`：自定义聊天 HTML；
+- `aurora`：根元素切换全局样式；默认字体和明暗变体分别由当前字体设置及应用配色类型决定。Canvas 生成的底图随主题启动，在窗口尺寸或像素比变化时重绘，离开主题会解绑（`src/App.svelte:68-81`、`src/ts/gui/auroraArt.ts:259-338`）。
 
 自定义 GUI 编辑走 CustomGUISettingMenuStore 打开独立整屏编辑器（App.svelte:208-209）。注意：AGENTS.md 所称 Classic/WaifuLike/WaifuCut 与源码不符，源码中不存在 WaifuCut 取值，经典模式就是空字符串——以源码为准。
 
@@ -113,6 +116,8 @@ Risuai 是 Svelte 5 + Tailwind CSS 4 的单页应用，没有路由，根组件�
 Tauri 单窗口最小 300×500，`dragDropEnabled: false` 关掉原生文件拖入，改由网页层处理（tauri.conf.json:52-63）；全屏切换在 Tauri 下走窗口 API（util.ts:221-230）。Web 端另有 PWA manifest、独立模式检测与离开拦截（preload.ts:14-21）。
 
 ## 6. 图片、附件、拖放与常见内容交互
+
+文件选择器显式区分单选和多选；在对话框关闭且没有选中文件时，通用入口以空数组收口，单文件包装器返回空值。角色卡和本地备份等入口据此保持原有页面或提前返回（`src/ts/util.ts:45-72,139-204`、`src/lib/Setting/Pages/UserSettings.svelte:65-77`）。
 
 **图片查看方式。** 消息里的图片由解析器按资产占位符渲染成内联 img 元素，正文整体在开启 clickToEdit 后点击即进入编辑；本次未找到点击放大、全屏查看或独立预览器组件。资产图加载完成后由追加的 root-loaded-image 类控制居中与尺寸（parser.svelte.ts:479-576、ChatBody.svelte:173-243；Chat.svelte:428-432）。附件输入在输入区直接预览 image、video、audio 三类内容（DefaultChatScreen.svelte:732-749）。
 

@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/openai/codex`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`021fccb046508938c4754982efccfb51d6e8356e`（分支：`main`）
+> 代码快照：`a68d0012f437afaee6e69b76f502a746cb943a36`（分支：`main`）
 >
 > 调查方式：只读源码静态梳理 app-server 通知到 TUI HistoryCell 的数据流、流式控制器、Markdown 写入器、缓存与终端布局；未运行 TUI，未在真实终端观察渲染结果
 >
@@ -46,7 +46,7 @@ app-server 通知（turn/item/agentMessage delta 等）
 
 ## 1. 消息与内容块数据模型
 
-app-server 的 `ThreadItemPayload` 是十九类 item 的联合：用户消息、Hook 提示、助手消息、函数调用输出、计划、推理、命令执行、文件变更、MCP 调用、动态工具调用、协作 Agent 调用、子 Agent 活动、Web 搜索、图片查看、等待、图片生成、审查模式进入与退出、上下文压缩（`app-server-protocol/src/protocol/v2/item.rs:299-496`）。TUI 不直接绘制这些结构，而是把它们映射成实现 `HistoryCell` 的单元：
+app-server 的 `ThreadItemPayload` 是十九类 item 的联合：用户消息、Hook 提示、助手消息、函数调用输出、计划、推理、命令执行、文件变更、MCP 调用、动态工具调用、协作 Agent 调用、子 Agent 活动、Web 搜索、图片查看、等待、图片生成、审查模式进入与退出、上下文压缩（`app-server-protocol/src/protocol/v2/item.rs:323-524`）。TUI 不直接绘制这些结构，而是把它们映射成实现 `HistoryCell` 的单元：
 
 | 协议内容 | TUI 承载 |
 |---|---|
@@ -61,13 +61,13 @@ app-server 的 `ThreadItemPayload` 是十九类 item 的联合：用户消息、
 | 审查模式与压缩 | 审查进入/退出提示 cell 与上下文压缩标记 cell |
 | 其他事件 | 搜索、图片生成、图片查看、Hook、通知、警告等专用 cell |
 
-`HistoryCell` trait 是渲染层的统一接口（`tui/src/history_cell/mod.rs:201-356`）。它要求提供主视图行、原始行、复制源、期望高度和 transcript 行，并允许 cell 声明自己是否有稳定的高度、是否是流式续行、是否有活动分组身份。这个设计使“消息壳”和“内容渲染”可以分开：cell 决定内容和高度，App 决定插入位置和终端 sink。
+`HistoryCell` trait 是渲染层的统一接口（`tui/src/history_cell/mod.rs:204-369`）。它要求提供主视图行、原始行、复制源、期望高度和 transcript 行，并允许 cell 声明自己是否有稳定的高度、是否是流式续行、是否有活动分组身份。这个设计使“消息壳”和“内容渲染”可以分开：cell 决定内容和高度，App 决定插入位置和终端 sink。
 
-`UserHistoryCell` 只把本地图片和远程图片输出为标签，未在该 cell 中看到终端图形协议调用（`tui/src/history_cell/messages.rs:207-215`）。这与 Web 端直接渲染 `<img>` 的模型不同。
+`UserHistoryCell` 只把本地图片和远程图片输出为标签，未在该 cell 中看到终端图形协议调用（`tui/src/history_cell/messages.rs:164-172`）。这与 Web 端直接渲染 `<img>` 的模型不同。
 
 ## 2. 流式数据到 UI 的更新链
 
-增量通知进入 `ChatWidget::handle_server_notification` 后按类型分派（`tui/src/chatwidget/protocol.rs:4-249`）：
+增量通知进入 `ChatWidget::handle_server_notification` 后按类型分派（`tui/src/chatwidget/protocol.rs:36-327`）：
 
 | 通知或增量 | 分派结果 |
 |---|---|
@@ -80,7 +80,7 @@ app-server 的 `ThreadItemPayload` 是十九类 item 的联合：用户消息、
 
 流式控制器的核心是 `StreamCore`（`tui/src/streaming/controller.rs:86-106`）。它同时维护四份状态：累积源码、已提交源码的增量渲染、可丢弃的散文预览，以及待提交的稳定行队列。`push_delta` 只提交已经出现换行的完整行段；最后一个未换行的残段留在预览或活动尾部（同文件 `:150-179`）。这条规则对表格尤其重要：未换行的半行如果提前提交，会在下一帧变成另一组列宽。
 
-稳定行进入队列后，真正写入历史由提交 tick 完成。控制器提供单行和多行两种取行方式（`tui/src/streaming/controller.rs:647-658`），tick 则来自 App 主循环中的提交动画分支（`tui/src/app/startup.rs:1699-1709`）。
+稳定行进入队列后，真正写入历史由提交 tick 完成。控制器提供单行和多行两种取行方式（`tui/src/streaming/controller.rs:657-668`），tick 则来自 App 主循环中的提交动画分支（`tui/src/app/startup.rs:2078-2088`）。
 
 节流策略在 `chunking.rs` 中给出两档：
 
@@ -91,7 +91,7 @@ app-server 的 `ThreadItemPayload` 是十九类 item 的联合：用户消息、
 
 控制器的模式切换带迟滞：队列深度降到 2 行以下、最老行等待降到 40 毫秒以下，并持续 250 毫秒，才退出 `CatchUp`；退出后的 250 毫秒内不再重新进入。队列深度达到 64 行或最老行等待达到 300 毫秒时判为严重积压，可绕过这段抑制。两级阈值定义在 `tui/src/streaming/chunking.rs:85-116`。两个控制器的队列深度和最大等待时间会合并成一个决策，再执行统一的排空计划，见 `tui/src/streaming/commit_tick.rs`。
 
-完成收口分两步。首先取出控制器，渲染剩余源码，并把原始 Markdown 作为合并事件发给 App（`tui/src/chatwidget/streaming.rs:92-169`）。然后 App 找到尾部连续的流式助手 cell，用一个保存源码的助手 cell 替换整段（`tui/src/app/agent_message_consolidation.rs:24-90`）。如果流式文本与完成消息不一致，或者存在尚未稳定提交的尾部，会要求对终端回滚区做重排。
+完成收口分两步。首先取出控制器，渲染剩余源码，并把原始 Markdown 作为合并事件发给 App（`tui/src/chatwidget/streaming.rs:88-203`）。然后 App 找到尾部连续的流式助手 cell，用一个保存源码的助手 cell 替换整段（`tui/src/app/agent_message_consolidation.rs:25-205`）。如果流式文本与完成消息不一致，或者存在尚未稳定提交的尾部，会要求对终端回滚区做重排。
 
 ## 3. 消息列表、窗口化与滚动
 
@@ -100,11 +100,11 @@ TUI 有两条互斥的列表路径，由 `TranscriptMode::{Owned, Terminal}` 决
 - **Terminal 模式**：已提交 cell 通过转义序列写入终端原生回滚区，列表的“存储”就是终端历史；TUI 只保留 cell 引用和少量尾部状态。
 - **Owned 模式**：备用屏幕内由 `TranscriptView` 维护消息列表、滚动位置、选择和搜索状态，所有可见行由 TUI 重绘。
 
-`App` 同时持有 transcript 的 cell 列表、终端原生历史、自有视图和 overlay（`tui/src/app.rs:574-586`）。cell 列表是规范列表；插入函数先把它加入列表，再根据当前模式决定是否写入终端或延迟到自有视图（`tui/src/app/history_ui.rs:25-85`）。因此“消息列表”和“终端回滚区”不是同一份数据：前者可以被重排和重新分组，后者一旦写入就受终端历史语义约束。
+`App` 同时持有 transcript 的 cell 列表、终端原生历史、自有视图和 overlay（`tui/src/app.rs:628-633`）。cell 列表是规范列表；插入函数先把它加入列表，再根据当前模式决定是否写入终端或延迟到自有视图（`tui/src/app/history_ui.rs:14-76`）。因此“消息列表”和“终端回滚区”不是同一份数据：前者可以被重排和重新分组，后者一旦写入就受终端历史语义约束。
 
-自有视图的绘制是逐可见行循环，而不是 Web 式虚拟列表（`tui/src/transcript_view.rs:185-312`）。每帧从当前起点开始，按 cell 的布局逐行填充视口，同时记录可见行、活动分组和选择状态；布局结果按条目键和宽度缓存。滚动状态区分“跟随最新”和“阅读历史”，并处理提示头让位、搜索高亮和选择拖拽。
+自有视图的绘制是逐可见行循环，而不是 Web 式虚拟列表（`tui/src/transcript_view.rs:260-483`）。每帧从当前起点开始，按 cell 的布局逐行填充视口，同时记录可见行、活动分组和选择状态；布局结果按条目键和宽度缓存。滚动状态区分“跟随最新”和“阅读历史”，并处理提示头让位、搜索高亮和选择拖拽。
 
-历史分页由 app-server 提供：初次恢复最多 5 个 turn，单页 item 上限 100（`tui/src/app_server_session/history.rs:31-33`）。在顶部继续滚动会请求更早一页，加载期间保持阅读位置。这里没有前端 DOM 的高度测量或 `IntersectionObserver`，但同样需要处理“插入旧内容后不要跳走”的锚定问题。
+历史分页由 app-server 提供：初次恢复最多 5 个 turn，单页 item 上限 100（`tui/src/app_server_session/history.rs:32-35`）。在顶部继续滚动会请求更早一页，加载期间保持阅读位置。这里没有前端 DOM 的高度测量或 `IntersectionObserver`，但同样需要处理“插入旧内容后不要跳走”的锚定问题。
 
 ## 4. 消息壳层与角色分派
 
@@ -119,11 +119,11 @@ TUI 有两条互斥的列表路径，由 `TranscriptMode::{Owned, Terminal}` 决
 
 消息壳没有统一的“头像 + 气泡 + 操作栏”结构。用户消息和助手消息的区分主要靠前缀、缩进、颜色和内容形态；操作入口在 Composer 或全局快捷键，而不是每条消息悬浮工具条。复制源由 cell 的 `copy_source` 提供，终端选择由 App 的渲染选择层处理。
 
-活动分组是这套壳层的一个特色：工具调用和推理可以折叠成一个活动条目，展开后显示细节。自有 transcript 中的折叠控件按焦点显示，复制文本与全文搜索仍以源码为准，不随折叠状态变化（`tui/src/transcript_view/disclosure.rs:1-2`）。`HistoryCell` 通过活动身份、展开行和详情接口暴露分组语义（`tui/src/history_cell/mod.rs:259-274`）。这让长回合的工具序列不会把每个调用都铺满屏幕。
+活动分组是这套壳层的一个特色：工具调用和推理可以折叠成一个活动条目，展开后显示细节。自有 transcript 中的折叠控件按焦点显示，复制文本与全文搜索仍以源码为准，不随折叠状态变化（`tui/src/transcript_view/disclosure.rs:1-2`）。`HistoryCell` 通过活动身份、展开行和详情接口暴露分组语义（`tui/src/history_cell/mod.rs:267-282`）。这让长回合的工具序列不会把每个调用都铺满屏幕。
 
 ## 5. Markdown、代码与富文本管线
 
-Markdown 渲染入口在 `render_markdown_agent_with_list_spacing`（`tui/src/markdown.rs:118-151`）。处理顺序如下：
+Markdown 渲染入口在 `render_markdown_agent_with_list_spacing`（`tui/src/markdown.rs:129-162`）。处理顺序如下：
 
 1. 重写内联可视化指令，收集受信任的本地文件链接；
 2. 在启用表格时展开被围栏包裹的表格源码；
@@ -132,15 +132,15 @@ Markdown 渲染入口在 `render_markdown_agent_with_list_spacing`（`tui/src/ma
 5. 通过自定义 `Writer` 把事件写成 `HyperlinkLine`；
 6. 对本地文件链接做重定向，对 Web 链接决定是否隐藏目标地址。
 
-解析器配置在 `tui/src/markdown_render.rs:418-438`。表格始终启用 `ENABLE_TABLES`，任务列表由 `preferences.lists` 控制；数学预处理在解析前完成，避免 TeX 转义被 Markdown 先消费。渲染偏好默认全部开启：Mermaid、数学、表格和列表（`config/src/tui_rendering.rs:11-30`）。
+解析器配置在 `tui/src/markdown_render.rs:481-518`。表格始终启用 `ENABLE_TABLES`，任务列表由 `preferences.lists` 控制；数学预处理在解析前完成，避免 TeX 转义被 Markdown 先消费。渲染偏好默认全部开启：Mermaid、数学、表格和列表（`config/src/tui_rendering.rs:11-30`）。
 
-内联可视化是这条管线里唯一的跨进程内容：模型给出 `::codex-inline-vis{…}` 指令时，写入器把它重写成一个指向本地查看器的链接占位符，查看器再把片段与固定样式表、运行时代码组合成线程目录下的 HTML 文件，并用严格 CSP 关掉外部框架与对象嵌入；片段上限 2 MiB，超限或路径不合法时退回普通文本（`tui/src/inline_visualization.rs:29-33`、`tui/src/inline_visualization/viewer.rs:9-17`）。终端里看到的只是链接，真正的画面由浏览器渲染，因此终端渲染器本身仍然不执行 HTML。
+内联可视化是这条管线里唯一的跨进程内容：模型给出 `::codex-inline-vis{…}` 指令时，写入器把它重写成一个指向本地查看器的链接占位符，查看器再把片段与固定样式表、运行时代码组合成线程目录下的 HTML 文件，并用严格 CSP 关掉外部框架与对象嵌入；片段上限 2 MiB，超限或路径不合法时退回普通文本（`tui/src/inline_visualization.rs:30-34`、`tui/src/inline_visualization/viewer.rs:9-17`）。终端里看到的只是链接，真正的画面由浏览器渲染，因此终端渲染器本身仍然不执行 HTML。
 
 写入阶段的行为：
 
-- **代码块**：写入器取 info string 的第一个 token 作为语言标识，交给 syntect 着色；语言无法识别或触发保护阈值时，这个块整体回落为纯文本（`tui/src/render/highlight.rs:596-634`）。
+- **代码块**：写入器取 info string 的第一个 token 作为语言标识，交给 syntect 着色；语言无法识别或触发保护阈值时，这个块整体回落为纯文本（`tui/src/render/highlight.rs:613-651`）。
 - **表格**：按每列内容计算宽度后绘制终端表格；超宽时依据列的分类和换行策略逐级降级，表头与数据行分开处理。
-- **HTML**：作为字面文本逐行输出，标签按原样可见，脚本与样式都没有执行环境（`tui/src/markdown_render.rs:941-982`）。
+- **HTML**：作为字面文本逐行输出，标签按原样可见，脚本与样式都没有执行环境（`tui/src/markdown_render.rs:1079-1120`）。
 - **数学**：渲染偏好开启数学后，写入器用有界的 Unicode 排版近似一个小型 TeX 子集；公式过长或无法满足宽度时保留源码。
 - **Mermaid**：已闭合的围栏块交给 `codex_mermaid` 渲染为终端 span；遇到不支持、超宽或超限的情况，显示一段说明并回退为高亮源码（`tui/src/markdown_render/mermaid.rs:39-61`）。
 - **链接**：逻辑行保留目标地址和源码范围，终端层据此标记 OSC 8 超链接；本地文件链接按会话 `cwd` 缩短显示，并做受信任连接重定向。
@@ -148,6 +148,8 @@ Markdown 渲染入口在 `render_markdown_agent_with_list_spacing`（`tui/src/ma
 高亮器从 `two_face` 取语法集，内置 32 个主题并允许运行时切换；每次切换递增一个全局修订号，先前渲染内容的缓存随之失效。着色前还有一层护栏：内容超过 512 KB、10000 行或单行 4 KiB 时直接跳过。语法集、主题切换与这层阈值集中在 `tui/src/render/highlight.rs:64-100`。
 
 ## 6. 工具、reasoning、附件与自定义节点
+
+应用自有 transcript 可以在 Markdown 文字位置插入本地图片和在工具条目后显示结果图。布局从消息的图片标签与请求构造行内锚点，读图片缓存时按可用列数取尺寸，最终仅把可见行的图片请求提交给绘制链；图片变化时阅读界面的布局缓存可刷新，选择期间优先保持位置稳定。见 `codex-rs/tui/src/transcript_view/text_images.rs:34-112,138-201`、`codex-rs/tui/src/transcript_view/layout.rs:280-302`。终端图形协议与远端文件可读性仍是运行条件。
 
 工具内容按工具类型选择 cell，没有通用 JSON 卡片这一层：
 
@@ -163,11 +165,11 @@ Markdown 渲染入口在 `render_markdown_agent_with_list_spacing`（`tui/src/ma
 
 ## 7. HTML、Artifact 与内容承载边界
 
-终端渲染器没有浏览器上下文，因此不存在 iframe、脚本执行、CSS 注入或 DOM 清洗问题。Markdown 中的 HTML 被当作普通文本写入行，标签本身可见但不会生效（`tui/src/markdown_render.rs:941-982`）。这使内容承载边界比 Web 渲染器简单，但也意味着富 HTML 内容不会被还原为布局。
+终端渲染器没有浏览器上下文，因此不存在 iframe、脚本执行、CSS 注入或 DOM 清洗问题。Markdown 中的 HTML 被当作普通文本写入行，标签本身可见但不会生效（`tui/src/markdown_render.rs:1079-1120`）。这使内容承载边界比 Web 渲染器简单，但也意味着富 HTML 内容不会被还原为布局。
 
 本地文件链接和 Web 链接仍需要边界处理。渲染器会区分受信任的本地文件目标和普通链接，前者按会话工作目录缩短显示并可重定向到真实路径，后者可以隐藏冗长的目标地址。Mermaid 和数学公式只生成终端 span，不引入外部资源。内联可视化指令会被重写为终端可显示的内容；由于它依赖文件系统状态，相关的 `AgentMarkdownCell` 不走普通 Markdown 缓存。
 
-TUI 中没有 Artifact 预览窗、HTML 沙箱或脚本运行器。图片生成和图片查看有专用 cell，但是否使用终端图形协议取决于运行环境，本次未运行验证。内联可视化的浏览器查看器是这条边界的唯一外延：内容被物化成带 CSP 的本地文件，由用户点击链接后在终端之外打开，终端侧不承担渲染与脚本执行。
+终端消息投影包括 Markdown、图片、原生图表和可视化文件的链接。HTML 查看器由本机浏览器打开，终端只提供链接；详情见[生成式输出与运行时](../生成式输出与运行时/Codex-生成式输出与运行时调查笔记.md)。
 
 ## 8. 内容交互反馈与可访问性
 
@@ -191,9 +193,9 @@ TUI 中没有 Artifact 预览窗、HTML 沙箱或脚本运行器。图片生成�
 | 机制 | 作用 | 位置 |
 |---|---|---|
 | 增量 Markdown 渲染 | 只保留最后一个顶层块为可变，之前的块渲染一次 | `tui/src/streaming/render.rs:130-245` |
-| 有界散文预览 | 未换行的文本只生成可丢弃预览，不推进稳定边界 | `tui/src/streaming/controller.rs:181-203` |
+| 有界散文预览 | 未换行的文本只生成可丢弃预览，不推进稳定边界 | `tui/src/streaming/controller.rs:184-209` |
 | 表格 holdback | 未确定的表格结构不进入稳定队列 | `tui/src/streaming/table_holdback.rs` |
-| 单条渲染缓存 | 按宽度、列表间距、主题修订和终端颜色缓存最终行 | `tui/src/history_cell/markdown_render_cache.rs:9-52` |
+| 单条渲染缓存 | 按宽度、列表间距、主题修订和终端颜色缓存最终行 | `tui/src/history_cell/markdown_render_cache.rs:9-54` |
 
 增量渲染不是无条件的。遇到引用式链接定义或内联可视化指令时，会退回整段重渲染，因为这些内容可能影响前文的语义（`tui/src/streaming/render.rs:153-174`）。完成收口也会重新渲染完整源码，以保证最终结果与增量结果一致。
 
@@ -230,26 +232,26 @@ TUI 中没有 Artifact 预览窗、HTML 沙箱或脚本运行器。图片生成�
 
 ## 12. 关键源码索引
 
-- 通知分派：`codex-rs/tui/src/chatwidget/protocol.rs:4-249`
-- 流式答案与收口：`codex-rs/tui/src/chatwidget/streaming.rs:92-169`
-- 流式核心：`codex-rs/tui/src/streaming/controller.rs:86-179`、`:212-330`、`:590-658`
+- 通知分派：`codex-rs/tui/src/chatwidget/protocol.rs:36-327`
+- 流式答案与收口：`codex-rs/tui/src/chatwidget/streaming.rs:88-203`
+- 流式核心：`codex-rs/tui/src/streaming/controller.rs:86-182`、`:212-330`、`:590-658`
 - 自适应节流：`codex-rs/tui/src/streaming/chunking.rs:85-116`
 - 提交 tick：`codex-rs/tui/src/streaming/commit_tick.rs:71-100`
 - 增量 Markdown 渲染：`codex-rs/tui/src/streaming/render.rs:130-245`
-- cell 接口：`codex-rs/tui/src/history_cell/mod.rs:201-356`
-- 消息 cell：`codex-rs/tui/src/history_cell/messages.rs:17`、`:387`、`:489`、`:566`、`:748`
-- 完成态合并：`codex-rs/tui/src/app/agent_message_consolidation.rs:24-90`
-- 历史插入：`codex-rs/tui/src/app/history_ui.rs:25-135`
-- 自有 transcript：`codex-rs/tui/src/transcript_view.rs:185-312`
+- cell 接口：`codex-rs/tui/src/history_cell/mod.rs:204-369`
+- 消息 cell：`codex-rs/tui/src/history_cell/messages.rs:18`、`:387`、`:489`、`:566`、`:748`
+- 完成态合并：`codex-rs/tui/src/app/agent_message_consolidation.rs:25-205`
+- 历史插入：`codex-rs/tui/src/app/history_ui.rs:14-93`
+- 自有 transcript：`codex-rs/tui/src/transcript_view.rs:260-483`
 - transcript 模式：`codex-rs/tui/src/transcript_mode.rs:7-23`
-- Markdown 配置：`codex-rs/tui/src/markdown_render.rs:418-438`
-- HTML 字面输出：`codex-rs/tui/src/markdown_render.rs:941-982`
+- Markdown 配置：`codex-rs/tui/src/markdown_render.rs:481-518`
+- HTML 字面输出：`codex-rs/tui/src/markdown_render.rs:1079-1120`
 - Mermaid 回退：`codex-rs/tui/src/markdown_render/mermaid.rs:39-61`
 - 数学预处理：`codex-rs/tui/src/markdown_render/math.rs:226-250`
-- 代码高亮：`codex-rs/tui/src/render/highlight.rs:596-655`、`:740-754`
+- 代码高亮：`codex-rs/tui/src/render/highlight.rs:613-672`、`:740-754`
 - 渲染偏好：`codex-rs/config/src/tui_rendering.rs:11-30`
-- 渲染缓存：`codex-rs/tui/src/history_cell/markdown_render_cache.rs:9-52`
-- 历史分页：`codex-rs/tui/src/app_server_session/history.rs:31-33`
-- 协议 item：`codex-rs/app-server-protocol/src/protocol/v2/item.rs:299-496`
-- 内联可视化：`codex-rs/tui/src/inline_visualization.rs:29-33`、`tui/src/inline_visualization/viewer.rs:9-17`
+- 渲染缓存：`codex-rs/tui/src/history_cell/markdown_render_cache.rs:9-54`
+- 历史分页：`codex-rs/tui/src/app_server_session/history.rs:32-35`
+- 协议 item：`codex-rs/app-server-protocol/src/protocol/v2/item.rs:323-524`
+- 内联可视化：`codex-rs/tui/src/inline_visualization.rs:30-34`、`tui/src/inline_visualization/viewer.rs:9-17`
 - 活动折叠控件：`codex-rs/tui/src/transcript_view/disclosure.rs:1-2`

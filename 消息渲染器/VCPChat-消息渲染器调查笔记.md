@@ -2,7 +2,7 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
 > 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
 >
@@ -12,7 +12,17 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-## 结论摘要
+## 2026-12-11：历史模板、流式岛与公式
+
+本节依据 `5ad67a41b30b2ce136d86c3a21e194d359db5300`（`main`），覆盖当前渲染路径的三个变化。其后的渲染语法、结构和源码行号属于文首 2026 年 11 月快照。
+
+- **历史消息可交给 Worker 编译模板。** 模板编译在独立 Worker 中排队，有作业、字符和超时限额；消息渲染器接回模板后装配 DOM。Worker 不可用或超限时，有当前线程的渲染路径。见 `modules/messageRenderer.js:2444-2486,2726-2731`、`modules/renderer/renderWorkerClient.js:2-95`。
+- **流式稳定区会区分可独立提交的 HTML 岛和仍在展开的尾部。** 岛门控约束递增流中哪些范围可以提交以及提交节奏；稳定范围可承载独立挂载，其他脚本等待完整边界。终态渲染会处理原有岛实例的接续。见 `modules/renderer/streamManager.js:597-650,1152-1199,2270-2315`。
+- **行内公式先保护源片段，再由 KaTeX 增强。** 单美元识别区分围栏、表格边界和普通文本，日记卡片内的候选公式也会先保护再交给 Markdown。DOM 的重型增强阶段按批处理公式并复用渲染缓存；公式渲染配置关闭 KaTeX 信任模式。见 `modules/renderer/inlineDollarMath.js:60-138`、`modules/renderer/renderTemplateCompiler.js:65-118,477-505`、`modules/renderer/mathRenderer.js:69-180`。
+
+本节为静态核对；Worker 回退频率、可视区性能、公式和岛续接的实际呈现待在 Electron 中观察。图片导出另有离屏布局与公式路径，见[对话导出与分享调查笔记](../对话导出与分享/VCPChat-对话导出与分享调查笔记.md)。
+
+## 结论摘要（2026-11 快照）
 
 VCPChat 在 Electron renderer 进程内依次解释消息协议、更新流式 DOM，并运行富内容；Markdown 位于这条链路的中间层。
 

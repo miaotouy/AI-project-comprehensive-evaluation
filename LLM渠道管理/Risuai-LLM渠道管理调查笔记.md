@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/kwaroran/Risuai`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`39f1ac1472d0ef6907ee933c4cf25182ee2aec9f`（分支：`main`）
+> 代码快照：`b50f29ab63d644626fd90c065f037d786da30056`（分支：`main`）
 >
-> 调查方式：只读源码梳理，覆盖模型目录、请求层、存储层、网络层、设置 UI、Node/Tauri 后端，并搜索 CLI/TUI 入口；未运行应用；调查时工作树干净
+> 调查方式：静态核对模型目录、模型参数、协议分发与网络适配；按差异检查 OpenAI 目录、Anthropic 流式解码以及 Tauri 转发
 >
 > 调查范围：渠道实体模型；配置文件、CLI、TUI、Web、桌面端的查看、新增、编辑、复制、启停、删除、导入、导出和连接测试；凭据、模型目录、协议 Adapter、运行时选择、重试与 fallback、可观测性；不包含消息与上下文构建（对话请求类目）、模型选择器的聊天工作流（Chat UI 类目）与角色配置
 >
@@ -159,6 +159,8 @@ Tauri 桌面端的凭据全部由前端 webview 持有，HTTP 请求交 Rust 侧
 
 ## 4. 模型目录与能力元数据
 
+内置 OpenAI 目录含 GPT-5.6、Sol、Terra、Luna 四个条目，均走 OpenAI 兼容格式并声明图像输入、流式和 developer 角色。只有声明对应能力的模型才显示 Max 推理档；请求参数转换遇到旧模型时按能力选择 XHigh 或 High（`src/ts/model/providers/openai.ts:1-71`、`src/ts/process/request/shared.ts:149-176`）。这些是客户端目录和参数契约，服务侧可用性待实测。
+
 模型目录有三层来源：
 
 1. 静态内置表：内置模型写在源码的 `LLMModels` 数组里，覆盖 OpenAI、Anthropic、Google、DeepSeek、DeepInfra、Mistral、Cohere、NovelAI 和 Ollama（本地、云两个条目），以及 WebLLM、Kobold、NovelList 和 ooba、mancer、openrouter、custom、reverse_proxy、echo_model 等特殊条目（`src/ts/model/modellist.ts:44-578`）。其中 Gemini Flash 3.7 条目使用 GoogleCloud 格式，声明图像、音频、视频、流式、思考和首条 system prompt 能力，在 Vertex 请求中与 3.5/3.6 Flash 一样固定走 global endpoint（`src/ts/model/providers/google.ts:4-17`、`src/ts/process/request/google.ts:412-417`）；
@@ -175,6 +177,8 @@ Tauri 桌面端的凭据全部由前端 webview 持有，HTTP 请求交 Rust 侧
 远端目录不落盘：动态注册只在每次启动执行一次，设置页目录每次打开实时拉取，失败静默返回空列表；模型条目全部在内存数组中，没有上下文长度、价格等元数据的持久化缓存。
 
 ## 5. Adapter、协议与请求组装
+
+Anthropic 的一条 HTTP 流读取路径使用增量 UTF-8 解码后才累计文本并按换行拆分事件，保留跨字节块的字符（`src/ts/process/request/anthropic.ts:987-1008`）。Tauri 的普通请求和流式命令共用一个 HTTP 客户端；响应头采用统一的 JSON 转换，响应头的值按字节映射为 Latin-1 字符后再转交前端（`src-tauri/src/main.rs:30-93,442-451`）。
 
 协议适配集中在请求层：`requestChatDataMain` 按 `modelInfo.format` 的 `LLMFormat` 枚举值（24 个）switch 分发到各 Adapter 函数（`src/ts/process/request/request.ts:484-528`）。各 Adapter 内部自行组装 URL、Header、请求体与流式解析：
 

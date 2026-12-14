@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：静态源码调查；读取 TUI 的 `/export`、`/import`、`/share`、`/copy` 处理链，`export-html` 模板（index/template.html/template.js/template.css/ansi-to-html/tool-renderer），SessionManager 树模型与 JSONL 读写，CLI `--export`、RPC `export_html`，`.pi/extensions/import-repro.ts`，`.github/workflows/issue-analysis.yml`，README 与 docs；未运行应用、浏览器、GitHub CLI 或 Hugging Face 操作
+> 调查方式：静态跟踪 TUI、CLI 与 RPC 的导入导出入口、HTML 模板、会话文件读写、仓库复现工作流与外部发布边界；p4 专题依据邀请和备份的可执行路径
 >
-> 调查范围：HTML/JSONL 导出的导出源与分支语义、HTML 自包含性、Gist 分享内容与访问语义、HF 数据集发布的仓库边界与提示、各入口与导出源范围；不覆盖会话管理 CRUD、压缩/分支摘要机制本体和 pi.dev/session 查看器服务端实现
+> 调查范围：HTML/JSONL 导出的导出源与分支语义、HTML 自包含性、Gist 分享内容与访问语义、HF 数据集发布的仓库边界与提示、各入口与导出源范围；不覆盖会话管理 CRUD、压缩/分支摘要机制本体和 pi.dev/session 查看器服务端实现；另含 p4 在线分享、恢复与 CLI 用量统计
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -93,7 +93,7 @@ session-data（base64 JSON：header + entries + leafId + systemPrompt + tools + 
 
 ## 5. 分享稿编辑、编排与预览
 
-本次未找到独立于聊天现场的“分享稿编辑器”。HTML 导出即交付物：无选区编辑、内容开关（导出前）、主题之外无布局/品牌配置，唯一的导出期变量是 `themeName`（`agent-session.ts:3226-3227`）与自定义工具 HTML 预渲染。后者分两路：bash/read/write/edit/ls 五个内置工具由模板直接渲染，其余走工具定义的 TUI 渲染器经 ANSI→HTML 转换（`export-html/index.ts:183-230`、`tool-renderer.ts`、`ansi-to-html.ts`）。导出前无预览步骤；查看器内的过滤/展开属于交付物交互而非导出前编辑。
+本次未找到独立于聊天现场的“分享稿编辑器”。HTML 导出即交付物：无选区编辑、内容开关（导出前）、主题之外无布局/品牌配置，唯一的导出期变量是 `themeName`（`agent-session.ts:3226-3227`）与自定义工具 HTML 预渲染。五个内置工具由模板直接渲染；其余调用工具的 TUI 渲染器，再把 ANSI 转为 HTML（`export-html/index.ts:183-230`）。导出前无预览步骤；查看器打开后，读者可以过滤或展开交付物中的内容。
 
 ## 6. 图片、HTML、PDF 与富内容生成
 
@@ -152,7 +152,17 @@ session-data（base64 JSON：header + entries + leafId + systemPrompt + tools + 
 
 `/share` 先导出当前分支的 JSONL，再在已配置且具备有效凭据时上传至 Radius 的组织可见 artifact；导出的附加 custom entry 包含本轮实际 system prompt 和激活工具的名称、描述与参数 schema。上传成功后只显示 artifact 的 canonical URL。没有 Radius provider 或凭据时，才退回以 `gh gist create --public=false` 创建私密 gist 的旧路径（`packages/coding-agent/src/modes/interactive/session-share.ts:24-151`）。因此分享内容的上下文完整度提高，但 Radius artifact 与 gist 分别受其外部平台的可见性和留存规则约束。
 
-## 14. 关键源码索引
+## 14. p4 在线会话分享、备份与 CLI 导出统计
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 的分享表单管理对在线工作区或对象的访问。邀请可以限定角色、时效和使用次数；兑换时检查其有效性，撤销可以停止链接后续兑换，并有选项处理通过该邀请加入的人。访问同一会话时，数据仍来自当前会话。前文 CLI HTML/Gist 交付的是导出副本，两者的撤销对象和数据来源不同。见 `apps/p4/plugins/things/store.ts:726-763`、`apps/p4/plugins/things/invites.ts:120-220`。
+
+p4 备份把服务端索引库与各 worker 的会话库分开上传。恢复时从备份目标选择设备、读回索引，再拉取该设备的会话库；目标要求是新目录或空目录，交付形式是可再次打开的 Pi 数据。见 `apps/p4/plugins/backup/server-backup.ts:67-129`、`apps/p4/plugins/backup/restore.ts:75-128`。文件备份和 Radius 登录入口的端到端恢复未运行。
+
+CLI 的 HTML 页头按交付载荷汇总用量，包含助手回复、工具结果、独立用量条目、压缩和分支摘要；成本优先取条目已记录的总额，旧条目缺少总额时再加分项。见 `packages/coding-agent/src/core/export-html/template.js` 的 `addUsage` 与相邻汇总循环。Gist、HF 发布与离线资源检查仍对应旧快照。
+
+## 15. 关键源码索引
 
 - `packages/coding-agent/src/modes/interactive/interactive-mode.ts`（`/export`、`/import`、`/share`、`/copy` 处理：5773-5972；分发：2895-2914）
 - `packages/coding-agent/src/core/agent-session.ts`（`exportToHtml` 3225-3241、`exportToJsonl` 分支线性化 3249-3280）

@@ -2,17 +2,29 @@
 
 > 调查对象：`https://github.com/rikkahub/rikkahub`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
 > 代码快照：`903e058b9361bff71d0b79f4ef2d8ac23d6597e6`（分支：`master`）
 >
-> 调查方式：只读阅读本地快照源码，沿 Room 实体、DAO、Repository、ChatService、ChatRequestFactory 与备份/导入链路核对符号与行号；未运行应用，未做设备侧观察
+> 调查方式：静态源码走读；基线主链与当前快照的定向复核分别标注，未运行应用或外部服务
 >
-> 调查范围：会话/消息/分支数据模型、Room 表与迁移、select_index 分支选择、列表/分页/置顶/文件夹/删除与撤销、FTS5 + `simple` 消息检索、生成状态与中断时的落盘时机、ConversationTools 跨会话引用、备份/导入导出保留；不含 Provider 请求协议、渲染器、Chat UI 视觉与工作流细节
+> 调查范围：会话/消息/分支数据模型、Room 表与迁移、select_index 分支选择、列表/分页/置顶/文件夹/删除与撤销、FTS5 + `simple` 消息检索、生成状态与中断时的落盘时机、ConversationTools 跨会话引用、备份/导入导出保留；不含 Provider 请求协议、渲染器、Chat UI 视觉与工作流细节。当前快照证据集中于草稿、工具步骤落库和 DeepSeek 迁移。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-## 结论摘要
+## 草稿、回合写入与历史迁移
+
+代码快照：`c900684ca3e5df1326f8bf2006c6d882a51f65d8`（`master`）。其后的主链与专题细节按文首基线快照阅读。
+
+**Android 草稿按会话单独保存。** 打开会话后先加载会话再恢复草稿，输入变化经过 300 毫秒防抖写入文件，页面 ViewModel 销毁时再尝试保存一次。草稿位于应用私有 `chat_drafts/<会话 ID>.json`，空草稿删除文件。编辑目标已被删除或部件发生变化时，恢复输入内容并解除对原消息的编辑绑定。草稿与会话消息各有权威来源：前者是私有文件，后者由会话仓储维护。见 `app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatVM.kt:120-167`、`app/src/main/java/me/rerere/rikkahub/data/files/ChatDraftStore.kt:18-75`。
+
+**长回合可在已完成工具步骤处落库。** 增量先写会话内存，收到末尾为已执行工具的消息，且距上次保存尝试满 30 秒时才刷新仓储。刷新失败记录日志并继续，正常结束或协程退出仍走最终保存。这是按事件触发的保存间隔；进程被杀后可读取已落库内容，继续执行原协程仍属于运行态问题。见 `app/src/main/java/me/rerere/rikkahub/service/ChatService.kt:742-819,872-881`。
+
+**DeepSeek ZIP 导入以当前分支为边界。** 导入器从会话的当前消息 ID 沿父指针回溯，再反转为时间顺序；迁移器将导出的附件交给应用文件存储，再逐个写入绑定当前助手设置的会话，同 ID 会话会跳过。ZIP 用于数据迁移；面向阅读的 Markdown/图片走独立导出面板。见 `app/src/main/java/me/rerere/rikkahub/data/sync/importer/DeepSeekImporter.kt:52-65,180-232`、同目录 `DeepSeekMigrator.kt:23-63`。
+
+**Room 快照为版本 34。** 32→33 迁移替换消息节点索引，以会话 ID 和节点顺序组成复合索引，对应会话加载的按序分页；33→34 走 Room 自动迁移。索引变更以迁移代码为据，长会话加载耗时未测量。见 `app/src/main/java/me/rerere/rikkahub/data/db/AppDatabase.kt:58-84`、同目录 `migrations/Migration_32_33.kt:18-33`。
+
+## 结论摘要（基线快照）
 
 RikkaHub 是原生 Android 应用（Kotlin + Compose + Room + DataStore + Koin），会话数据核心是「Room 双表 + 内存会话 + 独立 FTS5 索引」：会话元信息存 `conversationentity`，消息按「节点」拆到 `message_node`，同一节点的多个候选消息以 JSON 数组存在同一行，用 `select_index` 选择当前分支。
 

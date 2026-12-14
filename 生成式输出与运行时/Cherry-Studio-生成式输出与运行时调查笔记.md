@@ -2,21 +2,21 @@
 
 > 调查对象：`https://github.com/CherryHQ/cherry-studio`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`e2fd716e569c73c1baa4ac226b6b0607792cdb9d`（分支：`main`）
+> 代码快照：`798ddb1f0fcfb852afacf025b6c4af0adb44e3b3`（分支：`main`）
 >
-> 调查方式：静态代码阅读（grep/glob 检索 + 关键实现文件通读），辅以仓库内单元测试作为行为佐证；未构建、未运行应用
+> 调查方式：对照旧快照至目标提交的代码变化，沿 Inline UI 工具、协议与渲染回路复查，核对现有 HTML 预览与 Agent 文件入口；未运行应用
 >
-> 调查范围：聊天内 HTML Artifact（检测、预览、沙箱 webview、编辑、持久化）、Agent 会话工作区文件（文件树、预览、编辑、自动保存、模型回流）、代码执行（Pyodide/PythonService）、特殊视图与文件预览投影；排除 MiniApp webview、MCP 工具调度语义、通用文件管理
+> 调查范围：Inline UI（工具协议、投影与消息回流）、聊天内 HTML Artifact（检测、预览、沙箱 webview、编辑、持久化）、Agent 会话工作区文件（文件树、预览、编辑、自动保存、模型回流）、代码执行（Pyodide/PythonService）、特殊视图与文件预览投影；排除 MiniApp webview、MCP 工具调度语义、通用文件管理
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
 ## 结论摘要
 
-Cherry Studio 的输出对象分两条主链。(1) 聊天内 HTML Artifact：模型以 Markdown 文本或裸 HTML 形式输出，前端用内容探测（`classifyHtmlArtifactSource`）把输出识别为完整文档或片段两类——片段恒进无脚本 iframe，完整文档经用户同意后进入独立沙箱 webview（专用隔离分区，主进程强制沙箱与上下文隔离、无 preload，网络请求受 DNS 级 SSRF 防护）；对象可编辑并以整段重写的方式保存回消息正文，可下载、外部打开、PNG 截图。(2) Agent 工作区：Claude Code SDK 以会话工作区路径为本机执行目录，产物即磁盘文件，`report_artifacts` 工具调用作为声明投影到消息卡片与右侧面板（实时文件树 + 文件预览 + 编辑器防抖自动保存 + 写时冲突检测），用户修改可由后续文件读取回流，也可从文档选区、文本行评论或浏览器批注显式插入 Composer，作为下一条用户输入的目标引用。Python 代码块可经 Pyodide Web Worker 执行（另有 MCP `python_execute` 工具）。
+Cherry Studio 有三种生成内容的主要交付形态：Inline UI 由工具输入直接形成消息内组件；HTML Artifact 从模型文本中提取，可在隔离预览中运行；Agent 工作区以磁盘文件为事实源，可预览、编辑，并由模型继续读取。Python 代码块另有基于 Pyodide Worker 的运行入口。Agent 工作区文件和 Assistant 绘图还可从各自资料面板的 Outputs 重新打开。
 
-chat 内 artifact 没有独立对象类型（无 artifact part，身份为按 Markdown 位置派生的临时 ID）；agent 文件的真相源是磁盘而非消息。能力等级：**G3 + G4**（见"设计取舍与能力定级"）。
+HTML Artifact 的编辑仍绑定消息中的 Markdown 位置；Inline UI 依附工具调用，工作区产物跨回合保留在磁盘。三类对象的身份、状态来源和运行权限分别由消息、声明式组件和文件层管理。能力等级：**G3 + G4**，见下文。
 
 ## 系统边界与完整主链路
 
@@ -40,14 +40,24 @@ chat 内 artifact 没有独立对象类型（无 artifact part，身份为按 Ma
 
 ```text
 用户创建/选择 agent 会话工作区（USER 自选路径 / SYSTEM 按日期+sessionId 生成）
-  -> Agent runtime 驱动（claude-code 调 SDK query()，pi / pi-durable 走原生会话）以 cwd=workspace.path 执行
+  -> Agent runtime 驱动（Claude Code、Pi Durable 或本地 Agent）以 cwd=workspace.path 执行
   -> 模型用文件工具写磁盘；REPORT_ARTIFACTS_PROMPT 提示结束时调 report_artifacts
-  -> report_artifacts tool part 持久化 -> 消息内产物卡片 + 右 pane 文件树（实时 watcher）
+  -> report_artifacts 写入消息工具 part 与 Outputs 索引；实时文件树独立观察工作区
   -> 点击文件 -> ArtifactPane 预览/编辑 -> useFileEditSession 防抖自动保存（乐观锁）
   -> 磁盘即真相；下一回合模型读盘 -> 修改 -> 再声明（持续维护闭环）
 ```
 
 主链路 C（Python 执行）：python 代码块的 Run 按钮由偏好 `chat.code.execution.enabled` 控制（默认 false），开启后经 `pyodideService.runScript` 在渲染进程内的 Web Worker（`src/renderer/workers/pyodide.worker`）中执行；结果文本或图片显示在代码块状态栏，不持久化。
+
+## Inline UI：从工具调用到新一轮输入
+
+较旧快照新增的 Inline UI 与 HTML Artifact 使用不同的协议和执行环境。它由 `render_ui` 携带扁平组件列表，元素具有 ID，容器按 ID 引用子节点。写入时只接收目录定义的组件及属性，还会检测结构和表单关系；读侧可容错处理存量和流式数据。组件由产品渲染器解释，样式来自组件自身的属性契约。`packages/gen-ui-protocol/src/schema.ts:29-57`；`packages/gen-ui-protocol/src/view.ts:19`。
+
+1. **注入。** 工具暴露受 `chat.gen_ui.enabled` 控制，当前默认开启。普通 Assistant 通过 AI SDK 内建工具注册；Agent 经内建 MCP 入口暴露，渠道绑定和内建角色能力参与筛选。`src/shared/data/preference/preferenceSchemas.ts:840`；`src/main/ai/agents/builtin/builtinAgentCapabilities.ts:125-150`。
+2. **绘制。** 消息按工具名识别 Inline UI，再从流式或完整工具参数生成视图。部分参数可解析时可以先投影，未形成可读输入时显示占位；工具失败留给常规工具卡。成功结果只给模型一条确认，消息里的图表、指标或表单来自调用参数。`src/renderer/components/chat/messages/tools/genUi/genUiToolParts.ts:8-26`；`src/renderer/components/chat/messages/tools/MessageTools.tsx:40-45`。
+3. **交互及持久化。** 消息渲染器在工具完成、会话空闲且发送动作可用时放开表单。点击按钮将字段值填入声明的消息模板，走当前对话的普通发送入口，后续模型以用户消息接收。调用参数随工具 part 保留，可随消息重新绘制；字段草稿按消息 ID 和调用 ID 在渲染侧缓存，身份限定在该消息中的这次调用。`src/renderer/components/chat/messages/tools/genUi/MessageGenUi.tsx:19-56`；`packages/gen-ui-protocol/src/form.ts`。
+
+该路径提供可交互的会话内组件及消息回流。独立编辑和对象版本继续由 HTML 或文件路径分别承担；本次检查的 Inline UI 工具与消息组件中未见独立对象存储或按 ID 发送的后续更新 API。导出与移动客户端的实际支持待分别验证。
 
 ## 1. 触发方式、输出协议与对象模型
 
@@ -98,7 +108,7 @@ iframe 档与 webview 档的装载实现在同一文件，见 `HtmlArtifactView.
 - **同意判定**：完整文档是否要弹交互同意门，由 `htmlArtifactRequiresUserConsent` 用 htmlparser2 静态扫描内容后决定。扫描覆盖这几类危险模式：可执行与嵌入标签（script、iframe、object、embed）、行内事件属性、javascript: 与外部 URL、meta refresh、CSS url() 引用（含转义写法）；扫描过程中解析失败按 fail-closed 处理。判定逻辑见 `src/renderer/utils/htmlArtifact.ts:49-106`。
 - **图表**：Mermaid、Graphviz/viz-js、PlantUML 与 SVG 均以静态渲染 + shadow DOM 挂载（`src/renderer/components/Preview/` 及 `CodeBlockView/constants.ts:7`），无交互、无对象身份，留在消息渲染器类目。
 - **代码执行**：只有 python 语言且偏好开关打开时才能执行，入口把脚本交给渲染进程内的 Web Worker 运行，默认超时 60 秒、初始化最多重试 5 次，运行状态可重置；matplotlib 输出的图片以 image 内容显示。主进程另有一套 Python 服务经 IPC 桥接同一个 worker，供 MCP 的 `python_execute` 工具调用。执行入口见 `src/renderer/services/PyodideService.ts:136-188`，桥接侧见 `src/main/services/PythonService.ts` 与 `src/main/ai/mcp/servers/python.ts`。
-- **Agent 执行环境**：三种 runtime 驱动都在会话工作区目录上运行——claude-code 用 Claude Agent SDK 的查询入口，pi 与 pi-durable 用原生会话，工作区路径由 `prepareAgentSessionWorkspaceDirectory` 统一准备（`src/main/ai/runtime/claudeCode/ClaudeCodeRuntimeDriver.ts:3-11,1297-1298`），是"Agent 工具/执行"类目边界，此处只作为产物的产生方记录；其 Bash 工具等调度语义不展开。
+- **Agent 执行环境**：桌面注册 Claude Code、Pi Durable 和本地 Agent 驱动，工作区由会话执行入口解析。文件面板以该会话的磁盘工作区为观察范围，工具注入与审批见 [Agent 工具调查笔记](../Agent工具/Cherry-Studio-Agent工具调查笔记.md)。当前驱动入口见 `src/main/ai/runtime/registerDrivers.ts:251-254`。
 
 ## 5. 用户交互、事件与错误反馈
 
@@ -127,10 +137,16 @@ iframe 档与 webview 档的装载实现在同一文件，见 `HtmlArtifactView.
 - agent 文件的持久化就是磁盘本身，因此产物跨会话存活。系统工作区由托管根目录按日期加 sessionId 生成，用户工作区可指向任意绝对路径并以 `agentWorkspace` 表记录；工作区路径与删除前的引用统计见 `src/main/data/services/AgentWorkspaceService.ts:47-56,115-141`。文件树的展开态与选中态属于渲染器状态，切换 workspace 时随之重置，见 `ArtifactPane.tsx:849-872`。删除工作区前，系统先统计引用它的会话、渠道与任务并在确认对话框中逐项列出，对话框实现在 `WorkspaceDeleteConfirmDialog.tsx`。
 - artifact 对象层没有复制、分享或删除协议，能操作的只有底层文件本身。
 
+### Outputs 索引
+
+Agent 用 `report_artifacts` 报告交付物时，主进程按会话及工作区相对路径写索引。同一会话再次报告同一路径会更新该条；若索引写失败，工具报告仍保留，错误由日志记录。Assistant 的绘图工具则登记 Topic 下的受管文件。`src/main/ai/mcp/servers/cherryReportArtifacts.ts:18-34`；`src/main/data/services/ArtifactService.ts:112-164,225-247`。
+
+资料面板按 Agent 或 Assistant 读取各自未删除会话的产物，并按报告时间排序；条目有数据库 ID，可追到来源会话或文件。Agent 文件仍留在磁盘，索引负责发现和定位；Assistant 受管文件被删除后，该条退出列表。`src/main/data/services/ArtifactService.ts:410-484`；`src/renderer/components/chat/panes/profile/ProfileOutputs.tsx`。
+
 ## 9. 模型回流、对象感知与持续维护
 
 - **chat 内 artifact**：用户编辑后的文本回到消息行，下一回合作为历史上下文一起送进模型，回流通道只有"会话历史重入"这一条，没有对象查询接口。模型因此无法列出或定位某个 artifact（缺少 ID 协议），也无法对它做定向 patch；每回合重新输出 HTML，得到的是新的一份副本。
-- **agent 工作区**：闭环建立在磁盘状态上——模型用文件工具直接读取磁盘的当前内容（含用户编辑），交付物列表靠重复调用 `report_artifacts` 更新，右 pane 按 path 去重；会话可跨回合续跑，支持恢复令牌、转向与后台任务。对象身份绑定在"路径 + 会话工作区"这一组合上，没有单独的对象 ID。去重逻辑见 `agentRightPaneProjection.ts:474-503`，续跑能力由 `AgentRuntimeConnection` 与 `AgentSessionRuntimeService` 承担。
+- **Agent 工作区**：模型用文件工具读取工作区的当前磁盘内容，用户编辑也写回这里。消息与右侧状态投影按路径聚合报告；资料面板的跨会话浏览则读取独立的 Outputs 索引。`src/renderer/pages/agents/components/AgentRightPane/agentRightPaneProjection.ts:963-1004`。
 - **显式引用回流**：文件面板可把文件/目录加入上下文；Office/PDF 选区和文本行评论可作为引用芯片插入当前会话 Composer。事件按 topicId 与当前活动输入层过滤，避免同时挂载的 Composer 吞入别的会话引用。文档引用保留结构锚点、摘录、文件大小与整数毫秒时间戳；行评论保留路径、行范围、原文及用户评论。发送时芯片的提示文本进入用户消息，形成比“下回合模型主动读盘”更明确的目标交接。依据：[AgentRightPane.tsx:1122–1165](../../cherry-studio/src/renderer/pages/agents/components/AgentRightPane/AgentRightPane.tsx#L1122-L1165)、[useComposerSelectionReferenceInsertion.ts:22–42](../../cherry-studio/src/renderer/components/composer/variants/shared/useComposerSelectionReferenceInsertion.ts#L22-L42)。
 - 文档选区序列化为 `selection-ref` 围栏内的 JSON，锚点分别采用表格范围、段落、页面或幻灯片坐标；文本行评论则输出 Markdown 路径、原文围栏与评论。它们是输入文本契约，由模型或 Skill 继续解释，不是宿主对 Office 文件直接执行的结构化编辑命令。浏览器元素批注另走注释芯片，包含页面定位与评论，同样经用户下一次发送回流。依据：[selectionReferenceToken.ts:17–65](../../cherry-studio/src/renderer/components/composer/selectionReferenceToken.ts#L17-L65)、[selectionReference.ts:18–55](../../cherry-studio/src/renderer/types/selectionReference.ts#L18-L55)、[AgentRightPane.tsx:1199–1217](../../cherry-studio/src/renderer/pages/agents/components/AgentRightPane/AgentRightPane.tsx#L1199-L1217)。
 
@@ -142,13 +158,9 @@ iframe 档与 webview 档的装载实现在同一文件，见 `HtmlArtifactView.
 - Pyodide：单例 worker，终止时拒绝所有挂起请求；超时清理；模块状态跨次执行保留（可 reset）。
 - 编辑会话资源在无租约、无脏草稿或错误时才可回收；保留的失败草稿属于当前渲染进程内存状态，本次未确认跨窗口或应用重启恢复。文件编辑资源上限与二进制判断在主进程文件编辑服务处理；HTML 预览另有类型插件自己的大小限制。长会话的压缩与上下文用量属请求类目。依据：[FileEditSessionManager.ts:95–126,488–507](../../cherry-studio/src/renderer/services/fileEdit/FileEditSessionManager.ts#L95-L126)、[useFileEditSession.ts](../../cherry-studio/src/renderer/hooks/useFileEditSession.ts)。
 
-## 11. 当前输出对象补充
+## 11. 文件预览扩展
 
-Artifact 面板新增 XLSX 预览：电子表格解析在 worker 中执行，进入终态时会终止解析 worker，避免已完成或失败任务继续占用资源。PDF 翻译的结果会进入翻译历史与文件管理器，可作为可重新访问的文件对象；它保留页面布局，但并未证实用户或模型能对同一文档执行结构化增量编辑。聊天中的生成图片仍属于消息内投影；除非进入上述文件或 Artifact 表面，否则在本类目中不构成独立运行对象。
-
-XLSX 预览还会解析 drawing/chart XML，把 bar、line、pie、area 图表映射为 ECharts；不支持的散点等类型保留占位与原始类型名，图表锚点数量和引用单元格数均有限额。解析在 worker 内完成，ECharts 实例在组件卸载时释放。依据：`packages/file-preview/src/plugins/spreadsheet/worker/chartXmlParser.ts`、`charts/EchartsChartRenderer.ts:10-36`。
-
-PDF 翻译的结果会进入翻译历史与文件管理器，可作为可重新访问的文件对象；它保留页面布局，但并未证实用户或模型能对同一文档执行结构化增量编辑。聊天中的生成图片仍属于消息内投影；除非进入上述文件或 Artifact 表面，否则在本类目中不构成独立运行对象。
+XLSX 预览在 worker 中解析工作簿的图表，支持的柱形、折线、饼图和面积图由 ECharts 绘制，其他类型可显示带原类型的占位。图表锚点与引用范围受预算约束，组件卸载时释放图表实例。`packages/file-preview/src/plugins/spreadsheet/worker/chartXmlParser.ts`；`packages/file-preview/src/plugins/spreadsheet/charts/EchartsChartRenderer.ts`。
 
 ## 12. 测试、已确认边界与未验证事项
 
@@ -160,14 +172,14 @@ PDF 翻译的结果会进入翻译历史与文件管理器，可作为可重新�
   - 编辑保存载荷：`homeMessageListAdapter.test.tsx:625`
   - 自动保存与冲突：`hooks/__tests__/useFileEditSession.test.tsx`
   - report_artifacts 投影：`agentRightPaneProjection.test.ts`
-- 未发现覆盖"生成→展示→编辑→保存→重开"整链的端到端测试（`tests/e2e/` 仅 app-launch）。
+- 端到端源码包含 HTML 预览高度与滚动用例，以及弹窗预览专项流程。两类脚本均未运行。`tests/e2e/smoke/htmlArtifactPreviewHeight.test.ts`；`tests/e2e/ondemand/specs/html-artifact-popup.ts`。
 - 未运行验证：HTML artifact 实际渲染、同意流程交互、webview 执行行为、Pyodide 执行、自动保存/冲突对话框——本次仅静态确认入口、状态与事件绑定；视觉效果与平台行为（Windows/macOS）未验证。
 - 未覆盖/超出范围：`v2-refactor-temp/` 阶段代码、MiniApp webview（`persist:webview` 分区为自定义应用，非模型输出）、知识库文件处理 artifact（`knowledge.ts` 中为内部处理产物，非生成式输出）、MCP 工具调度。
 
 ## 13. 设计取舍与能力定级
 
 - **取舍**：HTML artifact 无独立 part 类型/对象 ID，换取"模型只需输出普通 Markdown"的协议零成本；对象身份退化为位置派生 ID，代价是无对象级查询与补丁。安全上宁可 fragment 恒禁脚本、document 须显式同意、artifact 资源走 DNS 级 SSRF 防护，把模型输出当作不可信输入处理。agent 侧选择"文件即对象"——工作区磁盘作为共享状态，用户与模型通过同一文件系统协作，避免复制状态，但冲突处理只有写时版本校验，无三方合并。
-- **能力等级**：G3（可执行 Artifact：同意后 HTML 进沙箱 webview 可交互；Python 可执行）与 G4（可编辑工作区：agent 工作区文件树+编辑器+自动保存+冲突处理+模型持续维护同一磁盘对象）同时成立。G5 不具备——模型感知靠通用文件工具而非对象状态协议，chat 内 artifact 无跨会话身份。协议开放度：自由文本探测+工具声明（无 typed part）；更新粒度：整段/整文件覆盖；持续维度：文件为跨会话项目资产、chat artifact 为会话级文本；闭环程度：agent 侧"查询->读取->定向修改"成立，chat 侧仅历史重入。
+- **能力等级**：HTML 和 Python 提供 G3 的隔离执行；工作区文件可编辑、自动保存并重新由模型读取，具备 G4 的持续维护。Inline UI 给消息增加声明式交互，其状态保留在工具参数和表单草稿中，既有 HTML 和文件对象仍按整段或整文件保存。模型通过通用文件工具维护工作区。
 - **已确认边界**：agent 会话消息中的代码块不可编辑（`agentMessageListAdapter.tsx` 未提供 `saveCodeBlock`，`editable` 恒 false）；chat 主界面右侧 pane 无 artifact 面板（右 pane 为话题分支/追踪，`pages/home/Chat.tsx:335-341`）；mindmap/思维导图组件本次未找到（全 renderer 检索 `mindmap|markmap|mind-map` 无结果）。
 
 ## 14. 关键源码索引
@@ -185,3 +197,4 @@ PDF 翻译的结果会进入翻译历史与文件管理器，可作为可重新�
 - Python 执行：`src/renderer/services/PyodideService.ts`、`src/main/services/PythonService.ts`、`src/main/ai/mcp/servers/python.ts`
 - Agent 运行时驱动：`src/main/ai/runtime/claudeCode/ClaudeCodeRuntimeDriver.ts`、`agentSessionWarmup.ts`
 - 系统工作区路径：`src/main/data/services/AgentWorkspaceService.ts:47-56`
+- [已调查能力汇总](../已调查能力汇总/Cherry-Studio-已调查能力汇总.md)：按机制查找详细笔记。

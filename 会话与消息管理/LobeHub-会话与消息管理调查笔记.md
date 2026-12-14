@@ -2,15 +2,25 @@
 
 > 调查对象：`https://github.com/lobehub/lobehub`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`67aaf17da1f43f0b5c851794b796a92d3258b86b`（分支：`canary`）
+> 代码快照：`512b68c92ff22836e3006eef583dbaffae6a1a02`（分支：`canary`）
 >
-> 调查方式：直接阅读源码（SPA 页面路由与 Conversation 组件、全局 ChatStore 与会话级 ConversationStore、conversation-flow 算法包、tRPC 服务端路由与数据库模型）+ grep 检索调用点，关键结论以当前源码接线为依据；未运行应用
+> 调查方式：对照前后快照，追踪侧栏设置、路由预读、会话列表副本和服务端查询；保留其余机制的旧快照源码证据
 >
-> 调查范围：会话定位与消息分桶 key、双层 Store 事实源与同步、消息数据形状与树、Topic 生命周期 CRUD 与分页、消息 CRUD 与分支数据语义、Topic 与消息检索、导入导出与树修复；数据库 schema 迁移脚本、多端并发写入合并未覆盖
+> 调查范围：当前快照覆盖 Topic 来源过滤和侧栏列表投影；消息树、CRUD、迁移、导入导出等沿用下文标记的旧快照
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
+
+## Topic 来源如何进入会话列表
+
+同一 Agent 可以分开浏览聊天、机器人和 Webhook 等来源的话题。侧栏把选择写入该 Agent 的 `chatConfig.topicSources`，默认显示聊天与机器人；Webhook 话题选中来源后才进入这个列表，并带来源标记。群组会话使用自己的系统触发排除规则。设置入口见 `src/features/AgentSidebar/Topic/hooks/useAgentTopicSources.ts:12-30`，来源取值与默认项见 `src/const/topic.ts:57-121`。
+
+路由切入时的本地预读和侧栏挂载后的请求共用查询推导：来源、完成状态与仅看自己的设置一起决定列表查询。这样两个入口能复用同一份合适的持久化页面；同一 Agent 的界面桶仍按容器标识存放，过滤条件用来识别该桶当前应该呈现的查询。请求经 tRPC 交给数据库层筛选；按状态分组时，排序在分页前完成。主链见 `src/hooks/chatTopicListQuery.ts:51-71`、`apps/server/src/routers/lambda/topic/queries.ts:117-202`，SQL 条件见 `packages/database/src/models/topic/list.ts:177-202`。
+
+Channel 执行话题走独立读取。开启 Channels 且选中 Channel 来源时，侧栏在普通话题列表后挂载按频道分组的区块，普通查询的范围保持原样（`src/features/AgentSidebar/Topic/List/index.tsx:41-81`）。跨成员可见性、网络重连与多个窗口同时换过滤器的表现留待实测。
+
+> 证据范围：以上为当前快照的定向复核。下文其余章节基于 `67aaf17da1f43f0b5c851794b796a92d3258b86b`，源码定位以该旧快照为准。
 
 ## 结论摘要
 
@@ -280,7 +290,7 @@ Topic 生命周期在 `src/store/chat/slices/topic/action.ts`（ChatTopicActionI
 ## 8. Agent、模型、知识库与附件绑定
 
 - **绑定粒度**：Agent/模型绑定在会话（topic）级（第 1.3 节）；附件/文件引用与工具选择绑定在消息级（user 消息 metadata + editorData）；工具调用与结果作为独立消息行存在（第 1.3 节）。本次未找到会话级“知识库”绑定字段（知识库检索属于 Agent 角色/工具专项，发送时注入点见对话请求与上下文笔记第 9 节）。
-- **历史快照 vs 引用**：topic 创建时 `snapshotAgentModel` 快照模型/provider（`conversationLifecycle/index.ts` 调用 `src/store/chat/utils/snapshotAgentModel.ts`），会话级配置变化不追溯改旧 topic；消息级 `editorData` 中 skills/tools/mentions 在发送时持久化进 user 消息内容（同一文件，跨轮次存活），属于“写时快照”而非引用。
+- **历史快照 vs 引用**：topic 创建时 `snapshotAgentModel` 快照模型/provider（`conversationLifecycle/index.ts` 调用 `src/store/chat/utils/snapshotAgentModel.ts`），会话级配置变化不追溯改旧 topic；消息级 `editorData` 中 skills/tools/mentions 在发送时持久化进 user 消息内容（同一文件，跨轮次存活），重读消息时使用发送时保存的内容。
 
 ## 9. 设计取舍与已确认边界
 
@@ -323,3 +333,5 @@ Topic 生命周期在 `src/store/chat/slices/topic/action.ts`（ChatTopicActionI
 - `packages/database/src/schemas/{message,topic}.ts`、`packages/database/migrations`：schema 与迁移
 - `apps/server/src/routers/lambda/topic/`（`queries.ts` 的 `searchTopics`）、`routers/lambda/message.ts`（`searchMessages`/诊断修复）
 - `packages/conversation-flow/src/doctor/`、`packages/database/src/repositories/topicDoctor/`
+
+[LobeHub 已调查能力汇总](../已调查能力汇总/LobeHub-已调查能力汇总.md)

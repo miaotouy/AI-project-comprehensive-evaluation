@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-09-16
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：静态源码走读；复核既有生成式输出与运行时笔记（同一代码快照），精读 Stable Diffusion 扩展的生成、媒体消息、重生、函数工具和 slash command 路径，并定位服务端 Stable Diffusion/ComfyUI 路由；未启动服务、未配置模型提供商或 ComfyUI、未运行测试
 >

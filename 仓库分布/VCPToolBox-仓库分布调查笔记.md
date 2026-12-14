@@ -2,79 +2,77 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf`（分支：`main`）
+> 代码快照：`9ccb58e2ba4b47498a0a2124751218e0b06fe812`（分支：`main`）
 >
-> 调查方式：Git 跟踪文件机械统计，并复核 Node 服务、Vue 管理台、插件、Rust workspace 与容器工作流
+> 调查方式：统一口径的 Git 跟踪文件统计；复核服务入口、管理台、插件、原生组件和容器构建配置
 >
-> 调查范围：模块、语言、文档、测试和跨平台代码组织；未运行构建、部署与测试
+> 调查范围：模块、语言、文档、测试、工程配套与平台代码组织；构建、部署和测试运行待验证
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-最新快照（2026-11-04）：Git 跟踪文件 3332 个；可识别源码 1372 文件 / 546854 行；文档 362 文件 / 145336 行；测试 142 文件 / 27741 源码行。主线提交节奏：历史跨度 541 天（2025-05-12 至 2026-11-04）共 3354 次，折算 185.99 次/30天，近90天 483 次（非浅克隆）。
-
 ## 结论摘要
 
-VCPToolBox 是 Node 编排服务、Vue 管理台、插件集合、知识/技能资料与多个 Rust/Python 辅助程序合仓的多运行时插件仓库。`Plugin` 与 `AdminPanel-Vue` 是两大主体；两者内部都包含大批技能文档与 vendor 代码，统计时需要区分产品源码与随仓资产。Rust 代码主要来自 `rust-vexus-lite` 向量检索组件；管理台的构建产物 `dist` 不被跟踪。
+VCPToolBox 把 Node 服务、Vue 管理台、插件集合和多个原生组件放在同一仓库。插件与管理台合计约占源码行数的 66%；Node 负责请求、工具和插件编排，Rust 负责向量检索、冷库原生绑定和部分工具，也用于 Windows 安装器。代码随仓分布还受两类资产影响：管理台跟踪第三方前端代码，日记、知识和图片目录则提供大量文本或二进制资源。
 
 ## 统计与模块分布
 
 | 指标 | 数量 |
 | --- | ---: |
-| Git 跟踪文件 | 3332 |
-| 可识别源码 | 1372 文件 / 546854 行 |
-| 文档 | 362 文件 / 145336 行 |
-| 测试 | 142 文件 / 27741 源码行 |
+| Git 跟踪文件 | 4,290 |
+| 可识别源码 | 1,567 文件 / 608,914 行 |
+| 文档 | 1,476 文件 / 175,247 行 |
+| 测试 | 244 文件 / 52,582 源码行 |
+| 测试文件数 / 源码文件数 | 15.6% |
 
-主要区域：
+主线按第一父链统计（完整历史）：2025-05-12 至 2026-12-11，跨度 578 天，共 2,728 次提交，折算 141.59 次/30 天；末次提交向前 90 天共 440 次。文档数按扩展名识别，测试数按目录和文件名识别；测试资源计入文件数，代码行只计可识别源码。
 
-| 区域 | 文件 / 行数 |
-| --- | ---: |
-| `Plugin`（全部） | 1228 / 772,099 |
-| `AdminPanel-Vue`（全部） | 353 / 200,381 |
-| `AdminPanel-Vue/src` | 264 / 98,891 |
-| `AdminPanel-Vue/vendor` | 22 / 69,731 |
-| `Plugin/SkillBridge` | 213 / 37,531 |
-| `rust-vexus-lite` | 65 / 47,259 |
-| `modules` | 63 / 26,041 |
-| `knowledge` | 263 / 20,952 |
-| 根服务源码 | 19 文件 / 16,295 行 |
+| 区域 | 跟踪文件 | 源码行 | 职责 |
+| --- | ---: | ---: | --- |
+| `Plugin` | 1,427 | 212,140 | 工具、预处理器、伴随服务、技能与插件资产 |
+| `AdminPanel-Vue` | 391 | 189,212 | 管理台；其中 `src` 100,094 行，`vendor` 69,731 行 |
+| `rust-vexus-lite` | 100 | 57,871 | 向量索引、记忆检索与冷库原生绑定；核心 `src` 38,758 行 |
+| `tests` | 195 | 44,880 | 跨模块行为校验和浏览器桥测试 |
+| `modules` | 100 | 36,101 | 对话、上下文、工具、知识库和信任管理等服务内公共逻辑 |
+| 仓库根目录 | 66 | 16,638 | HTTP 服务、插件管理、知识库管理和部署入口 |
+| `vcp-installer-source` | 61 | 15,925 | 独立 Rust 安装器与安装参考资料 |
+| `routes` | 44 | 13,887 | 管理台、协议桥和检索等接口 |
 
-`AdminPanel-Vue/dist` 无被跟踪文件，管理台产物不计入文件规模；`vendor` 仍随仓提交，包含 22 个源码文件与约 6.97 万行。
-
-运行时内核、原生二进制与构建脚本集中在 `Plugin`、`scripts` 与 `tests`：
-
-- `Plugin/ChromeBridge/VCPChrome/webcore/`：扩展运行时内核
-- `CodeSearcher` 的 Node 包装器与 Windows x64 原生二进制
-- `DailyNoteSearcher` Windows 二进制
-- `scripts/build_rust_plugin.js`、根目录的 `rust-toolchain.toml`
-- `tests/chromeBridge/` 的 JEV 传输测试与其余浏览器桥测试
+Node 服务由根 `package.json` 启动，管理台有独立的 npm 清单并由 Vite 打包；根脚本通过 `scripts/ensure_admin_panel.js` 衔接管理台构建。Rust 组件以及安装器各有 Cargo 清单，搜索器另由 `scripts/build_rust_plugin.js` 驱动。请求入口、插件执行和知识库管理仍有根文件，独立路由与内部服务主要在 `routes`、`modules`；这是物理布局与运行时职责的交界。
 
 ## 语言、文档与测试
 
-JavaScript 286,442 行（52.4%）、Rust 85,173 行（15.6%）、Vue 69,257 行（12.7%），其后是 TypeScript 28,640、CSS 24,708、C# 19,274、Python 19,132、HTML 11,527 与 Shell/PowerShell 等。Rust 侧的增量集中在 `rust-vexus-lite`：`src`、`crates`、`benchmarks` 与 `tests` 四块合计约 4.7 万行，另有根目录 `rust-toolchain.toml` 固定工具链。
+| 语言 | 源码行 | 占比 |
+| --- | ---: | ---: |
+| JavaScript | 334,536 | 54.9% |
+| Rust | 96,958 | 15.9% |
+| Vue | 69,660 | 11.4% |
+| TypeScript | 29,779 | 4.9% |
+| CSS | 24,708 | 4.1% |
+| Python | 20,341 | 3.3% |
+| C# | 19,274 | 3.2% |
+| HTML | 11,527 | 1.9% |
 
-文档集中在 `Plugin/SkillBridge`（174 文件 / 73,666 行）、`docs`（68 / 38,203，其中 `docs/archive` 收存退役算法）和 `knowledge/TDBdocs`（8 / 5,406）。测试分布在根 `tests`（93 个 `*.test.js`）、`AdminPanel-Vue`（19）、`Plugin`（6）和 `scripts`（1）；本轮扩充以知识库、JEV 决策链与原生重排为主，尚未与插件数量成比例。
+JavaScript 横跨根服务、插件和随仓前端脚本；Vue 与 TypeScript 主要服务管理界面。插件也包含 Python 的 ComfyUI 工作流辅助脚本，以及 SkillBridge 随技能分发的 .NET 文档工具；后者包含被跟踪的生成文件。
 
-## 跨平台组织与边界
+管理台 `vendor` 约占全仓源码行的 11.5%；移除这一区域仅作敏感性对照，剩余约 53.9 万源码行。已跟踪的原生 `.node` 文件计入总文件规模；`git ls-files AdminPanel-Vue/dist` 无结果。
 
-产品主形态是服务端加浏览器管理台，不是原生多端客户端；Docker CI 明确构建 Linux amd64/arm64（`.github/workflows/ci.yml:19-120`）。插件和 Rust 辅助程序各自带构建边界，`OpenWebUISub`/`SillyTavernSub` 是第三方页面集成层。根目录 `shared/fileKit/` 提供读取、文本、路径、校验、二进制与 diff 的小型公共库，供服务端与插件共用。
+文档的**文件数**集中在 `dailynote`（764 份）、`Plugin`（288 份）与 `knowledge`（263 份）；日记与知识内容也会命中文本扩展名。
 
-多系统兼容加固集中在以下文件：
+按**行数**看，`Plugin/SkillBridge` 单区有 76,269 行，`docs` 有 40,670 行，分别承载技能内容和架构、使用、迁移等文档。根 README 有多语言副本，归档文档在 `docs/archive`，冷库资料还保留在 `knowledge/TDBdocs`。
 
-- `Plugin.js`：进程树终止跨平台化（Windows taskkill 失败回退、Unix 进程组 SIGKILL）
-- `modules/safeFilePath.js`：统一文件路径校验，供需要落盘的模块复用
-- `databaseCoordinator.js`：负责 SQLite 连接与 checkpoint 时机
-- `CodeSearcher`/`DailyNoteSearcher`：按 win32/linux/darwin × x64/arm64 三元组选择原生二进制（`scripts/build_rust_plugin.js` 统一构建）
+测试集中在根 `tests`（195 份，其中浏览器桥 8 份）、`Plugin`（25 份）与 `AdminPanel-Vue`（20 份）。根目录样本覆盖原生工具协议、上下文预算和冷库迁移；插件局部测试以 `Plugin/VTrade` 最集中，其他插件测试分散。测试文件比描述布局；行为覆盖率需要单独测量。
 
-非容器环境的平台兼容性仍因插件而异，本次未逐插件运行。
+## 平台与工程配套
+
+产品运行面是服务端和浏览器管理台。`OpenWebUISub`、`SillyTavernSub` 是第三方前端接入层，聊天客户端另有仓库。容器工作流显式构建 Linux amd64/arm64；随仓 Vexus 原生模块另含 macOS arm64、Windows x64 和 Linux 多种构件。`vcp-installer-source/build.bat` 与 Cargo 的 Windows 条件依赖给出 Windows 安装边界。各插件的运行依赖仍需按目标平台复核。
+
+除容器工作流外，`scripts` 收纳前端装配、原生工具构建和新旧冷库迁移；`shared/fileKit` 提供文件操作公共代码。迁移代码兼容旧冷库资产，运行期由新原生冷库管理器接管，详见[检索增强与认知编排](../检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md)。
 
 ## 关键源码索引
 
-- `package.json`：Node 服务、Admin 构建与 Rust 搜索器构建脚本（`build:code-searcher` 等）
-- `AdminPanel-Vue/`：管理台源码与 vendor
-- `Plugin/`、`routes/`、`modules/`、`rust-vexus-lite/`：插件和服务边界
-- `validate-plugin-json.js`、`normalize-plugin-examples.js`：插件 JSON 的只读校验与示例规范化脚本
-- `modules/knowledgeBase/`：索引、摄取、检索与日记元数据协调
-- `shared/fileKit/`：公共文件读写与路径工具
+- `package.json`、`AdminPanel-Vue/package.json`：Node 和管理台启动、构建边界。
+- `server.js`、`Plugin.js`、`KnowledgeBaseManager.js`：服务装配、插件执行和知识库管理。
+- `rust-vexus-lite/Cargo.toml`、`vcp-installer-source/Cargo.toml`：原生检索与安装器分别构建。
+- `.github/workflows/ci.yml`、`scripts/ensure_admin_panel.js`：容器发布和管理台构建接线。

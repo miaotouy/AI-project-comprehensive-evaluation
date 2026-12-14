@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/coding-agent/src/core/session-manager.ts`、`packages/coding-agent/src/core/agent-session.ts`、`packages/durable/src/session/`、`packages/durable/src/storage/`、`apps/p2/plugins/`）
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：只读源码与版本差异，定向跟踪首条输入落盘、分支选择、context_edit 校验及模型投影；durable 存储与搜索采用文中来源范围，未运行交互会话
+> 调查方式：只读源码与版本差异，定向跟踪首条输入落盘、分支选择、context_edit 校验及模型投影；durable 存储与搜索采用文中来源范围，未运行交互会话；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：会话/消息/分支数据模型、JSONL 文件持久化与版本迁移、生命周期与分支指针、列表扫描与搜索、会话级绑定；发送执行与界面工作流分别进入对话请求与上下文、Chat UI 类目
+> 调查范围：会话/消息/分支数据模型、JSONL 文件持久化与版本迁移、生命周期与分支指针、列表扫描与搜索、会话级绑定；发送执行与界面工作流分别进入对话请求与上下文、Chat UI 类目；p4 分库与恢复另见专题
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -135,7 +135,7 @@ AgentSession.prompt() -> Agent -> agentLoop（执行链 -> 对话请求与上下
 ## 9. 设计取舍与已确认边界
 
 - **追加型树会话**：原始条目一直保留，分支切换与 context_edit 只改变当前的模型投影；代价是单个文件持续增长，恢复时要把整份文件读进内存（`session-manager.ts:628`）。
-- **压缩是重写而非分页**：压缩后旧条目仍在文件中但不再进上下文，保留可回溯性（执行侧见对话请求与上下文笔记 §3）。
+- **压缩重写上下文**：旧条目仍在文件中，后续请求使用摘要和保留的近期内容，保留可回溯性（执行侧见对话请求与上下文笔记 §3）。
 - **上下文边界明确**：custom 条目、带 excludeFromContext 的 bashExecution 与 display=false 的 custom_message 各自独立控制"是否进 LLM 上下文"与"是否可见"（执行侧见对话请求与上下文笔记 §2）。
 - **首条用户输入即可落盘**：无对话的启动不留文件；首轮无助手回复时，用户提示仍可从文件恢复（§2）。
 - **两套并行的会话实现**：coding-agent 的 `SessionManager`（v3 header、JSONL 树）与 `packages/durable` 的 harness（不可变 entry + commit、四类存储后端）互不引用；CLI/TUI 走前者，p2 走后者，两套事实源未合并（§12）。
@@ -160,7 +160,15 @@ durable 的会话模型把对话记录（不可变 entry）、对象拥有的文
 
 迁移关系仍有张力：旧 coding-agent v3 文件可以被 durable 一侧发现并作为只读会话打开，首次非空提交时升级；两套事实源未合并，同一台机器上 CLI 与 p2 各写各的。`packages/agent` 现在只剩 Agent 循环、类型与 provider 代理，不再承载 harness。
 
-## 13. 关键源码索引
+## 13. p4 会话事实源与恢复
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 将工作区与会话执行分库存放。服务器保存会话所属工作区、索引和访问关系；worker 打开该会话目录下的 SQLite，由 Durable 保存会话及运行记录。Transcript 把 feed 的历史分页与监听结果合并成界面列表，列表和消息呈现是投影。两处数据库的打开位置是 `apps/p4/src/server.ts:218` 和 `apps/p4/src/worker.ts:151`。历史分页与实时监听见 `apps/p4/plugins/transcript/conversation-model.ts`。
+
+归档或移除令当前 worker 关闭 harness；恢复归档后，下一 worker 从已有会话存储重新打开。备份恢复是另一个入口：从目标选定设备，先恢复服务端索引库，再恢复归属该设备的会话库，写入缺失或为空的数据目录。见 `apps/p4/plugins/harness/runtime.ts:296-308`、`apps/p4/plugins/backup/restore.ts:75-128`。p4 会话全文搜索、跨窗口高并发和中途备份失败恢复未运行验证；CLI 分支树与格式迁移仍对应旧快照。
+
+## 14. 关键源码索引
 
 - `packages/coding-agent/src/core/session-manager.ts`：`:988` 类、`:1173` 落盘、`:1125` 整文件重写、`:1916`/`:1937` 列表、`:1590`/`:1643` 分支、`:1826` fork、`:287-341` 版本迁移、`:628` 读取；`:43` header、`:183` entry 类型
 - `packages/coding-agent/src/core/agent-session.ts`：`:1123` message_end 落盘、`:1562` 工具集、`:4317` 统计、`:4448` JSONL 导出

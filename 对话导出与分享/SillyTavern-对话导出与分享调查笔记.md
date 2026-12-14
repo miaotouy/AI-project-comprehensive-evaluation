@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-09-16
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：静态源码局部调查；读取过去聊天列表导出按钮与点击处理器、`/api/chats/export` 服务端实现（jsonl 直读与 txt 投影）、`/api/chats/import` 与 `/api/chats/group/import` 转换器、Assistant 聊天导出/导入、消息持久化 schema（swipes/swipe_info/branch/附件引用）、群聊消息结构；检索 html2canvas/jsPDF/window.print/navigator.share 等库与 API；未运行应用
 >
@@ -53,7 +53,7 @@ assistantNote 模板 .assistant_note_export
 - 主入口是“管理聊天文件”弹窗：`#option_select_chat` 选择器经渲染函数链打开弹窗，每个聊天块各渲染一个导出按钮，按钮落在键盘可聚焦序列内。本次未找到斜杠命令、消息级菜单或 Chat UI 中的其他导出入口（`public/index.html:6779-6780`、`public/script.js:8521-8558`、`public/scripts/keyboard.js:25-26`）。
 - 导出源：服务端按请求整读磁盘上的单个完整聊天文件，用户选区或可见消息子集不参与导出。角色聊天与群聊共用同一模板与点击处理器，群聊请求带群聊标记、头像地址留空，服务端据此决定读取 chats 还是 groupChats 目录（`public/script.js:11447-11453`、`src/endpoints/chats.js:608-614`）。
 - 用户目标：JSONL 面向存档与跨应用/跨安装交换，TXT 面向阅读传播。无批量导出，一个按钮导出一个文件。
-- 次要入口是 Assistant 临时聊天的“Export as JSONL / Import from JSONL”按钮：导出把当前内存会话序列化，过滤掉 ASSISTANT_NOTE 类型的系统消息；导入解析文件后直接拼接进当前会话。这条往返全部在浏览器端完成，不经过服务端管线（`public/scripts/templates/assistantNote.html:5-12`、`public/scripts/chats.js:2138-2180`）。
+- 次要入口是 Assistant 临时聊天的“Export as JSONL / Import from JSONL”按钮：导出把当前内存会话序列化，过滤掉 ASSISTANT_NOTE 类型的系统消息；导入解析文件后直接拼接进当前会话。这条往返全部在浏览器端完成，不经过服务端管线（`public/scripts/templates/assistantNote.html:5-12`、`public/scripts/chats.js:2140-2182`）。
 
 ## 2. 范围选择、内容口径与字段过滤
 
@@ -61,7 +61,7 @@ assistantNote 模板 .assistant_note_export
 - JSONL 口径是持久化原始数据：服务端直读原文件后原样回传，中间不做字段过滤、格式转换或脱敏，系统消息、chat 元数据以及 `extra` 里的 token 计数、模型标识、生成 ID 等内部字段都随文件交付（`src/endpoints/chats.js:625-643`）。
 - TXT 口径是可见正文：服务端跳过系统消息，每行按“说话人名: 文本”输出；正文优先取 display_text（只有 translate 扩展会写入该字段），取不到时回退到消息本体，译文存在时导出译文、否则导出原文。输出中没有标题、日期或模型与角色元信息（`src/endpoints/chats.js:653-660`、`public/scripts/extensions/translate/index.js:215`）。
 - swipe 口径：持久化数据里当前文本与活动 swipe 互为镜像，TXT 因此只含活动 swipe，JSONL 保留 swipes 全历史（`public/script.js:6837-6895`）。
-- Assistant 导出口径：序列化前先从内存会话中剔除 ASSISTANT_NOTE 类型的系统消息，其余消息（含其他系统消息与 swipe）原样写出（`public/scripts/chats.js:2147`）。
+- Assistant 导出口径：序列化前先从内存会话中剔除 ASSISTANT_NOTE 类型的系统消息，其余消息（含其他系统消息与 swipe）原样写出（`public/scripts/chats.js:2149`）。
 
 ## 3. 附件、资源与离线封装
 
@@ -149,7 +149,7 @@ TXT/JSONL 导出无任何独立分享稿对象：无预览、无编辑、无内�
 - `public/index.html`（导出按钮 `:6779-6780`；导入表单 `:6662-6678`）
 - `public/scripts/utils.js`（`download` `:405`）
 - `src/endpoints/chats.js`（`/export` `:604`；jsonl 直读 `:625`；txt 投影 `:645`；`/import` `:696`；`/group/import` `:676`；`flattenChubChat` `:258`；外部格式转换器 `:110-308`；`backupChat` `:41`）
-- `public/scripts/chats.js`（Assistant 导出/导入 `:2138-2180`）
+- `public/scripts/chats.js`（Assistant 导出/导入 `:2140-2182`）
 - `public/scripts/templates/assistantNote.html`
 - `public/scripts/bookmarks.js`（`createBranch` 分支文件语义 `:186-243`）
 - `public/scripts/group-chats.js`（群聊消息结构 `:594-608`；`importGroupChat` `:2318`）

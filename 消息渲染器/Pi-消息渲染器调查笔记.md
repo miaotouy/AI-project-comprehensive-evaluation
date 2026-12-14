@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/tui/`、`packages/coding-agent/src/modes/interactive/components/`）
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：只读源码梳理组件树、Markdown 管线与事件流；未在真实终端运行
+> 调查方式：只读源码梳理组件树、Markdown 管线与事件流；未在真实终端运行；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：输入模型、流式链路、列表与滚动、消息壳层、Markdown/代码/富文本管线、工具与附件节点、交互反馈、性能与扩展机制；HTML 导出属独立静态生成，只说明调用关系
+> 调查范围：输入模型、流式链路、列表与滚动、消息壳层、Markdown/代码/富文本管线、工具与附件节点、交互反馈、性能与扩展机制；HTML 导出属独立静态生成，只说明调用关系；另含 p4 与 TUI Markdown 定向复核
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -130,7 +130,15 @@ fullscreen transcript 仍使用完整渲染行，但搜索已缓存可搜索语�
 
 TUI 还建立了通用鼠标事件分派与捕获，组件可处理 press、drag、release、click 和 wheel；编辑器主动放行拖选，使选区能够跨过输入区。该能力扩展了交互层，不改变消息仍按完整组件重建、聊天列表不虚拟化的结论（`packages/tui/src/tui.ts:21-59`、`packages/tui/src/tui-alt-screen.ts:771-943`、`packages/tui/src/components/editor.ts:641-642`）。
 
-## 14. 关键源码索引
+## 14. p4 流式 Markdown 与 TUI 的复用单位
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 Transcript 用 Marked 把回复拆成顶层段落、代码块、表格等。流式更新保留已经稳定的块实例，重扫末尾开放区；若尾块首行未结束，前一块也继续参与重扫，避免半截标题把前文提前分块。回复提交后，已落盘消息会整篇解析，晚出现的链接定义也在此时补齐。见 `apps/p4/plugins/transcript/blocks.ts:20-89`、`apps/p4/plugins/transcript/rows/answer-row.tsx:26-61`。
+
+CLI 的终端 Markdown 走另一条实现：仍按当前文本做块级词法分析，按原文复用未变顶层块的行内 token，末块始终重解析。若全文有引用式链接定义，或前文留下未闭合的行内状态，相关复用会停用。两项复用边界不同：p4 复用已稳定的前缀块，终端复用块内解析结果。见 `packages/tui/src/components/markdown.ts:252-322`。未测量真实终端或浏览器帧耗时。
+
+## 15. 关键源码索引
 
 - `packages/tui/src/components/markdown.ts:277-369`：Markdown 渲染主流程；`146-169`：流式围栏裁剪；`454` 起：token 渲染
 - `packages/coding-agent/src/utils/syntax-highlight.ts:80-142`：hljs scope→ANSI

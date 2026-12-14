@@ -12,6 +12,13 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## 会话终端与提交失败反馈
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。布局、窗口化、Composer 的其余交互和键盘连续性仍以正文的旧快照为准。
+
+- **终端侧栏**：聊天侧栏新增会话终端。面板依会话工作目录接入主进程 PTY，展示输出，转发输入和尺寸调整，并提供结束、重启与缺少工作目录时的反馈。入口见 `src/renderer/src/components/sidepanel/ChatSidePanel.vue:160`，进程生命周期见 `src/main/terminal/sessionTerminalService.ts`。
+- **提交结果**：Composer 捕获提交错误并显示路由错误描述；用户主动取消的预期中止走单独分支。发送接纳与后续生成仍各有反馈，从草稿提升会话等主进程语义见 [Chat 概览](../Chat/DeepChat-Chat调查笔记.md)。证据见 `src/renderer/src/features/chat-page/composables/useComposerSubmit.ts:897-914`。
+
 ## 结论摘要
 
 DeepChat 是 Electron 桌面 GUI，聊天工作台由 ChatPage 单一页面组合：

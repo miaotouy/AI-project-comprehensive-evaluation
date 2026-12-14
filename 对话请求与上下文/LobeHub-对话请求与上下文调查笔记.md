@@ -2,15 +2,25 @@
 
 > 调查对象：`https://github.com/lobehub/lobehub`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`67aaf17da1f43f0b5c851794b796a92d3258b86b`（分支：`canary`）
+> 代码快照：`512b68c92ff22836e3006eef583dbaffae6a1a02`（分支：`canary`）
 >
-> 调查方式：直接阅读源码（会话级 ConversationStore 发送 action、全局 ChatStore 的 agentRun/operation/aiAgent slices、Gateway HTTP 路由、工具审批与恢复链）+ grep 检索调用点，全部行号按当前 HEAD 逐一核对；未运行应用
+> 调查方式：对照 Agent 运行时的上下文编译、预算判定、摘要持久化与模型重入；保留其余机制的旧快照源码证据
 >
-> 调查范围：发送入口与消息构建、同会话队列、历史选择、上下文拼装、命令总线与压缩、Runtime/Gateway 交接、流式事件处理、完成回写副作用、工具审批与任务恢复、页面重载后的 Gateway 重连；Provider adapter 内部字段、服务端 Agent runtime 与 Gateway resume 服务端实现未覆盖
+> 调查范围：当前快照覆盖常规 Agent 模型请求的压缩时机及回流；发送入口、供应商适配与其他分支沿用下文标记的旧快照
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
+
+## 压缩预算在上下文编译后判定
+
+常规 Agent 回合进入 `call_llm` 后先由 Context Engine 组出候选请求；只有在提供压缩预算和上下文计量时，才对组装后的请求检查长度。达到阈值会转入压缩阶段；低于阈值时，运行时也会评估缓存已冷却、可压缩历史规模和低成本摘要模型是否满足提前压缩条件。暂停模型分发时保留当前 assistant 占位行，后续模型步骤继续使用同一行（`packages/agent-runtime/src/executors/callLlm.ts:416-511`）。
+
+摘要执行器按缓存状态和模型配置取用不同路径：热缓存可重建已有请求前缀，用运行模型附加摘要指令；冷缓存优先采用专用摘要模型，常规压缩可回退到主模型。低于预算阈值的提前压缩只接受低成本模型。摘要成功后写回压缩消息组，将最近消息放在摘要之后并继续模型步骤。见 `packages/agent-runtime/src/executors/compressContext.ts:59-178`、`:441-557`；回合重入见 `packages/agent-runtime/src/agents/GeneralChatAgent.ts:1040-1105`。
+
+这个检查点把预算建立在实际拼装结果上，工具结构与上下文加工后的长度都在请求侧评估；是否节约模型费用取决于实际命中、供应商计费和摘要效果，本次仅确认控制流与保存路径。
+
+> 证据范围：以上为当前快照的定向复核。下文其余章节基于 `67aaf17da1f43f0b5c851794b796a92d3258b86b`，源码定位以该旧快照为准。
 
 ## 结论摘要
 
@@ -173,3 +183,5 @@ Chat UI 发送（界面入口见 Chat UI 笔记）
 - `src/store/chat/slices/agentRun/actions/transports/gateway/gateway.ts`（891-1004+ reconnectToGatewayOperation）
 - `src/features/Conversation/store/slices/tool/action.ts`（18-208 转发层）
 - `src/routes/(main)/agent/features/Conversation/ConversationArea.tsx`（98-108 重连/定时任务挂载）
+
+[LobeHub 已调查能力汇总](../已调查能力汇总/LobeHub-已调查能力汇总.md)

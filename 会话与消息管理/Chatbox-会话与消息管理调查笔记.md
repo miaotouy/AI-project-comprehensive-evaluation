@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：直接阅读源码（React 组件、renderer store、`@chatbox/core` 应用层与端口、SQLite 行存储与平台存储适配），符号对照当前 HEAD 核实，未运行应用
 >
@@ -57,7 +57,7 @@ SessionTree = { session: SessionRecordV2, threads: ThreadRow[], messages: Messag
 
 ### 1.1 会话列表分组：只认 `starred`，不知道 thread/fork 存在
 
-`SessionMetaSchema`（`src/shared/types/session.ts:390-400`，由 pick 挑选字段）只包含列表展示所需的元信息，**不包含** `threads`、`messageForksHash`、`messages` 等消息级结构。挑选的字段如下：
+`SessionMetaSchema`（`src/shared/types/session.ts:390-405`，由 pick 挑选字段）只包含列表展示所需的元信息，**不包含** `threads`、`messageForksHash`、`messages` 等消息级结构。挑选的字段如下：
 
 | 字段 | 用途 |
 | --- | --- |
@@ -90,7 +90,7 @@ SessionTree = { session: SessionRecordV2, threads: ThreadRow[], messages: Messag
 
 renderer 侧由 `src/renderer/packages/context-management/compaction-boundary.ts`（boundary 必须通过上下文合格性过滤且不能是摘要自身）负责挑选边界，提交动作走 `@chatbox/core` 的 `SessionService.commitSessionCompaction`（应用层在同一提交里写摘要行、压缩点与 thread 摘要）。
 
-复制会话/挪 thread 成独立会话时，`remapCompactionPoints`（`src/shared/types.ts:313-337`）按完整 id 映射重映射压缩点，映射不上的点被丢弃（`stores/session/crud.ts:92-102`）。
+复制会话/挪 thread 成独立会话时，`remapCompactionPoints`（`src/shared/types.ts:314-338`）按完整 id 映射重映射压缩点，映射不上的点被丢弃（`stores/session/crud.ts:92-102`）。
 
 **触发阈值**：`compaction-detector.ts` 的 `checkOverflow`（`:31-58`）按下式判定；其中固定输出预留 32,000 token，默认阈值系数 0.6，`compactionThreshold` 可经全局设置调整（常量定义与取值见 `:4-5、:49`）；未知模型（无法确定 contextWindow）不触发。
 
@@ -100,11 +100,15 @@ isOverflow = tokens > max(contextWindow - 32000, contextWindow*0.5) * compaction
 
 `compaction.ts`（`:57-125`）先按会话估算 token（带 react-query 缓存）再触发上述判定；压缩执行链（`runCompactionWithStreaming`，`:167-263`）：生成摘要（流式 UI 态）、打摘要标记、找 boundary、构建压缩点，最终原子提交；摘要流式期间 boundary 若被删除则放弃提交（`:240-247`，不报错，下次发送重试）。
 
+
+
 ### 1.5 ForkMarker：唯一真正打通"消息级"与"会话级"的地方
 
-`Message.isForkMarker` + `forkedFromSessionId`（`src/shared/types/session.ts:332-333`）是第四个概念：把 thread 挪成独立会话、或复制会话时，复制流程（`crud.ts:53-123`）会在**新会话**顶部插入一条 `isForkMarker: true` 的助手消息，该字段指回源会话 id。**这是唯一一处"消息级分支"和"侧栏新增一个会话条目"产生真实关联的地方**——把一段 thread 历史"独立"出来，就是新建一个会话元记录。
+`Message.isForkMarker` + `forkedFromSessionId`（`src/shared/types/session.ts:332-333`）是第四个概念：把 thread 挪成独立会话、或复制会话时，复制流程（`crud.ts:53-151`）会在**新会话**顶部插入一条 `isForkMarker: true` 的助手消息，该字段指回源会话 id。**这是唯一一处"消息级分支"和"侧栏新增一个会话条目"产生真实关联的地方**——把一段 thread 历史"独立"出来，就是新建一个会话元记录。
 
 **结论**：会话列表分组（starred）、thread（同会话内的历史区间）、fork（同一消息位置的平行分支）、summary（消息级压缩标记）是四套彼此独立的数据结构和交互面，唯一的交叉点是"move thread to conversations"这个操作会把 thread 数据转成一个新的顶层会话。
+
+手动“压缩到这里”使用选中消息作为含边界，提交时把摘要插在边界之后并继承其下游分叉；后续原消息仍可读取。提交重查选中边界的有效性，并防止新旧压缩范围冲突。见 `packages/chatbox-core/src/application/session/session-compaction-command.ts:65-108`。
 
 ## 2. 事实源、索引与持久化
 
@@ -192,6 +196,8 @@ isOverflow = tokens > max(contextWindow - 32000, contextWindow*0.5) * compaction
 - 删除生成中的消息同样走带合并保护的全量写路径，合并只映射仍然存在的消息，不会复活已删除消息。
 - **删除时的状态清理**：删除路径统一清理 query 缓存、UI map、atom 缓存、滚动位置、未读活动与挂起队列（3.2）。
 
+SQLite 新增递归路径查询，以消息关系在存储侧查找祖先或活动路径，再装载需要的行。启动恢复仍按会话报告读取失败，新增可打开的诊断详情和恢复数据导出入口；恢复写入保留会话排序信息。见 `packages/chatbox-core/src/persistence/session-row-relations-sql.ts:65-148`、`src/renderer/packages/session-startup-recovery/`。
+
 ## 7. 迁移、导入导出与保留策略
 
 - 平台存储的 schema 演进策略见 2.5：IndexedDB 只做加法式变更、不做 version 升级，SQLite 侧随列迁移演进。
@@ -199,17 +205,19 @@ isOverflow = tokens > max(contextWindow - 32000, contextWindow*0.5) * compaction
 - 导出：`exportChat` 已迁到 `packages/chatbox-core/src/backup-export/`，范围与格式枚举本次未逐函数复核，导出内容的界面入口在 Chat UI 类目。
 - 导入导出、备份恢复、崩溃恢复与多窗口竞争在本类目范围内未做运行验证（见未验证事项）。
 
+设置页支持导入 DeepSeek v3 ZIP 或下载链接。核心导入器逐会话转换标题、置顶、消息时间与有效问答分支，按原活动节点选中路径；可取到的图片写入资源存储，搜索结果转成引用。每个会话独立发布，取消保留已发布项，重复导入产生新会话。见 `packages/chatbox-core/src/importers/deepseek/index.ts:140-245` 与同目录 `convert.ts`。
+
 ## 8. Agent、模型、知识库与附件绑定
 
 - **首次创建时内联**：工作目录、全权限开关与 agentMode 在首条消息落地时，由首页提交入口一并写进新会话的设置（3.1）。正式会话的 agentMode 另有持久化路径，设置入口把它写进会话设置的 agentMode 字段。见 `src/renderer/routes/index.tsx` 的 `handleSubmit` 与 `stores/session/agent-mode.ts:101` 起的 `setSessionAgentMode`。
 - **知识库**：前端只保存知识库的 id 与名称句柄，绑定以会话 id 为键，落在界面 store 的映射或新会话的临时状态里；真实检索发生在生成阶段（见对话请求与上下文笔记）。映射入口见 `src/renderer/stores/uiStore.ts` 的 `sessionKnowledgeBaseMap`。
-- **Copilot**：选中 copilot 时把会话的 `copilotId` 设成该 id，并把首条消息写成一条携带 copilot 提示词的 system 消息；创建出来的仍是普通 chat 类型会话，该字段供用量统计使用。见 `src/renderer/routes/index.tsx:211-234,302-306`。
-- **开关的持久化位置**：网页浏览与知识库绑定都以会话 id 为键写进持久化的界面 store，新会话模式偏好、工作目录与命令审批默认值也在同一份持久化投影里。正式会话的 Agent 模式写进会话设置，读取时优先取该设置，取不到再回退到旧模式 map。首页临时对象与旧模式 map 本身仍是内存态。见 `src/renderer/stores/uiStore.ts:419-436`、`src/renderer/stores/session/agent-mode.ts:21-54,162-201`。
+- **Copilot**：选中 copilot 时把会话的 `copilotId` 设成该 id，并把首条消息写成一条携带 copilot 提示词的 system 消息；创建出来的仍是普通 chat 类型会话，该字段也用于角色关联和用量统计。见 `src/renderer/routes/index.tsx:221-233,254-305`。
+- **开关的持久化位置**：网页浏览与知识库绑定都以会话 id 为键写进持久化的界面 store，新会话模式偏好、工作目录与命令审批默认值也在同一份持久化投影里。正式会话的 Agent 模式写进会话设置，读取时优先取该设置，取不到再回退到旧模式 map。首页临时对象与旧模式 map 本身仍是内存态。见 `src/renderer/stores/uiStore.ts:427-445`、`src/renderer/stores/session/agent-mode.ts:21-54,162-201`。
 
 ## 9. 设计取舍与已确认边界
 
-- **批量归档故意不做性能优化**：代码注释直接承认逐条更新 meta 行、不针对超大批量归档做优化，是被记录在案、而非被忽略的工程取舍。
-- **恢复归档会话不重置 `sortOrder`**：恢复后出现在归档前位置而非列表顶部，可能与用户预期不符。
+- **批量归档**：逐条更新会话 meta 行，耗时随本批会话数变化。
+- **归档恢复的排序**：保留 `sortOrder`，恢复后沿用归档前的相对位置。
 - **Fork 清理双路径收敛**：`cleanupEmptyForkBranches` 合并为单一函数内的 root/thread 两条路径，root 层改写激活子节点并自动切换分支、thread 层只更新 thread 上的分支投影，两者行为仍不完全对称。
 - **IndexedDB 无 version 升级**：兼容降级客户端的代价是 schema 只能加法演进（2.5），SQLite 侧则由列迁移承担。
 - **首页临时状态耦合**：`newSessionState` 整体清空依赖"workingDirectories/agentFullAccess 已内联进 settings"这一隐式顺序（3.1），代码注释明确但不直观；`newSessionState.webBrowsing` 字段在类型中声明但全仓库无读写点（Chat UI 笔记 3.1）。

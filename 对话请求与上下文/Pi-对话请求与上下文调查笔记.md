@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/coding-agent/src/core/agent-session.ts`、`packages/coding-agent/src/core/compaction/`、`packages/coding-agent/src/core/system-prompt.ts`、`packages/agent/src/agent.ts`、`packages/agent/src/agent-loop.ts`）
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：只读源码与版本差异，定向跟踪会话投影、事件落盘、steer 消费边界及 durable 工具重放；其余请求与压缩机制采用文中来源范围，未运行交互会话
+> 调查方式：只读源码与版本差异，定向跟踪会话投影、事件落盘、steer 消费边界及 durable 工具重放；其余请求与压缩机制采用文中来源范围，未运行交互会话；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：发送主链路（prompt 输入处理）、上下文投影与 system prompt 组装、token 估算与自动压缩、agentLoop 工具循环、流式事件链、abort/重试/steer/followUp；会话持久化与界面工作流分别进入会话与消息管理、Chat UI 类目
+> 调查范围：发送主链路（prompt 输入处理）、上下文投影与 system prompt 组装、token 估算与自动压缩、agentLoop 工具循环、流式事件链、abort/重试/steer/followUp；会话持久化与界面工作流分别进入会话与消息管理、Chat UI 类目；另含 p4 投递与 CLI 定向复核
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -81,7 +81,7 @@ TUI/输入 -> AgentSession.prompt() (core/agent-session.ts:1116)
   - 摘要：`compact` 以 `SUMMARIZATION_SYSTEM_PROMPT` 生成摘要，写出保留起点、压缩前 token 数与文件操作清单 `CompactionDetails`（`compaction.ts:817-919`）。
   - 模型调用：摘要本身也是一次独立的 LLM 调用，统一走 `completeSummarization` 并复用 `settings.retry` 预算，结果由 `SessionManager.appendCompaction` 落盘（`compaction.ts:562-581`、`packages/coding-agent/src/core/session-manager.ts:1097-1119`）。
   - 手动入口：`/compact` 直接调用 `compact()`（`agent-session.ts:1790-1933`；入口见 Chat UI 笔记 §1）。
-- 压缩是重写而非分页：旧条目仍在文件中但不再进上下文（持久化形状见会话与消息管理笔记 §9）。
+- 压缩用摘要替换较早的请求上下文，旧条目仍留在会话文件中（持久化形状见会话与消息管理笔记 §9）。
 
 ## 4. SDK、Provider、模型与协议交接
 
@@ -152,7 +152,17 @@ durable 把一次输入拆成接纳与执行两层。`submit()` 先把输入持�
 
 稳定链的 compaction 设置支持按精确 `provider/modelId` 覆盖 reserveTokens 与 keepRecentTokens；两个字段分别回退到普通设置和内置默认值，模型切换后的下一次检查即采用新预算（`packages/coding-agent/src/core/settings-manager.ts:867-899`、`packages/coding-agent/docs/compaction.md:422-444`）。
 
-## 14. 关键源码索引
+## 14. p4 请求投递与 CLI 并发预处理
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 将发言人和会话区分开：相同发送者以相同请求 ID 重试时复用原提交，不同发送者的 ID 分属各自命名空间。引用在提交阶段等待所需能力就绪后解析，再按目标模型适配其中的图像；随后由 Durable 决定投递到当前还是后续回合。发送者在排队期间可撤回自己的项；如果该输入在权限检查与撤回之间已进入回合，返回已离开队列。见 `apps/p4/plugins/sessions/agent-conversation.ts:101-139`、`apps/p4/plugins/harness/runtime.ts:342-397`。
+
+Durable 在会话 worker 内从会话存储打开。工具、模型和执行环境由 worker 中当前持有的能力装配；单次 run 以启动时的位置执行，下次 run 才采用迁移后的位置。会话归档或移除时关停当前 harness，恢复后由新 worker 再打开。见 `apps/p4/plugins/harness/runtime.ts:296-308`、`apps/p4/plugins/harness/runtime.ts:418-484`。
+
+CLI 的提示词预处理可以异步运行。若另一条输入已在这段等待期间启动回合，提交阶段再次看流式状态，按调用者提供的 steer 或 follow-up 方式进入队列。CLI 另在请求前从实际使用的模型刷新 system prompt 的 `model` 段。见 `packages/coding-agent/src/core/agent-session.ts:2258-2288`、`packages/coding-agent/src/core/agent-session.ts:1851-1886`。未对新版的长会话压缩、取消和自动重试执行完整回归。
+
+## 15. 关键源码索引
 
 - `packages/coding-agent/src/core/agent-session.ts:2121`：prompt 主链路；`:1123`：事件处理与落盘；`:2322`/`:2338`：steer/followUp；`:3203`：压缩判定
 - `packages/coding-agent/src/core/session-manager.ts:418-470`：上下文构建

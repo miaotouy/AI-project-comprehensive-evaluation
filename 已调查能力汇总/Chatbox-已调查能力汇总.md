@@ -2,9 +2,9 @@
 
 > 汇总对象：`Chatbox`（源码仓库 `https://github.com/chatboxai/chatbox`）
 >
-> 汇总更新日期：2026-11-05
+> 汇总更新日期：2026-12-11
 >
-> 依据：本工作区内 15 份 Chatbox 单项目调查笔记（含检索增强与认知编排），均已复核至代码快照 `d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支 `main`）；另参考 [特色功能贡献统计](../AI客户端特色功能贡献统计.md)
+> 依据：15 份 Chatbox 单项目笔记；14 份以 `main` 的 `f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a` 为基准，生成式输出与运行时专项沿用 `d17455c5ca8fd3ff44385c6d4d2118599e4c970f`；另参考[特色功能贡献统计](../AI客户端特色功能贡献统计.md)
 >
 > 汇总方法：阅读各来源笔记的结论摘要与关键章节，按功能主题合并重复能力，保留证据状态标记并链接来源；高风险会话、工具、侧面板与图像任务结论另以当前源码主链核实
 >
@@ -14,13 +14,13 @@
 
 ## 项目概览
 
-Chatbox 是一个 local-first、以单个 Session 为存储单元的多模型聊天客户端，提供 Electron 桌面端、Web 端与 Capacitor 移动端三套产品表面，TypeScript 高度统一的多端仓库。核心产品面包括：单会话聊天工作台（固定 `Header → MessageList → InputBox` 三段式）、角色模板 Copilots、Agent 模式与工具系统（MCP、Skills、沙箱代码执行、知识库/Web Search）、图像生成工作台、对话导出与整库备份、以及仓库内伴生的团队 API 资源共享方案。根 README 已明显落后于当前代码（声明不符详情见文末）。
+Chatbox 是一个 local-first、以会话头、线程行和消息行为持久化核心的多模型聊天客户端，提供 Electron 桌面端、Web 端与 Capacitor 移动端三套产品表面，TypeScript 高度统一的多端仓库。核心产品面包括：单会话聊天工作台（固定 `Header → MessageList → InputBox` 三段式）、角色模板 Copilots、Agent 模式与工具系统（MCP、Skills、沙箱代码执行、知识库/Web Search）、图像生成工作台、对话导出与整库备份、以及仓库内伴生的团队 API 资源共享方案。根 README 已明显落后于当前代码（声明不符详情见文末）。
 
 ## 完成度速览
 
 多数核心能力已经以静态源码走通入口、状态、执行与结果处理，包括聊天主链、Work Mode、工具与检索、图像生成、导出和本地持久化。团队 API 共享仍停留在部署入口确认；Copilots 远端精选、真实模型计费、第三方 MCP OAuth 兼容性和 VibeDrop 发布依赖外部服务，未做运行确认。精确能力数量不再单列，避免同一能力跨多个类目重复计数。
 
-**证据口径**：本汇总的“主链确认/静态源码确认”表示已在当前代码快照复查入口、状态、执行与结果处理构成的实现路径。“未运行验证”只保留需要在目标环境观察的 UI、端到端、时序与外部依赖表现，不使实现结论失效。会话与消息管理、消息渲染、LLM 渠道管理、应用界面基础设施与 Chat 概览已按当前快照做机制级复核；其余类目完成元数据对齐与被引用路径的定位收口，机制细节未逐条复核。
+**证据口径**：“主链确认”指来源笔记已通过源码确认入口、状态、执行与结果；视觉表现、端到端时序和外部服务结果需另行运行验证。生成式输出与运行时沿用其专项笔记列出的代码快照。
 
 ## 功能能力摘要
 
@@ -28,7 +28,7 @@ Chatbox 是一个 local-first、以单个 Session 为存储单元的多模型聊
 
 - **Copilots 角色模板（提示词库的当代形态）**：Copilot 在代码里由 `CopilotDetail` 表示，这条记录只保存人格信息（名称、系统提示词、头像、描述与标签），模型参数由会话自己持有：会话通过 `copilotId` 指向所用模板，模型与采样参数写在该会话的 settings 里，同一个 Copilot 因此可以搭配不同模型建出多个会话。本地自建、收藏、星标、编辑与备份导入导出的链路完整。证据状态：`主链确认`（本地部分）。远端精选/搜索依赖 Chatbox 后端 API，细节见文末。来源：[Agent 角色配置调查笔记](../Agent角色/Chatbox-Agent角色配置调查笔记.md)、[独特功能调查笔记](../独特功能/Chatbox-独特功能调查笔记.md) 能力卡 3。
 - **会话级设置与消息快照**：发送、续写与重新生成时模型与温度一律从会话自身 settings 读取，全局默认仅在创建会话时固化；每条消息只快照 `aiProvider` 与模型显示名，temperature、技能启用列表与 Agent Mode 不进快照。证据状态：`主链确认`。来源：[Agent 角色配置调查笔记](../Agent角色/Chatbox-Agent角色配置调查笔记.md)。
-- **上下文拼装与自动压缩**：上下文先过滤不合格/错误消息、应用压缩点，再按 `maxContextMessageCount` 消息数上限裁剪历史（当前输入始终保留）；自动压缩按 token 预算（上下文窗口×阈值，默认 0.6）在发送前阻塞式触发，流式生成摘要、打 `isSummary` 标记并持久化压缩点，删除摘要即恢复原文参与上下文计算。证据状态：`主链确认`。来源：[对话请求与上下文调查笔记](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)、[会话与消息管理调查笔记](../会话与消息管理/Chatbox-会话与消息管理调查笔记.md)。
+- **上下文拼装与自动压缩**：上下文先过滤不合格/错误消息、应用压缩点，再按 `maxContextMessageCount` 消息数上限裁剪历史（当前输入始终保留）；自动压缩按 token 预算（上下文窗口×阈值，默认 0.6）在发送前阻塞式触发，流式生成摘要、打 `isSummary` 标记并持久化压缩点；消息菜单另可手动压缩到选中消息（含该条），删除摘要恢复原文参与上下文计算。证据状态：`主链确认`。来源：[对话请求与上下文调查笔记](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)、[会话与消息管理调查笔记](../会话与消息管理/Chatbox-会话与消息管理调查笔记.md)。
 - **Agent 模式建议（auto 首轮）**：会话处于 `auto` 模式时，首轮由快速分类模型判断要不要注入一张 `agent-mode-suggestion` 建议卡；用户接受后，该会话锁定为开启态，后续轮次按 `on` 模式处理。证据状态：`主链确认`。来源：[对话请求与上下文调查笔记](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)、[Chat UI 调查笔记](<../Chat UI/Chatbox-ChatUI调查笔记.md>)。
 - **Soul、Memories 与 Copilot 独立记忆**：Work Mode 将 Soul、Copilot overlay、长期记忆、工作区指令和时间信息冻结为会话快照；Chat Mode 只消费记忆、不注入 Soul。记忆工具写入全局或 Copilot scope，默认只影响未来会话。证据状态：`主链确认`。来源：[Agent 角色配置调查笔记](../Agent角色/Chatbox-Agent角色配置调查笔记.md)、[Agent 工具调查笔记](../Agent工具/Chatbox-Agent工具调查笔记.md)。
 
@@ -41,7 +41,7 @@ Chatbox 是一个 local-first、以单个 Session 为存储单元的多模型聊
 - **流式更新与节流落盘**：每个可见增量只刷新 UI 缓存（几乎逐 token），落盘经流式写协调器和领域行提交队列，按 2 秒节流且 tool-call 立即持久化，流结束/出错/暂停时无条件补一次最终落盘。证据状态：`主链确认`。来源：[对话请求与上下文调查笔记](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)、[Chat 调查笔记](../Chat/Chatbox-Chat调查笔记.md)。
 - **消息搜索与定位**：当前会话与跨会话入口读取领域搜索候选窗口，扫描消息文本、推理与工具信息后定位会话和消息；无持久化倒排索引。分页和结果上限见对应实现。证据状态：`主链确认`。来源：[会话与消息管理调查笔记](../会话与消息管理/Chatbox-会话与消息管理调查笔记.md)、[Chat UI 调查笔记](<../Chat UI/Chatbox-ChatUI调查笔记.md>)。
 - **侧栏分页、排序与活动指示**：IndexedDB 游标分页（页大小 50、置顶优先）、分数索引落地排序、拖拽仅在同一置顶分组内生效；"生成中/回复完成未读"指示为内存态 zustand store，不落盘、重启即消失。证据状态：`主链确认`。来源：[Chat UI 调查笔记](<../Chat UI/Chatbox-ChatUI调查笔记.md>)、[会话与消息管理调查笔记](../会话与消息管理/Chatbox-会话与消息管理调查笔记.md)。
-- **草稿与现场恢复**：草稿按会话粒度存 localStorage（首页 `'new-chat'`、真实会话 `draft-${sessionId}`，300ms 防抖），发送成功后清除；每会话滚动快照缓存最多 100 个，切换会话不丢阅读位置。证据状态：`主链确认`。来源：[Chat UI 调查笔记](<../Chat UI/Chatbox-ChatUI调查笔记.md>)。
+- **草稿与现场恢复**：草稿按会话粒度存 localStorage（首页 `'new-chat'`、真实会话 `draft-${sessionId}`，300ms 防抖），发送成功后清除；历史窗口与消息定位由 transcript 控制器管理，尾部跟随交给 Virtuoso。证据状态：`主链确认`。来源：[Chat UI 调查笔记](<../Chat UI/Chatbox-ChatUI调查笔记.md>)。
 - **停止、重试、续写与并行替代回复**：停止时把未完成的 tool-call 批收口为 error 态并落盘；重新生成走 fork 分支而非替换原消息，工具暂停后的继续/重试以 `appendToMessage` 写回原消息；"在下方继续回复"刻意绕过会话生成锁以支持并行替代回复，写入由领域行提交队列串行处理。证据状态：`主链确认`。来源：[对话请求与上下文调查笔记](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)、[Agent 角色配置调查笔记](../Agent角色/Chatbox-Agent角色配置调查笔记.md)、[Chat UI 调查笔记](<../Chat UI/Chatbox-ChatUI调查笔记.md>)。
 - **Work Mode 消息队列与 steering**：生成中输入最多排队 20 条并写入本地持久状态，可编辑、删除、清空和跨刷新恢复；默认顺序发送，用户显式请求时纯文本队列项可先落盘为 steered 消息，再进入当前生成后续 step。Chat Mode 不接受新队列项。证据状态：`主链确认`。来源：[对话请求与上下文调查笔记](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)、[会话与消息管理调查笔记](../会话与消息管理/Chatbox-会话与消息管理调查笔记.md)、[Chat UI 调查笔记](<../Chat UI/Chatbox-ChatUI调查笔记.md>)。
 
@@ -51,7 +51,7 @@ Chatbox 是一个 local-first、以单个 Session 为存储单元的多模型聊
 - **沙箱代码执行与可寻址产物（G3）**：桌面 Work Mode 通过 run_command 执行命令，旧的 code_execution 保留为兼容与不可用时的回退入口；macOS 与 Linux 上命令经 `@anthropic-ai/sandbox-runtime` 进入 OS 沙箱，Windows 下没有 OS 级隔离，命令直接在宿主执行。产物由 create_download 持久化到 userData，下载卡可以预览和保存，重启后仍然可用。综合等级判定为 G3（可执行 Artifact），模型侧 read/list/search/write/edit 文件维护闭环具备 G4 的部分特征。证据状态：`主链确认`（静态源码贯通）。运行时链路未运行验证，见文末。来源：[生成式输出与运行时调查笔记](../生成式输出与运行时/Chatbox-生成式输出与运行时调查笔记.md)。
 - **HTML artifact 预览与 VibeDrop 网页发布**：HTML 代码块经 sandboxed iframe 预览（本地 preview server 或远端 `artifact-preview.chatboxai.app` 宿主）；可发布为 VibeDrop 静态页（需登录 Chatbox 账号签发 per-user key，`unlisted`/`public` 两档可见性），发布对象限于聊天内可渲染的代码块 HTML，会话本身不进入该链路。证据状态：预览为 `主链确认`；VibeDrop 发布为入口级确认，真实发布链路未运行验证，见文末。来源：[生成式输出与运行时调查笔记](../生成式输出与运行时/Chatbox-生成式输出与运行时调查笔记.md)、[对话导出与分享调查笔记](../对话导出与分享/Chatbox-对话导出与分享调查笔记.md)。
 - **对话导出（Markdown / TXT / HTML）**：顶部工具栏的轻量弹窗提供线程范围、全部分支与格式选择，无预览、编辑或版本历史。Markdown/TXT 将 fork 展开为线性 Branch N/M，HTML 保存 fork 结构并嵌入可离线操作的分支导航；reasoning 与 agent-mode-suggestion 仍不导出。证据状态：`主链确认`。来源：[对话导出与分享调查笔记](../对话导出与分享/Chatbox-对话导出与分享调查笔记.md)。
-- **备份 ZIP v2（可往返恢复）**：设置页整库备份：manifest 声明格式与版本、resources/ 资源级封装（覆盖分叉分支与消息资源）、SHA-256 校验、密钥脱敏；导入分"读取暂存→完整校验→事务提交"三阶段，兼容旧版单 JSON 备份；与阅读性对话导出在格式、抽取范围与资源策略上完全分离。证据状态：`主链确认`（含 890 行往返测试）。来源：[对话导出与分享调查笔记](../对话导出与分享/Chatbox-对话导出与分享调查笔记.md)。
+- **可往返备份**：数据设置默认导出 V3 ZIP，可选部分会话，分支及受管资源随选中内容归档；兼容格式另有 V2 ZIP、V1 JSON。来源：[对话导出与分享调查笔记](../对话导出与分享/Chatbox-对话导出与分享调查笔记.md)。
 
 ### Agent 运行时与外部协作
 
@@ -60,7 +60,7 @@ Chatbox 是一个 local-first、以单个 Session 为存储单元的多模型聊
 - **Agent Mode 与文件维护闭环**：agentMode 三态（on/auto/off）可锁定，工作目录按会话 ID 确定性定位、重启复用；模型可经 read/list/search/write/edit 维护文件，write/edit 要求唯一匹配否则报错；`agentFullAccess` 打开后 user_exec 与文件写入免逐次审批。证据状态：`主链确认`。来源：[Agent 工具调查笔记](../Agent工具/Chatbox-Agent工具调查笔记.md)、[生成式输出与运行时调查笔记](../生成式输出与运行时/Chatbox-生成式输出与运行时调查笔记.md)。
 - **MCP 扩展**：用户可配置 stdio 与 HTTP/SSE server；远程自定义服务器支持 OAuth discovery、动态客户端注册、授权回调和 token 保存，设置页 Connect 后显示实时工具清单。MCP 工具仍无 Chatbox 层逐次审批。证据状态：`主链确认`（真实第三方 OAuth 服务未运行验证）。来源：[Agent 工具调查笔记](../Agent工具/Chatbox-Agent工具调查笔记.md)。
 - **Skills 系统**：技能从四个来源加载，同名时按先到先得去重：内置同步目录、`userData/skills`、`~/.claude/skills` 与 `~/.agents/skills`。安装入口 `install_skill` 只检查路径范围、命名与大小，SKILL.md 正文语义不在检查范围内，安装完成后技能自动启用。证据状态：`主链确认`。`skills:execute-script` IPC 已实现但当前未被任何工具或 UI 调用，见文末。来源：[Agent 工具调查笔记](../Agent工具/Chatbox-Agent工具调查笔记.md)、[Agent 角色配置调查笔记](../Agent角色/Chatbox-Agent角色配置调查笔记.md)。
-- **知识库、附件 RAG 与 Web Search**：长期知识库与会话大附件都以工具化检索回注模型；附件采用子块召回、可选 rerank、父块去重与按需扩读，失败索引可按 checkpoint 兼容性继续或重试。它不构成自动多阶段认知编排。证据状态：`主链确认`。来源：[检索增强与认知编排调查笔记](../检索增强与认知编排/Chatbox-检索增强与认知编排调查笔记.md)、[对话请求与上下文调查笔记](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)。
+- **知识库、附件 RAG 与 Web Search**：长期知识库与会话大附件都以工具化检索回注模型；附件采用子块召回、可选 rerank、父块去重与按需扩读，失败索引可按 checkpoint 兼容性继续或重试。后续扩读由模型发起。证据状态：`主链确认`。来源：[检索增强与认知编排调查笔记](../检索增强与认知编排/Chatbox-检索增强与认知编排调查笔记.md)、[对话请求与上下文调查笔记](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)。
 - **后台任务回填（非子 Agent）**：chatbox_cli 触发图片生成等后台任务，完成后把结果作为新 user 消息回填原会话并触发同一 agent 继续对话，回填消息带防注入声明；未发现 agent-as-tool 或嵌套 agent 调用，与"派生新 agent 实例"是不同机制。证据状态：`主链确认`（未发现子 Agent 的结论基于全仓库关键词搜索）。来源：[Agent 工具调查笔记](../Agent工具/Chatbox-Agent工具调查笔记.md)、[媒体创作调查笔记](../媒体创作/Chatbox-媒体创作调查笔记.md)。
 
 - **会话侧面板与内置浏览器**：宽屏侧面板与小屏 sheet 承载会话设置/历史，桌面浏览器提供共享页面的用户接管和模型操作。工具支持文本读取、控件快照、页面脚本、上传和视觉截图；范围外上传需要绑定文件版本的确认，Full Access 可跳过该上传确认。证据状态：`主链确认`（原生视图与平台交互未实机验证）。来源：[Chat UI 调查笔记](<../Chat UI/Chatbox-ChatUI调查笔记.md>)、[Agent 工具调查笔记](../Agent工具/Chatbox-Agent工具调查笔记.md)。
@@ -84,10 +84,12 @@ Chatbox 是一个 local-first、以单个 Session 为存储单元的多模型聊
 
 独特功能笔记建议将图像生成工作台、Agent Mode + 沙箱产物链计入主贡献，团队 API 资源共享与 Copilots（本地部分）为辅助贡献；相关口径见 [特色功能贡献统计](../AI客户端特色功能贡献统计.md)。
 
+会话能力另有三项可横向比较：历史线程可单独阅读导出；DeepSeek v3 ZIP 或链接可追加含分支的会话；模型可按需查询当前会话的历史片段。详见[对话导出与分享](../对话导出与分享/Chatbox-对话导出与分享调查笔记.md)、[会话与消息管理](../会话与消息管理/Chatbox-会话与消息管理调查笔记.md)和[检索增强与认知编排](../检索增强与认知编排/Chatbox-检索增强与认知编排调查笔记.md)。
+
 ## 工程与基础设施摘要
 
 - **持久化模型**：会话头、线程行与消息行构成权威消息树，meta 独立；桌面/Web 的行与 meta 均走 IndexedDB，移动端均走 SQLite。来源：[会话与消息管理调查笔记](../会话与消息管理/Chatbox-会话与消息管理调查笔记.md)。
-- **仓库分布**：pnpm workspace 仍以根应用承载 Electron、Web 与 Capacitor 入口，新增 `packages/chatbox-core`、`packages/chatbox-react` 承接可移植领域层和 React 绑定；当前 2,595 个 Git 跟踪文件、2,288 个 TypeScript/JavaScript 源文件，renderer（1,159 个）仍为最大实现区。来源：[仓库分布调查笔记](../仓库分布/Chatbox-仓库分布调查笔记.md)。
+- **仓库分布**：pnpm workspace 的根应用承载 Electron、Web 与 Capacitor，core 和 React 包承接可移植的领域逻辑与绑定。全仓 2,710 个跟踪文件，2,409 个源码文件、426,958 源码行，renderer 占约一半。来源：[仓库分布调查笔记](../仓库分布/Chatbox-仓库分布调查笔记.md)。
 - **应用界面基础设施**：界面栈为 React + TypeScript + Vite，Mantine 为主 UI 库，移动端抽屉用 vaul、另有预留的 Radix Dialog；AdaptiveModal 按屏幕形态在 Modal 与 Drawer 间切换，命令式弹窗统一经 nice-modal-react；通知为 MUI Snackbar（右上角）与 sonner（Settings 内部底部居中）两套并行系统；Sentry ErrorBoundary 四层包裹渲染树；主题同时驱动 MUI、Tailwind 与 Mantine 三套消费方；Overlay 栈自制"多层弹窗只有最上层响应 Esc"。来源：[应用界面基础设施调查笔记](../应用界面基础设施/Chatbox-应用界面基础设施调查笔记.md)。
 - **桌面集成边界**：全局快捷键仅"显示/隐藏窗口"一项，托盘无聊天状态徽标，系统通知 API 未接入（全仓库无 `new Notification(` 匹配）；窗口显示事件联动聊天输入框聚焦是唯一的"桌面事件 → 聊天 UI 反应"联动。来源：[Chat UI 调查笔记](<../Chat UI/Chatbox-ChatUI调查笔记.md>)。
 
@@ -137,7 +139,7 @@ Chatbox 是一个 local-first、以单个 Session 为存储单元的多模型聊
 - [仓库分布调查笔记](../仓库分布/Chatbox-仓库分布调查笔记.md)：模块、语言、测试与跨平台代码组织
 - [会话与消息管理调查笔记](../会话与消息管理/Chatbox-会话与消息管理调查笔记.md)：持久化模型、生命周期、分支、索引与检索
 - [媒体创作调查笔记](../媒体创作/Chatbox-媒体创作调查笔记.md)：Image Creator 主链、参考图 DAG、取消/恢复/重试、Agent 回填
-- [对话导出与分享调查笔记](../对话导出与分享/Chatbox-对话导出与分享调查笔记.md)：Markdown/TXT/HTML 导出、备份 ZIP v2、VibeDrop 发布边界
+- [对话导出与分享调查笔记](../对话导出与分享/Chatbox-对话导出与分享调查笔记.md)：Markdown/TXT/HTML 导出、备份 V3/V2/V1、VibeDrop 发布边界
 - [对话请求与上下文调查笔记](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)：提交入口、上下文拼装、流式节流落盘、停止与回写
 - [应用界面基础设施调查笔记](../应用界面基础设施/Chatbox-应用界面基础设施调查笔记.md)：界面栈、弹窗/Toast/主题、错误处理、响应式
 - [消息渲染调查笔记](../消息渲染器/Chatbox-消息渲染调查笔记.md)：消息模型、contentParts 渲染、Markdown/Artifact、列表虚拟化

@@ -12,6 +12,14 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## 原生执行事实与相邻能力
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。原能力卡覆盖面较广，Tape 检查器、CLI、设备同步、远程控制和判定模型的其余结论保留旧快照。
+
+- **执行事实来源**：旧能力卡中的 Tape 承担执行事实与回放；内置 Agent 现行路径由原生 Timeline 驱动，再投影至桌面消息库。旧历史兼容与新提交链的职责分开，见 [Chat 概览](../Chat/DeepChat-Chat调查笔记.md) 和 `src/main/agent/dim/sessionConnection.ts:244-265`。
+- **备份与工具接入**：WebDAV 增加了云备份目的地，设备双向同步仍由独立链路处理。Perplexity 搜索与 Yir 媒体生成可从 MCP 预设接入，其执行依赖外部服务。这些入口分别归会话数据和 Agent 工具范畴（`src/main/sync/cloudStorageService.ts`、`src/main/mcp/settings.ts:421-447`）。
+- **终端与后台**：会话侧栏 PTY 面向用户手动操作，与既有 CLI 控制平面职责分开；定时任务可将一次运行交给现有空闲会话。入口见 `src/main/terminal/sessionTerminalService.ts`、`src/main/scheduler/runSessionStarter.ts`。
+
 ## 结论摘要
 
 DeepChat 的十一个候选里，九项达到“主链确认”（静态证据），一项归并已有类目，一项为声明不符：

@@ -2,15 +2,25 @@
 
 > 调查对象：`https://github.com/lobehub/lobehub`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`67aaf17da1f43f0b5c851794b796a92d3258b86b`（分支：`canary`）
+> 代码快照：`512b68c92ff22836e3006eef583dbaffae6a1a02`（分支：`canary`）
 >
-> 调查方式：静态阅读异构 Agent、Gateway、Connector、Messenger 与 browser MCP 关键源码；复用 Agent 工具和独特功能笔记已确认链路；未运行 CLI、OAuth 或 IM 平台
+> 调查方式：对照托管 External Agent 的派送、REST 准入、操作记录与回复回写；保留其余机制的旧快照源码证据
 >
-> 调查范围：外部 CLI/Agent runtime 托管（含 SDK/ACP 传输）、业务应用 Connector、Bot 平台/Messenger/设备/浏览器交互表面、Agent Share 访客协作；排除普通模型 Provider、任意 MCP 配置和宿主内建子 Agent
+> 调查范围：当前快照覆盖托管 Agent 收件箱；设备执行体、第三方消息平台和恢复分支沿用下文标记的旧快照
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
+
+## 托管 External Agent 的收件箱交付
+
+外部平台自己运行的 Agent 可以用收件箱承接 LobeHub 回合。Agent 的 External Connections 页面列出待处理运行与收件箱密钥；有管理权限的用户可签发或吊销密钥。密钥作用域绑定特定 Agent，由 REST 中间件和收件箱服务共同检查。界面见 `src/features/AgentInbox/index.tsx:215-265`，签发由 `apps/server/src/routers/lambda/apiKey.ts` 处理。REST 入口见 `packages/openapi/src/routes/agent-inbox.route.ts`。
+
+当异构分派选中 Inbox 交付，LobeHub 准备回复占位和流状态，把待处理输入挂到本次操作的 `metadata.externalInbox`。托管 Agent 在外部读取待处理操作，可经 REST 或 CLI 回复、报告正在处理或拒绝。该操作限定在当前 Agent 且仍在运行；回复时服务端用原运行身份追加 assistant 内容并结算操作，既有 Topic 继续接收结果。排队见 `apps/server/src/services/aiAgent/pipeline/heteroDispatch/inbox.ts:19-82`，读取与回复见 `apps/server/src/services/agentInbox/index.ts:180-331`。
+
+设备型异构执行体由宿主接收运行请求；Inbox 交付由外部 Agent 自取，LobeHub 保有会话、操作记录及回复回写。通知槽的具体实现、真实部署下的并发领取和端到端结算留待验证。
+
+> 证据范围：以上为当前快照的定向复核。下文其余章节基于 `67aaf17da1f43f0b5c851794b796a92d3258b86b`，源码定位以该旧快照为准。
 
 ## 结论摘要
 
@@ -176,3 +186,5 @@ Connector 支持 OAuth2、bearer、API key 和自定义 header，凭据经 `KeyV
 - `apps/server/src/router-hono/agent/handlers/`（`messengerInstall`、`messengerWebhook`、`messengerOAuthCallback`、`platformWebhook`、`botCallback`、`gatewayStart`、`gatewayCron`、`gatewayCallback`、`execAgent`、`runStep`、`llmRelay`、`subAgentCallback`、`toolResult` 等）
 - `apps/cli/src/commands/`（`bot*`、`connect*`、`device`、`hetero`、`agent*`、`artifact*`、`channel`、`kb`、`memory`、`recall`、`skill`、`workspace` 等）
 - `apps/desktop/src/main/services/imessageBridgeSrv.ts`、`controllers/ImessageBridgeCtr.ts`
+
+[LobeHub 已调查能力汇总](../已调查能力汇总/LobeHub-已调查能力汇总.md)

@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/deepseek-ai/deepseek-harness`（重点 `apps/web/`、`apps/desktop/`、`packages/client/`、`packages/host/`、`packages/api/`、`packages/typert/`、`packages/extensions/`、`packages/sdk/`、`packages/boot/`、`apps/cli/`、`packages/util/`）
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`8bd073392eef6f54e921a093b95076248eb08cbb`（分支：`master`）
+> 代码快照：`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`（分支：`master`）
 >
-> 调查方式：基于当前代码快照进行静态源码核对；从应用装配与公共实现入手，抽样核对业务消费方；辅以 `docs/subsystems/{web-client,slots,web-server,client-modules}.md` 与 `docs/upgrade-guide/`；依赖内部行为和运行表现单独标注
+> 调查方式：按快照差异复核启动页、模块表、客户端插件声明、渲染、服务端认证和宿主配置；未运行应用
 >
 > 调查范围：Web 应用（`apps/web`）的界面基础设施：启动与加载链、前端运行时与模块系统、连接与传输、Typert 协议与网关、插槽与组件工厂、配置表单、国际化、主题、上下文菜单与文件动作、宿主集成（webserver/frontend-static/directory-picker/open-in-app）、HMR、CLI profile boot；聊天业务主链由相邻类目笔记承接。视觉效果、性能、键盘与无障碍行为、真实浏览器运行表现不在本次静态调查范围
 >
@@ -20,11 +20,11 @@ DeepSeek Harness 的 Web 界面是一个"一切皆插件"的 Cordis 组合产物
 
 业务数据统一由"对象层"持有（会话事件窗口、流式累积、重连机器），表现组件只通过框架注入的 hooks 与 store 读取；Typert 编译器从 TypeScript 类型图生成协议描述符与 zod 编解码器，网关据此分发 `/api` 调用，客户端无需手工维护协议代码。
 
-两处与运行安全相关的基础设施变化：Web 监听地址必须是本机某个具体 IP（通配地址在装载期拒绝），调用信任由 `webStartup` 服务的 `trustedHosts` 提供；索引页渲染携带页面所代表的 Peer，远程访问快照按 Peer 生成，而非一律用 owner 的快照。
+两处与运行安全相关的基础设施变化：Web 监听地址必须是本机某个具体 IP（通配地址在装载期拒绝），调用信任由 `webStartup` 服务的 `trustedHosts` 提供；索引页渲染携带页面所代表的 Peer，远程访问快照按当前页面的 Peer 生成。
 
 ## 系统边界与总体装配
 
-**界面栈。** React 18 + CSS Modules；无组件库、无 Tailwind，自研 `@deepseek-ai/dsh-client-ui-primitives` 提供按钮、输入、菜单、弹窗、Toast、Markdown 等原子组件与图标。产品文案随 locale 打包，仓库内建 zh/en/ja/es/fr/de/ru/pt 八套字典。
+**界面栈。** React 19 + CSS Modules；无组件库、无 Tailwind，自研 `@deepseek-ai/dsh-client-ui-primitives` 提供按钮、输入、菜单、弹窗、Toast、Markdown 等原子组件与图标。产品文案随 locale 打包，仓库内建 zh/en/ja/es/fr/de/ru/pt 八套字典。
 
 **四层职责划分**（`packages/client/AGENTS.md`）：数据对象层（runtime，React-free，零 React import）持有全部业务状态；渲染机制（`ui-renderer` + `ui-session`）完成 ctx 到 React 的集成并合成会话数据来源；表现组件（各插件包的 `src/client/`，纯 props）不承载业务逻辑；store 只装跨条目共享或跨重挂载的交互状态（面板几何、草稿、选择）。
 
@@ -42,7 +42,7 @@ DeepSeek Harness 的 Web 界面是一个"一切皆插件"的 Cordis 组合产物
 
 **布局根。** `ui-layout` 把 `AppFrame` 挂进 root 插槽，声明 sidebar、conversation、details、sidebar.right、shell.overlay 等子插槽并配备布局 store；渲染决策集中在 AppFrame（sidebar 折叠态与宽度、固定列位置、帧级浮层）。
 
-**状态所有权。** 会话列表、会话对象、连接状态机在对象层（`runtime/src/client/sessions/`，`SessionManager` 与 `Session`）；布局面板宽度、选择、草稿在插件声明的 store；组件内部状态留本地。快照 store 引擎基于 zustand vanilla + immer，产物是裸可观察源（getSnapshot/subscribe），选择器 hook 由 `ui-renderer` 在绑定点合成（`packages/client/store/src/*`）。发布节流分两档：结构更新走微任务批，可见流式块走动画帧批。
+**状态所有权。** 会话列表、会话对象、连接状态机在对象层（`packages/api/session-controller/src/client/sessions/`，`SessionManager` 与 `Session`）；布局面板宽度、选择、草稿在插件声明的 store；组件内部状态留本地。快照 store 引擎基于 zustand vanilla + immer，产物是裸可观察源（getSnapshot/subscribe），选择器 hook 由 `ui-renderer` 在绑定点合成（`packages/client/store/src/*`）。发布节流分两档：结构更新走微任务批，可见流式块走动画帧批。
 
 **渲染绑定。** `ui-renderer` 是唯一 ctx↔React 桥：按来源缓存 observable hook、按 session 合成标准套件、提供会话上下文。每个插槽条目外包一层错误边界：单个注册项渲染或注入崩溃不拖累兄弟，装配错误（缺 provider）重新抛出保持 fail-loud。
 
@@ -76,11 +76,19 @@ DeepSeek Harness 的 Web 界面是一个"一切皆插件"的 Cordis 组合产物
 - **文件上传**（`client/file-upload`）：原始 Blob 与字节流请求体在页面线程之外发送，避免大图阻塞渲染。
 - **快捷键**（`client/shortcuts`）：命令注册表，UI 面由 `ui-shortcuts` 呈现。
 
+**React 的装配位置。** 页面壳静态注册 Cordis、Zod 与 client-store；`ui-react` 作为立即加载的客户端行供应 React 和 React DOM 等模块标识。加载器只接受这一层入口提供的额外标识，同名模块在注册时报冲突；首次使用才执行相应工厂，替换或移除插件时清理它提供的模块。该变化让 React 可随客户端组合到达，启动壳保持独立。见 `packages/client/web/src/seed.ts` 与 `packages/client/modules/src/client/system.ts:249-310`。
+
+**插件脚本与样式有独立的隔离选项。** 默认沿普通文档装载。显式请求脚本模式时，包脚本进入自己的常驻同源 iframe，由模块加载器暴露所需绑定；缺少 iframe provider 时该包装载失败。立即加载的基础行不能选择脚本隔离。该 iframe 用于分离 JS 环境，共享同源访问与直接引用，安全授权仍在 Host。样式模式可单独启用：renderer 把样式包在以包自身标记为根的原生 CSS `@scope` 内，其他包的根截断该范围；文档不支持该机制时预检报错。见 `packages/client/modules/src/index.ts:1118-1130`、同包 `src/client/isolated-realms.ts:50-98` 与 `packages/client/ui-renderer/src/client/styles/style-scope.ts:24-50`。
+
 ## 4. 连接、传输与协议
 
 **上行**：Remote 调用是 HTTP POST，路径前缀由 Gateway 生成；**下行**：所有订阅统一到 `/api/remote.mux`（`packages/api/gateway/src/stream-protocol.ts:7`）上的逻辑 streams，带 generation-ready 握手与断线续订。
 
-**浏览器鉴权。** 浏览器与宿主的认证握手、重连状态机与事件投递都由 `packages/client/connection/src/browser-auth.ts` 承担，mux 路径也记在这里。运行期的信任来源是 `webStartup` 服务：connection 行从 `ctx.webStartup.trustedHosts` 读取 `--trusted-host` 给出的授权列表；早先的 webRuntime 服务与对应的 web-runtime 配置行已连同其 trustedHosts 一并移除，迁移说明见 `docs/upgrade-guide/v0.2.1-alpha.1/web-listener-trust-config`。监听地址必须是本机某个接口的具体 IPv4 或 IPv6 地址，通配地址 0.0.0.0 与 :: 在装载期即被拒绝。
+**浏览器鉴权。** 宿主认证插件处理浏览器会话令牌，客户端 Connection 负责连接与重连。见 `packages/host/authentication-token/src/browser-auth.ts` 与 `packages/client/connection/src/client/connection.ts`。
+
+**监听地址。** Web 启动只接受本机接口的具体 IPv4 或 IPv6 地址，通配地址在装载前即被拒绝。见 `packages/bundle/web-app/src/startup.ts`。
+
+**请求信任。** Connection 通过 `webStartup` 获取 `--trusted-host` 指定的授权项。请求的 Host 须匹配授权项、回环地址或监听 IP；浏览器附带 Origin 时，还须通过同源检查。判定见 `packages/client/connection/src/api-request-trust.ts`。旧配置的迁移入口为 `docs/upgrade-guide/v0.2.1-alpha.1/web-listener-trust-config/guide.zh.md`。
 
 **Typert**：`packages/typert/{protocol,generator}` 从 TypeScript 类型图生成协议描述符与 zod 编解码器；服务类以 `@Remote` 标注方法，网关按描述符分发 `/api` 调用并在边界完成校验与错误映射。新增的 Remote 服务沿用该机制（例如 agent preset registry、plugin inventory、forge 面板）。
 
@@ -112,7 +120,7 @@ schema 驱动的配置表单现在由 `packages/client/ui-settings` 承担，早
 
 ## 9. 设计取舍与已确认边界
 
-- **插件即 UI**：UI 组件、状态、命令、菜单条目都以插件注册进入插槽与命令表，产品面没有集中式路由或页面注册表；代价是装配错误在加载期而非运行期暴露，需要清晰的插槽声明规则。
+- **插件即 UI**：UI 组件、状态、命令、菜单条目都以插件注册进入插槽与命令表，产品面没有集中式路由或页面注册表；装配错误通常在加载期暴露，需要清晰的插槽声明规则。
 - **框架派生 props，业务不造 hook**：把"谁拥有数据、谁订阅"变成结构约束，业务组件不会出现第二套订阅机制；代价是每个新数据面都要先扩框架。
 - **会话数据不进 store**：共享 store 只容纳 UI 状态，避免把会话日志复制成第二事实源。
 - **监听地址必须具体**：以可绑定性换安全默认，禁止通配绑定暴露端口到网络。
@@ -141,3 +149,5 @@ schema 驱动的配置表单现在由 `packages/client/ui-settings` 承担，早
 - 宿主集成：`packages/host/webserver/src/index.ts`、`frontend-static/src/index.ts`、`directory-picker*/src/*`、`open-in-app/src/*`、`plugin-inventory/src/*`、`product-telemetry-otel/src/*`
 - CLI：`apps/cli/src/{bin,profile-boot,process-shutdown}.ts`、`packages/boot/cmdline/src/index.ts`
 - 文档：`docs/subsystems/{web-client,slots,web-server,client-modules,client-resources}.md`、`docs/upgrade-guide/v0.2.1-alpha.1/web-listener-trust-config`、`docs/upgrade-guide/v0.2.1-rc.2/webserver-index-peer`
+
+返回[已调查能力汇总](../已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md#工程与基础设施摘要)。

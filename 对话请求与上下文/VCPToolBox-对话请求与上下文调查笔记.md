@@ -2,17 +2,27 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf`（分支：`main`）
+> 代码快照：`9ccb58e2ba4b47498a0a2124751218e0b06fe812`（分支：`main`）
 >
-> 调查方式：直接阅读源码：server.js 聊天端点与 /v1/interrupt、routes/protocolBridge.js 协议归一化、modules/chatCompletionHandler.js 请求管线、contextManager.js、messageProcessor.js、roleDivider.js、vcpLoop/toolCallParser.js、handlers/streamHandler.js 与 nonStreamHandler.js、reasoningContentAdapter.js、vcpInfoHandler.js，以及 Plugin/VCPTavern、RAGDiaryPlugin、VCPTimeLine、ContextFoldingV2、OneRing 的 processMessages
+> 调查方式：沿生成入口复核预算、断点压缩、上游请求与流式/非流式循环接线；其他路径保留旧快照证据
 >
-> 调查范围：一次请求内"客户端历史 → 最终上游 messages → 工具递归 messages"的完整编排：入口归一化、上下文裁剪、预处理器、VCP 工具循环、推理字段分叉、停止与重试；客户端会话与 OneRing 插件消息持久化的边界见会话与消息管理笔记
+> 调查范围：当前快照覆盖请求预算、断点压缩、工具协议与任务终止的交接；历史选择、其余事件细节与客户端行为沿用下文旧快照
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-## 结论摘要
+## 请求预算与工具回合断点压缩
+
+服务端仍接收客户端提交的历史，预处理后构造首个上游请求。请求提供的上下文上限与服务端硬上限共同约束估算；默认观察模式记录超限，强制模式在超限时先缩减较早的工具结果，服务端开启历史裁剪时再按消息预算裁剪。处理器在首轮实际出站前检查最终请求体，强制模式下仍超限就返回错误；这里预算约束的是发送给上游的上下文。入口见 `modules/chatCompletionHandler.js:1317-1409` 与 `modules/contextBudget.js:418-530`。
+
+断点压缩是另一条可选路径。它记录实际发往上游的请求和用量，在首轮出站前或工具回合的断点评估；压缩线触发摘要请求，较高的等待线决定是否等摘要就绪再继续。开启拼接的模式下，摘要成功后通过消息指纹检查，把对应前缀替换为存档并保留后续消息，拼接还会检查调用及结果是否成对。会话下一次提交若历史锚点匹配，可复用已完成或仍在生成的存档；启用拼接时具备磁盘持久化。配置缺省关闭，观察与只请求存档有独立模式。回复结束本身只记录断点判定，下一次新输入再评估。见 `modules/vcpLoop/breakpointCompaction.js:167-190,430-447,517-568,714-838`。
+
+两个响应处理器都在工具回合中接入断点逻辑，之后由服务端继续请求上游。若请求把原生工具托管给 VCP，工具结果可用原生调用 ID 回流；文本工具块仍走 VCP 文本协议，细节见[Agent 工具](../Agent工具/VCPToolBox-Agent工具调查笔记.md)。摘要效果、跨请求复用时序、半截流与取消竞争尚待运行验证；会话导航和客户端历史的持久化由调用方负责。接线见 `modules/handlers/streamHandler.js:784-788` 与 `modules/handlers/nonStreamHandler.js:421-425`。
+
+> **证据范围**：以上源码定位对应 `9ccb58e2ba4b47498a0a2124751218e0b06fe812`。下文记录 `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf` 的实现；相同主题以各自快照为准。
+
+## 旧快照结论摘要
 
 VCPToolBox 在**单次 HTTP 请求内**拥有完整的"请求历史 → 最终上游 messages → 工具递归 messages"编排能力；客户端持有会话导航与分支，OneRing 可另行保存插件消息历史并支持重试更新（数据边界见[会话与消息管理](../会话与消息管理/VCPToolBox-会话与消息管理调查笔记.md)）。本次重新核实的主要结论：
 

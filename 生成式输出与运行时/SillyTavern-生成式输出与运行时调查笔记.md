@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-09-16
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：静态代码审查；关键词 grep（artifact/canvas/sandbox/iframe/webview/notebook/exec/interpreter 等）定位能力边界，通读渲染管线（script.js 消息格式化与流式处理器）、正则引擎、工具调用、宏引擎、变量、媒体附件与后端持久化相关文件
 >
@@ -69,10 +69,10 @@ SillyTavern 的输出模型单一：**模型输出只有"聊天气泡文本"一�
   - Markdown 渲染交给 showdown，处理器在 script.js:521 处重载，另可挂 `markdownUnderscoreExt` 与 `markdownExclusionExt` 两个扩展点；
   - 代码高亮交给 highlight.js；
   - 原始 HTML 经 DOMPurify 净化后进入 DOM。
-- **净化边界**：消息净化在 `MESSAGE_SANITIZE` 开启后生效，由 DOMPurify 钩子按下列规则执行，模型输出可以向消息内注入受限 CSS，作用范围限定在消息内（钩子注册见 chats.js:1901，调用点见 script.js:1898-1909）：
-  - 样式：`ADD_TAGS` 放行 `custom-style` 标签；`<style>` 内容先编码、解码后加上 `.mes_text ` 作用域前缀；未知类名统一加 `custom-` 前缀，`fa-`、`note-`、`monospace` 保留原样（chats.js:536、551）；
+- **净化边界**：消息净化在 `MESSAGE_SANITIZE` 开启后生效，由 DOMPurify 钩子按下列规则执行，模型输出可以向消息内注入受限 CSS，作用范围限定在消息内（钩子注册见 chats.js:1903，调用点见 script.js:1898-1909）：
+  - 样式：`ADD_TAGS` 放行 `custom-style` 标签；样式正文先编码绕过净化前的 HTML 解析，恢复时解析 CSS、添加消息区域作用域，并转义可能被误解为 HTML 结束标签的片段（`public/scripts/chats.js:536-627`）；
   - 链接：强制补上 `target=_blank` 与 noopener；
-  - 外部媒体：AUDIO、VIDEO、IMG、EMBED 等外部媒体默认由 `isExternalMediaAllowed` 判定拦截，开关为 `forbid_external_media`（chats.js:852）；
+  - 外部媒体：AUDIO、VIDEO、IMG、EMBED 等外部媒体默认由 `isExternalMediaAllowed` 判定拦截，开关为 `forbid_external_media`（chats.js:854）；
   - 系统 UI：`menu_button` 类只在 `MESSAGE_ALLOW_SYSTEM_UI` 开启时放行，该开关仅对应用自身发出的消息生效（`extra.uses_system_ui`，覆盖欢迎页与提示模板，system-messages.js:68-95）。
 - **运行环境**：模型产出由宿主消息渲染层承载，代码围栏按高亮文本显示；正文中的 HTML 则经过净化后以受限标记进入消息 DOM（[Markdown 转换与净化](<../../SillyTavern/public/script.js#L1933-L1968>)、[正文插入](<../../SillyTavern/public/script.js#L2695-L2697>)）。这条链没有独立的 iframe、WebView、worker 或沙箱来运行模型代码，模型文本也不经过 eval 或 `new Function`。
 - 本次未找到 KaTeX、MathJax 或 Mermaid 等图表渲染（全仓 grep 无命中）；与数学相关的处理只有把 `\begin{align*}` 替换成 `$$` 的文本替换（script.js:1878-1879）。
@@ -119,7 +119,7 @@ SillyTavern 的输出模型单一：**模型输出只有"聊天气泡文本"一�
 
 ## 10. 生命周期、资源治理与性能
 
-- 不可见的消息不做冻结，DOM 全量渲染完成后状态不再变化；媒体播放状态在重渲时保存并恢复，外部媒体被拦截时自动暂停 autoplay（script.js:2413-2416；chats.js:2025-2028）。
+- 不可见的消息不做冻结，DOM 全量渲染完成后状态不再变化；媒体播放状态在重渲时保存并恢复，外部媒体被拦截时自动暂停 autoplay（script.js:2413-2416；chats.js:2027-2030）。
 - 定时器/动画：悬浮面板在隐藏或自动隐藏时清理自己的定时器，流式渲染按用户配置的帧率（`power_user.streaming_fps`）节流，中止生成走 `AbortController`（streaming-display.js:381-429；script.js:3814、3508、3788-3791）。
 - 长会话/多对象限额：
   - World Info 的预算百分比与上限（world-info.js:4624-4629）；
@@ -143,7 +143,7 @@ SillyTavern 的输出模型单一：**模型输出只有"聊天气泡文本"一�
 - `public/script.js:521 reloadMarkdownProcessor`、`1753 messageFormatting`、`2464 getMessageTextHTML`、`2420 addCopyToCodeBlocks` —— 展示管线
 - `public/script.js:3481 StreamingProcessor`、`3584 onProgressStreaming`、`3696 finalizeIntermediaryMessage`、`6383 cleanUpMessage` —— 流式生成与最终化
 - `public/script.js:6583 saveReply`、`7336 saveChat`、`8080 updateMessage` —— 对象构造与持久化
-- `public/scripts/chats.js:1901 addDOMPurifyHooks`、`536 encodeStyleTags`、`852 isExternalMediaAllowed` —— 净化与媒体边界
+- `public/scripts/chats.js:1903 addDOMPurifyHooks`、`536 encodeStyleTags`、`854 isExternalMediaAllowed` —— 净化与媒体边界
 - `public/scripts/tool-calling.js:242 ToolManager`、`427 parseToolCalls`、`774 invokeFunctionTools`、`887 saveFunctionToolInvocations` —— 工具调用物化
 - `public/scripts/openai.js:561 setOpenAIMessages`、`612` —— 工具/推理回注提示
 - `public/scripts/extensions/regex/engine.js:334 getRegexedString`、`281 regex_placement` —— 文本后处理协议

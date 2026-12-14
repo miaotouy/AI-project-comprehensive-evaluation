@@ -2,42 +2,50 @@
 
 > 调查对象：`https://github.com/open-webui/open-webui`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`c38885a1a737da4968f157092f304f3b5481d0bf`（分支：`main`）
+> 代码快照：`f8e9e6cef585b4bb83029d717ac4bef47ddb2a28`（分支：`main`）
 >
-> 调查方式：Git 跟踪文件机械统计，并复核 Python/Svelte 构建、静态资源、部署说明与主要目录
+> 调查方式：采用统一仓库统计结果，复核跟踪资产、构建清单及部署入口
 >
-> 调查范围：模块、语言、文档、测试和跨平台代码组织；未运行构建、部署与测试
+> 调查范围：模块、语言、文档、测试与跨平台代码组织；构建和部署未运行
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-最新快照（2026-11-04）：Git 跟踪文件 5274 个；可识别源码 1230 文件 / 424593 行；文档 39 文件 / 17172 行；测试 2 文件 / 59 源码行。主线提交节奏：历史跨度 127 天共 19 次，折算 4.49 次/30天，近90天 19 次（浅克隆，历史可能不完整）。
-
 ## 结论摘要
 
-Open WebUI 是 Python 后端与 Svelte 前端合仓的 Web 应用。当前 5,274 个跟踪文件中静态资源仍是主要组成，所以总文件数主要反映资源规模；可识别源码集中在 `backend/open_webui`（218,861 行）与 `src`（204,028 行）。仓库根部另有独立的 `crypto/encryption` 组件，用于生成前端加密产物。
+Open WebUI 是 SvelteKit 前端和 Python 后端合仓的 Web 应用。前后端源码均约 24 万行；静态资源占跟踪文件的七成，因而源码量和跟踪文件数需分开看。根目录的 Rust 加密组件维护独立构建链，应用打包时由 Web 前端消费其产物。
 
 ## 统计与模块分布
 
+统一口径按 Git 跟踪文件与物理行数计，源码按扩展名归类。相较 2026-11-04 快照，跟踪文件增加 238 个、源码文件增加 236 个、源码增加 66,385 行。
+
 | 指标 | 数量 |
 | --- | ---: |
-| Git 跟踪文件 | 5274 |
-| 可识别源码 | 1230 文件 / 424593 行 |
-| 文档 | 39 文件 / 17172 行 |
-| 测试 | 2 文件 / 59 源码行 |
+| Git 跟踪文件 | 5,512 |
+| 可识别源码 | 1,466 文件 / 490,978 行 |
+| 文档 | 39 文件 / 17,908 行 |
+| 测试 | 2 文件 / 59 源码行（文件数与源码文件数之比约 0.14%） |
+| 浅克隆可见主线 | 2026-06-29 至 2026-12-08，跨度 162 天 / 25 次提交，折算 4.63 次/30 天，最近 90 天 15 次 |
 
-Svelte 165,882 行（39.1%）、Python 132,269 行（31.1%）、JavaScript 78,782 行（18.6%）、TypeScript 35,041 行（8.3%）、CSS 11,490 行（2.7%）；占比按可识别源码总行数 424,593 计算。前端仍以 Svelte 与 JavaScript 为主，TypeScript 占比相对上升，与 `src` 下新增的 API 客户端和工具模块一致。仓内文档主要是根 README/CHANGELOG 与多语言 README，完整用户文档不在当前 `docs` 目录展开。
+| 区域 | 跟踪文件 | 源码行 | 职责 |
+| --- | ---: | ---: | --- |
+| `src/lib` | 1,077 | 242,444 | Web 界面、API 客户端及公共模块 |
+| `src/routes` | 64 | 3,677 | SvelteKit 页面路由 |
+| `backend/open_webui` | 384 | 241,117 | FastAPI、数据库模型和迁移、生成与扩展服务 |
+| `static` | 3,872 | 0 | 图标、字体、PWA 与其他静态资产，包括随仓运行时资源 |
+| `crypto/encryption` | 5 | 267 | 独立 Rust crate，与 `scripts/encryption` 配合生成前端加密产物 |
 
-除前后端主体外，仓库根部新增 `crypto/encryption`（Rust crate，经构建脚本 vendored 到前端）与 `scripts/encryption`，构成独立的加密组件发布链；`static` 目录保持 3,874 个文件，承载前端构建与 PWA 资源。
+语言按可识别源码总行数计：Svelte 201,784 行（41.1%）、Python 154,570 行（31.5%）、JavaScript 78,923 行（16.1%）、TypeScript 42,798 行（8.7%）、CSS 11,727 行（2.4%）。按扩展名归类时，Svelte 文件内的脚本仍计入 Svelte；JavaScript 总数沿用统一口径。
 
-## 测试与跨平台边界
+## 文档、测试与跨平台组织
 
-`package.json` 和 `pyproject.toml` 声明 Vitest/Pytest 依赖与命令，但当前 Git 跟踪快照按统一规则只识别到 2 个测试文件（`src/lib/components/workspace/common/versionDiff.test.ts` 与 `test/` 下的占位资产）；快照内结论是“仓内显式测试资产很少”，覆盖范围限于 Git 跟踪内容，外部 CI 与私有测试另行核实。产品是响应式 Web/PWA，通过 pip、Docker、Kubernetes 等运行；README 所列原生桌面应用位于另一个仓库，本仓不含其平台代码。
+- **文档**：根目录 25 份，包括 README、变更记录和多语言 README；后端 6 份，静态目录 5 份，`docs/`、`src/`、`.github/` 各 1 份。`docs/` 仅有入口说明，完整用户文档另行发布。
+- **测试识别**：统一规则命中工作区版本差异的前端测试 `versionDiff.test.ts` 和 `test/test_files/` 的图像夹具。`package.json` 有 Vitest 命令，`pyproject.toml` 有 Pytest 开发依赖；统计范围为当前仓库的跟踪内容。
+- **平台与发布**：前端以 npm/SvelteKit 构建；Python 包采用 Hatchling，wheel 纳入前端构建结果。PWA 与浏览器共用 Web 界面，后端有 Python 包和容器等部署入口；README 的原生桌面版链接指向独立仓库。`.github/workflows` 与根目录容器编排文件承担发布和部署配套。
 
 ## 关键源码索引
 
-- `backend/open_webui/`：Python API、模型与服务
-- `src/lib/`、`src/routes/`：Svelte 前端
-- `crypto/encryption/`、`scripts/encryption/build.py`：Rust 加密组件与手动发布脚本
-- `pyproject.toml`：前后端合并打包
+- `package.json`、`svelte.config.js`：前端构建入口
+- `pyproject.toml`、`hatch_build.py`、`Dockerfile`：Python 打包和容器组织
+- `crypto/encryption/`、`scripts/encryption/`：前端加密组件及构建配套

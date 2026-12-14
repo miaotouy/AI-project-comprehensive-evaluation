@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-09-16
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：静态追踪当前核心发送链、World Info、随发行版加载的 Summarize/Vector Storage 扩展及其 HTTP 存储端点；未运行实例、Embedding 提供方或外部扩展
 >
@@ -48,7 +48,7 @@
 
 **源码事实。** Vector Storage 对聊天消息使用内容哈希作标识，可选先摘要，再按递归分隔符切成消息块；新消息写入索引，已从聊天删除的哈希会删除。索引项的元数据只有哈希、文本和原消息/块索引。服务端将索引落在当前用户的 vectors 目录，路径按 Embedding source、collection ID 和模型名分层，因此不同 source/model 不共用索引。后端使用 Vectra `LocalIndex` 做 top-K：metadata 会按相似度阈值过滤，但返回的 hashes 未过滤；聊天扩展消费 hashes，故聊天重排实际只受 top-K 限制。模型不会取得分数。见 `public/scripts/extensions/vectors/index.js:440-543` 与 `src/endpoints/vectors.js:300-392`。
 
-**源码事实。** Data Bank 把三处附件清单合并成一个视图：全局设置、当前聊天元数据、当前角色的设置；附件记录 URL、大小、名称和创建时间，可被禁用。文件本体在用户 files 目录。向量扩展首次需要时按文件 URL 哈希建 collection，读取文件、按阈值选择整篇或分块入库；文件删除事件会清除该文件索引。见 `public/scripts/chats.js:1723-1786`、`src/endpoints/files.js:28-100` 与 `public/scripts/extensions/vectors/index.js:640-766,2085-2093`。
+**源码事实。** Data Bank 把三处附件清单合并成一个视图：全局设置、当前聊天元数据、当前角色的设置；附件记录 URL、大小、名称和创建时间，可被禁用。文件本体在用户 files 目录。向量扩展首次需要时按文件 URL 哈希建 collection，读取文件、按阈值选择整篇或分块入库；文件删除事件会清除该文件索引。见 `public/scripts/chats.js:1725-1788`、`src/endpoints/files.js:28-100` 与 `public/scripts/extensions/vectors/index.js:640-766,2085-2093`。
 
 **源码事实。** 向量扩展还可索引已选 World Info 中带 `vectorized` 标记的条目，或在“all”开关下索引全部有内容条目；collection 以书名哈希区分。这个功能召回条目后发出强制激活事件，仍由核心 World Info 负责最后的过滤、预算和文本落点，向量结果只作为候选条目进入这条链路。见 `public/scripts/extensions/vectors/index.js:1623-1726`。
 

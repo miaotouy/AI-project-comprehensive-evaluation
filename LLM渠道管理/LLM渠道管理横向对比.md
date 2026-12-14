@@ -63,7 +63,7 @@ AstrBot 的 SSYCloud 与 MiraRouter 接入、默认 `astrbot/<version>` User-Age
 | Manifold Desktop | ProviderRegistry + 单 Key | providerId + model | 单 Key / 不适用 | 无 | 无 | Windows Credential Manager |
 | NextChat | Provider 枚举 + adapter + access store/代理 | `model@provider` | 服务端逗号 Key随机选 / 失败不换 | 无统一 retry | 无 | 客户端 store 明文；服务端 env |
 | Open WebUI | OpenAI/Ollama URL 配置行 | model id + urlIdx/prefix | 每连接单 Key / 不换 | 无 | OpenAI 无；Ollama 同名模型随机分摊但失败不换 | DB persistent config，静态加密未确认 |
-| OpenCode | models.dev + config + auth 运行时记录 | `provider/model[/variant]` | 单 Key / 不换 | Effect（上限 5 次）+ SDK + native 三层 | 无 | auth/SQLite 明文（0600 文件） |
+| OpenCode | 模型目录、Integration 与 Credential 分层 | `provider/model[/variant]` | 可存多凭据，请求取活动连接；可选共享身份 | 按错误分类退避；同路线可恢复传输 | 未找到请求级轮询或跨渠道故障转移 | SQLite JSON 或外部引用 |
 | Pi | Provider 代码注册项 + 覆盖层 | `provider + modelId` | 单 Key / 不换 | SDK + 消息层，默认最多 3 次 | Anthropic 服务端 refusal fallback；无通用客户端 failover | auth.json 0600 明文 |
 | Risuai | 模型条目 + 全局 Database 字段 | 模型 ID | 单 Key / 不适用 | 同模型 `requestRetrys` 默认 2 | 用户静态 fallback 候选链（按任务模式） | `database.bin`/IndexedDB 明文 |
 | SillyTavern | 活动设置 + Connection Profile | source/Profile model | Secret 数组 / 人工切换 | 无统一 retry | 无 | `secrets.json` 明文，前端只见掩码/ID |
@@ -202,7 +202,7 @@ OpenClaw 的 Provider 名只是模型引用与凭据归属的品牌身份，协�
 | VCPMobile | 无渠道实体 | 直接替换全局 VCP URL/Key | 裸模型 ID、收藏和使用统计均缺少网关命名空间 |
 | VCPToolBox | 无上游渠道实体 | 直接替换全局上游 | 无法并存或选择多条上游连接 |
 | Pi | Provider id（代码注册项） | `models.json`/扩展覆盖；Radius 网关按配置生成新 id | 同服务多账号只能并入单凭据或依赖 Radius 多实例 |
-| OpenCode | Provider id（branded string，内置 11 个 + 自定义） | 注册多个自定义 provider id；同 id 单凭据 | `options` 无数组形态，多端点需新 id；模型别名经 config `models.<alias>.id` |
+| OpenCode | Provider id（branded string，内置 11 个 + 自定义） | 同一厂商可设多个 Provider ID；Integration 可关联多份凭据 | `options` 无数组形态，多端点需新 id；模型别名经 config `models.<alias>.id` |
 | DeepSeek Harness | route 注册键（adapter 声明 route 集，原子 replace） | 同一 adapter 实例多 route；pi-ai 一实例多 profile；settings 加 route | 无用户渠道实体；settings 只能加 route、删不掉 base 的 route |
 | Risuai | 模型条目 ID + 全局字段覆盖 | 内置条目变体、`reverse_proxy` 单例、`xcustom::` 数组、插件条目 | 无独立渠道实体；同一 Provider 多连接靠条目复制与自定义条目维护 |
 | OpenClaw | Provider 名（品牌身份/命名空间）+ ModelRegistry 目录行 + auth profile；会话 pin `provider/model` | 同 provider 多模型、多凭据 profile；自定义 provider 插件或运行时 `registerProvider`；baseUrl 可写在 provider 或 model 级 | 无用户渠道实例与 Endpoint 表；删除 = 从 models.json/配置移除条目；未找到复制命令 |
@@ -241,7 +241,7 @@ VCPChat 和 VCPToolBox 则应作为另一种部署选择看待。它们预期多
 | VCPToolBox | Web 管理端与 `config.env` | 可编辑唯一全局上游和语义路由 | 无上游 Provider 实体；只能新增路由 preset/route | 无逐上游启停/删除 | 渠道数据随全目录备份整体复制，无渠道级导入导出；管理端可测模型目录和真实 Chat |
 | OpenClaw | Control UI（Settings → Model Providers）与 CLI（`onboard/configure`、`models` 子命令族）及配置文件 | UI 可编辑 provider apiKey（显示来源不显示明文）与 Default models/fallbacks；配置文件可完整编辑 | 可新增 provider/自定义端点；未找到复制入口（本次未找到） | provider 插件按 plugins 启停；模型行无独立启停开关，删除即移除 models.json/配置条目 | 已检查入口未找到 provider 级导入导出（本次未找到）；Test connection 经 `models.probe` 复用 CLI auth-probe 引擎，发起真实最小模型请求 |
 | RikkaHub | Android 应用渠道列表页与详情页（Pager 分「配置」「模型」两页） | 内置项可改 Key、baseUrl、开关等，类型与路径不可改；自建项可改名称、类型、端点、凭据、开关 | 可新增；未找到实例级复制 | 支持启停；删除按钮仅 `!builtIn` 时显示 | 扫码/相册导入与详情页二维码分享；Chatbox/CherryStudio 备份导入；三段式连接测试 |
-| Codex | `config.toml` 与 profile 文件；CLI 只做登录与单次覆盖 | 配置文件可完整编辑；TUI 与 app-server 没有 Provider 专用表单 | 配置文件可新增；无复制 | 删除即移除条目；没有 `enabled` 字段，靠切换 `model_provider` 或 profile | 本次未找到 Provider 导入导出；`codex doctor` 检查认证与端点可达性，不发真实生成 |
+| Codex | 配置文件、profile 与 TUI `/config` | 可浏览、创建、编辑自定义渠道并指定新聊天的默认渠道 | 已有线程保留绑定；托管限制由服务端执行 | 认证及端点诊断与实际生成分开 |
 | OpenOcta | 桌面 Control UI 与 Gateway 配置接口；配置文件为补充入口 | UI 可改显示名、baseUrl、apiKey、`api` 类型与模型表 | 可新增；本次未找到复制 | 删除即停用；本次未找到启停开关 | 本次未找到渠道级导入导出；无渠道连接测试，仅内嵌模型有测试对话 |
 
 AIO Hub、Cherry Studio、DeepChat 和 Open WebUI 的图形入口覆盖了已有渠道编辑、新建、启停、删除和连接测试；差异主要在复制与导入导出。AstrBot 的 Dashboard 也覆盖主要生命周期，但 source、聊天模型 provider 和其他能力 provider 的复制、删除与测试规则不同，不能压成一个“全支持”。LobeHub 的 Web、桌面和 CLI 共用服务端权限与持久化边界，入口较完整，但仍没有渠道复制或专用导入导出。
@@ -292,7 +292,7 @@ Cherry Studio 的 Endpoint Type、AIO Hub 的 `customEndpoints` 和 VCPToolBox �
 | Manifold Desktop | C++ 自研 Provider 类 | 协议请求体与 SSE 解析 | 凭据访问、模型目录、Key 校验 |
 | NextChat | 平台 adapter 自研 + fetch | 协议路径、Header、请求体与流式解析 | Provider→adapter 映射、服务端代理 |
 | Open WebUI | 服务端路由自研组装 | 协议请求体与 Header/凭据组装 | 连接行索引、模型合并、随机后端选择 |
-| OpenCode | AI SDK（内置 Provider 表 + npm 动态安装）；native 可选 | 协议请求体、鉴权、流式与 telemetry | 目录组装、会话级 `Effect.retry`、错误归一化、usage 落库 |
+| OpenCode | TypeScript Core 用自有 Provider 编解码为主，部分模型经 AI SDK 兼容桥 | 负责协议请求、流事件和适配 | Core 按模型解析连接、凭据和选项；Rust 终端复用该服务 |
 | Pi | pi-ai 自研 API 层，底层复用官方 SDK 传输 | 协议请求体、鉴权与流式 | `retryProviderRequest`（镜像 SDK 策略）、消息层重试 |
 | Risuai | 自研 Adapter 集合；Ollama 用 `ollama` SDK | 协议请求体与流式解析 | 同模型重试、fallback 候选链、平台网络路由 |
 | SillyTavern | 自研 source 分支 + 单次 fetch + SSE 解析 | 协议请求体与流式解析 | 无统一重试；流式降级局部特例 |
@@ -384,7 +384,7 @@ VCPToolBox 的模型层有独特用途：`ModelRedirect.json` 可把公开名映
 | NextChat | 客户端单 Key；服务端逗号 Key | 服务端每次随机 | 失败不重选 | 无 |
 | Open WebUI | 每 URL 一枚 Key；Ollama 每连接配置 | 模型固定 URL；Ollama 同名模型随机后端 | 失败事件只观测，不换 Key/连接 | 无 |
 | Pi | 每 Provider 单凭据（存储/运行时/环境变量） | 固定 | 同凭据重试；OAuth 到期自动刷新 | 不适用 |
-| OpenCode | 每 provider 单凭据（auth.json 或 env 探测） | 固定 | 同凭据重试；OAuth 到期自动刷新（插件实现） | 不适用 |
+| OpenCode | Integration 关联多份凭据；请求取活动连接或指定共享身份 | 活动连接由用户切换，OAuth 按凭据加锁刷新 | 重试留在同一路线；模型和凭据影响原生续接内容 | 未找到按请求轮询或健康冷却分流 |
 | Risuai | 每模型单 Key（按 keyIdentifier 索引的 OaiCompAPIKeys） | 固定 | 无多 Key 结构，同凭据重试 | 不适用 |
 | SillyTavern | 带 UUID、标签、active 的 Secret 数组 | active 或 Profile 固定 ID | 用户手工 rotate | 无 |
 | VCPChat | 单值 | 固定 | 无 | 不适用 |
@@ -525,7 +525,7 @@ LobeHub 的密文导出还有密钥迁移约束：导出的 Provider 数据保�
 | NextChat | 客户端配置随持久化 store；未确认专用脱敏导出 | 用户 Key 明文保存在客户端状态 |
 | Open WebUI | DB 配置迁移/备份范围未确认 | 环境变量只是种子，实际运行配置可能已转入 DB |
 | Pi | 无备份/导出机制；`auth.json` 即全部凭据，0600 权限 | `models.json` 内嵌 key 明文参与配置分发；`--print-credentials` 是显式导出入口 |
-| OpenCode | 无凭据备份/导出机制；`opencode export` 只导出会话 | auth.json/credential 表/account 表均为明文；`OPENCODE_AUTH_CONTENT` 可整体注入 auth.json |
+| OpenCode | CLI `auth export/import` 交换凭据；普通会话导出另有入口 | 凭据导出含原值；导入跳过已有 ID，保留目标既有集成的活动选择 |
 | Risuai | 保存自动生成主文件与最多 20 份备份，均含完整数据库（含 Key）；Preset 导出清空 Key/URL；Bug Report 导出删除凭据字段 | 云同步（账号/Drive/Kei 备份）全明文；仅本地 `.risudat` 在账号模式下用临时密钥加密；恢复依赖备份时间序回退 |
 | SillyTavern | 设置快照不含独立 Secret；ZIP 默认排除 Secret | 恢复 Profile 后可能缺少对应 Secret ID |
 | VCPChat | 每日设置备份和一键 ZIP 包含明文 Key | 原子写入只保证完整性，不保证保密性 |
@@ -638,7 +638,7 @@ Risuai 用一个全局 `Database` 对象同时承载配置与凭据，多连接�
 
 ### Codex：配置分层与单协议客户端
 
-Codex 让同一份 TOML 既声明端点，也被系统、企业、项目和会话层覆盖，Provider 表、profile 与模型目录各自独立演进。协议收敛到 Responses 后只需维护一条请求与流式路径，WebSocket 与 HTTP 共用同一套事件处理。可复用点在于把渠道声明、认证状态与目录快照分开存放；代价是没有 Provider 管理界面、多 Key 或跨 Provider 调度，非 Responses 后端必须外加转换代理。
+Codex 让同一份 TOML 既声明端点，也被系统、企业、项目和会话层覆盖，Provider 表、profile 与模型目录各自独立演进。协议收敛到 Responses 后只需维护一条请求与流式路径，WebSocket 与 HTTP 共用同一套事件处理。可复用点在于把渠道声明、认证状态与目录快照分开存放；终端现可管理自定义渠道；同一会话仍固定使用绑定的渠道，其他协议后端需要转换代理。
 
 ### OpenOcta：单文件声明与薄适配层
 
@@ -707,7 +707,7 @@ OpenOcta 把渠道压到一个 provider 条目，配置、凭据和模型清单�
 | 服务端 Agent 运行时、多前端共用与自动模型目录 | OpenCode | 单 provider 单凭据；Web/桌面端不能编辑已有 Provider 定义；无多 Key 与跨渠道 failover；凭据明文；模型目录依赖远端拉取（可禁用） |
 | 服务端 Agent 平台、组合配置热重载与双适配器渠道层 | DeepSeek Harness | 无多 Key 与跨 Provider failover；模型目录需写配置不自动刷新；HTTP 代理配置本次未找到 |
 | 角色创作工作流、模型 ID 即选模入口与多协议 Custom API | Risuai | 无渠道实体、多 Key 与健康状态；凭据明文并随同步、备份与日志扩散；Web 端经 /proxy2 中转经过第三方进程 |
-| 终端编码 Agent、配置声明多 Provider 与 Responses 单协议 | Codex | 无渠道界面与多 Key；切换 Provider 后旧会话不能继续；凭据默认明文 |
+| 终端编码 Agent、配置声明多 Provider 与 Responses 单协议 | Codex | TUI 可选默认渠道；已有线程保留原绑定，错误处理限于当前渠道 |
 | 桌面 Agent、单文件配置与本地/远端模型统一入口 | OpenOcta | 单 Endpoint 单 Key、无重试与故障转移；配置保存不重建已池化运行时 |
 
 这张表描述的是实现接近度，不是产品推荐。最终选择还取决于部署位置、是否允许凭据进入客户端、是否已有聚合网关、生成请求能否安全重放，以及运维方是否真正维护健康状态。

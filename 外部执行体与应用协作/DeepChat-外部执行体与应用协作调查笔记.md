@@ -12,6 +12,12 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## ACP 执行边界与定时任务复用
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。ACP 协议帧、注册安装、外部权限和插件全集仍按正文的旧快照阅读。
+
+内置 Agent 切到 Dim 后，ACP 仍经独立的适配器与外部进程协作。定时任务可选复用会话，先检查目标存在、已结束草稿态、属于同一 Agent 且为主会话，再从同一会话发送。复用路径要求空闲；目标是 ACP 时，发送要求恢复既有外部会话，避免悄悄新建另一条上下文。见 `src/main/scheduler/runSessionStarter.ts:43-93`、`src/main/session/turn.ts:155-196`、`src/main/agent/manager/directAcpAgentBackend.ts:257-282`。
+
 ## 结论摘要
 
 DeepChat 同时覆盖外部执行体与外部控制表面，三条链均达到 `主链确认`（静态证据）：ACP agent 注册表（39 个条目）提供发现、安装、校验与启动外部 Agent runtime 的完整生命周期；五类 IM endpoint 远程驾驶桌面会话；本地 CLI 通过鉴权 RPC 发起和管理 Agent run。

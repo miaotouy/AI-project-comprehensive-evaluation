@@ -12,6 +12,16 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## Dim 请求、上下文和回写
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。正文旧快照中的 TS harness 时序、Provider 兼容分支、旧队列字段和回写细节仍按原证据阅读。
+
+**提交与生成分层。** 会话操作门控仍在 `SessionTurn`，后端在提交前处理附件、选定作用域，再交给原生输入服务接纳。桌面意图和原生接纳收据用于解决连接中断时的提交不确定性；生成状态、回复和错误随后由原生事件投影。取消当前分支与撤销特定输入使用不同接口。见 `src/main/agent/dim/backend.ts`、`src/main/agent/dim/sessionRuntime.ts:69-255`。
+
+**上下文所有者。** 原生侧提供历史与模型发起点；启用产品上下文桥时，它在每次模型请求前用会话、回合和历史上界查询桌面。桌面补充文本与贡献回执，Rust 检查补充内容的类型和数量，再把贡献附到原生上下文。原生侧也按工具模式过滤普通工具和 Code Mode 工具。见 `native/dim-host/src/context.rs`。
+
+**视觉请求恢复。** 原生视觉链能识别 Provider 的图片数量上限，并按模型记录该上限；可压缩的历史进入恢复分支，也有裁减历史图片后重试的路径。压缩的开始、完成与失败会投影成独立状态行。见 `native/dim-host/src/media_chat.rs`、`src/main/agent/dim/messageProjection.ts:115-133`。
+
 ## 结论摘要
 
 当前实现以 context occupancy 作为压缩判定的输入，并将压缩结果、边界原因和 Provider 用量分开记录。压缩期间建立 checkpoint；过期摘要受 CAS 拒绝，不能收缩上下文的摘要不被采用，但仍可推进带缺口标记的 boundary-only anchor，保留此前摘要（`src/main/agent/deepchat/runtime/compactionService.ts:629-745`、`src/main/session/data/settings.ts:270-310`）。工具目录则在本轮请求开始时冻结为 tool-surface snapshot，避免工具激活改变已经发出的 Provider 请求（`contextCoordinator.ts` 的工具面快照段）。

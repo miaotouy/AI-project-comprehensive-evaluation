@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/kwaroran/Risuai`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
 > 代码快照：`39f1ac1472d0ef6907ee933c4cf25182ee2aec9f`（分支：`main`）
 >
-> 调查方式：只读源码梳理（`src/ts/process/mcp/`、`src/ts/process/request/`、`src/ts/plugins/`、`src/ts/process/modules.ts`、`src/ts/storage/database.svelte.ts`、`src/ts/globalApi.svelte.ts` 等），未修改被调查仓库
+> 调查方式：MCP 工具编排采用页首快照；宿主插件桥专项另见本页第 8 节。按静态源码核对，未运行应用
 >
 > 调查范围：模型可发现、请求并触发的工具，以及注册、发现与注入、协议适配、参数解析、编排循环、审批、执行边界、结果回注与持久化、插件扩展与旁路。排除项：嵌入向量（`src/ts/process/embedding/addinfo.ts` 属 HypaMemory 记忆检索，不参与工具循环）、Lua 触发器与脚本系统对生成入口的间接调用、工具结果在消息渲染层的展示细节
 >
@@ -123,7 +123,7 @@ db.modules[*].mcp.url   // http(s):// 或 internal: 或 stdio: 或 plugin: 前�
 - internal:fs：以 File System Access 的目录句柄为边界，用户授予目录权限后工具只能在该目录内活动，读写另有大小上限。
 - internal:risuai：直接修改数据库对象（角色、模块、聊天），没有独立的隔离层。
 - internal:aiaccess：工具执行时会递归发起新的 LLM 请求，嵌套调用同样带全量工具，因为 requestChatData 入口没有阻止。
-- 插件工具：插件代码运行在 iframe 沙箱里，sandbox 只放行 allow-scripts、allow-modals 与 allow-downloads，CSP 把 connect-src 设为 'none'；callTool 回调经 postMessage RPC 回到沙箱内执行，插件访问外部能力必须走宿主 API 白名单，例如 nativeFetch 需要 getPluginPermission 授权（`factory.ts:438、769-921`）。
+- 插件工具：插件代码运行在 iframe 沙箱里，sandbox 只放行 allow-scripts、allow-modals 与 allow-downloads，CSP 把 connect-src 设为 'none'；callTool 回调经 postMessage RPC 回到沙箱内执行，插件访问外部能力必须走宿主 API 白名单，例如网络请求须经宿主 URL 检查（`factory.ts:438、769-921`）。
 
 ## 7. 结果回注、执行状态与恢复
 
@@ -139,11 +139,11 @@ db.modules[*].mcp.url   // http(s):// 或 internal: 或 stdio: 或 plugin: 前�
 
 ### v3 宿主 API 的权限判定
 
-数据库写权限与读权限分开。角色、聊天和数据库几个公开 setter 通过共同的写权限包装器，用户拒绝时跳过回调并返回空值；自定义 Provider 则在实际调用时申请自己的权限，拒绝返回失败结果，不执行插件回调。该保护不能扩大为所有状态修改 API 都统一受写权限约束，主题和参数等另有直接入口（`apiV3/v3.svelte.ts:674-679,718-736,789-828,927-1000`）。
+数据库写权限与读权限分开。角色、聊天和数据库几个公开 setter 通过共同的写权限包装器，用户拒绝时跳过回调并返回空值；自定义 Provider 则在实际调用时申请自己的权限，拒绝返回失败结果，不执行插件回调。这层保护覆盖接入写权限包装的 setter；主题和参数等另有直接入口（`apiV3/v3.svelte.ts:674-679,718-736,789-828,927-1000`）。
 
 权限缓存按“脚本哈希 + 权限”隔离，允许和拒绝均缓存于当前页面会话；持久授权也采用这个键，相同脚本即使改名仍可共享授权。周期权限在没有会话缓存时才检查三天时间戳，所以持续打开同一页面不会每三天强制重弹；时间戳另按插件名和权限保存。未知权限直接拒绝（`apiV3/pluginPermissionCache.ts:17-39`；`apiV3/v3.svelte.ts:587-653`）。
 
-读取 inlay 另需对应授权；网络宿主 API 的已读分支没有调用权限请求，只做域名黑名单检查，并对敏感请求头记录警告后转交旧网络实现。因此 CSP 限制作用于 iframe 内的直接连接，插件经宿主桥的联网请求由这条宿主路径处理（`apiV3/v3.svelte.ts:684-715,805-811`）。
+宿主插件桥在 `b50f29ab63d644626fd90c065f037d786da30056` 上的证据：读取和创建 inlay 共用周期性权限，写入获准后由宿主解码图片并返回资产 ID。两条宿主联网 API 共用 URL 检查器，按解析后的主机名筛选站点，之后才交给请求实现。MCP 注册与工具执行的证据口径见页首（`src/ts/plugins/apiV3/v3.svelte.ts:656-739,926-941`）。
 
 模块文件导入还有独立限制：二进制和 JSON 路径都会删除导入对象的 MCP 配置。低级权限被拒绝时，二进制模块清掉开关后仍返回模块，JSON 模块路径则直接停止导入；两条路径不能统一描述为拒绝整项导入（`process/modules.ts:252-257,298-318`）。
 
@@ -151,7 +151,7 @@ db.modules[*].mcp.url   // http(s):// 或 internal: 或 stdio: 或 plugin: 前�
 
 **旁路能力（静态分析）**：
 
-- v3 插件写入模块数据库前须通过 `dbWrite` 授权。获得授权后，可把带插件 MCP URL 的模块写入数据库，并让注册的工具在后续请求可达；单独注册 MCP 回调不自动创建模块。Lite 写入明确剥除插件列表字段，完整数据库写入则另走插件安装确认，不能据模块写入能力推导为任意无确认安装（`apiV3/v3.svelte.ts:674-679,789-802`；`plugins.svelte.ts:751-797`）。
+- v3 插件写入模块数据库前须通过 `dbWrite` 授权。获得授权后，可把带插件 MCP URL 的模块写入数据库，并让注册的工具在后续请求可达；单独注册 MCP 回调不自动创建模块。Lite 写入明确剥除插件列表字段，完整数据库写入则另走插件安装确认，插件安装仍由独立的确认流程决定（`apiV3/v3.svelte.ts:674-679,789-802`；`plugins.svelte.ts:751-797`）。
 - internal:aiaccess 的 `runLLM` 让模型可嵌套驱动完整生成链路（含再次注入全部工具），是工具面内唯一可自我放大的路径。
 - Lua 触发器与请求 replacer 能改写请求消息内容，属于"影响请求"而非"注册工具"的旁路，不在工具目录的校验路径上。
 

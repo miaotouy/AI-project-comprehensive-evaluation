@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：直接阅读源码（`src/renderer/routes/index.tsx`、`src/renderer/routes/session/$sessionId.tsx`、`src/renderer/components/session/*`、`src/renderer/stores/session/*`、`src/renderer/stores/session/`、`src/renderer/stores/uiStore.ts`、`src/renderer/storage/SessionMetaStorage.ts`、`src/shared/session/message-forks.ts`、`src/shared/types.ts` 等），未凭空推断；不确定处标注"未核实"。
 >
@@ -20,7 +20,7 @@ Chatbox 现在明确区分 Chat Mode 与 Work Mode：前者保留 thread/fork �
 
 ## 产品表面与系统边界
 
-Chatbox 提供 Electron 桌面端与 Web 网页端两个产品表面，核心聊天工作台固定为 `Header → MessageList → InputBox` 三段式：消息列表是 react-virtuoso 虚拟列表（缓存每会话滚动快照），移动端一级导航是左侧滑出的 `SwipeableDrawer`（没有底部 Tab Bar），桌面端侧栏常驻挤压布局。侧栏会话项带"生成中/回复完成未读"指示（状态存于内存 zustand store，不落盘、不进入 `SessionMetaRecord`）。
+Chatbox 的聊天界面覆盖 Electron 桌面、Web 与 Capacitor 移动端，核心聊天工作台固定为 `Header → MessageList → InputBox` 三段式：消息列表是 react-virtuoso 虚拟列表（按需读取 transcript 窗口并跟随尾部），移动端一级导航是左侧滑出的 `SwipeableDrawer`（没有底部 Tab Bar），桌面端侧栏常驻挤压布局。侧栏会话项带"生成中/回复完成未读"指示（状态存于内存 zustand store，不落盘、不进入 `SessionMetaRecord`）。
 
 数据保持 local-first：会话头、线程行与消息行组成权威消息树，侧栏元信息另存 meta，旧完整 Session 为兼容投影。桌面/Web 的行与 meta 均走 IndexedDB，移动端均走 SQLite；领域服务和行提交队列处理写入，react-query 承载 UI 视图。平台工厂见 `src/renderer/platform/{desktop_platform,web_platform,mobile_platform}.ts`，详见会话与消息管理笔记 2。
 
@@ -67,11 +67,13 @@ Chatbox 提供 Electron 桌面端与 Web 网页端两个产品表面，核心聊
 1. **分支（fork）**：重新生成或在新分支重试会产出消息级平行分支（`messageForksHash`）；`ForkNav` 在同一消息位置切换内容，替代回复可折叠进 `ForkGroup` 分支组。fork 与 thread 可叠加共存，两类分支的清理逻辑共享同一入口（`cleanupEmptyForkBranches`）。
 2. **搜索**：`SearchDialog` 提供"当前会话/全部会话"两个入口，按消息模型扫描（覆盖 thread 历史与文本/reasoning/tool-call 状态），点击结果切换会话并 `scrollToMessage` 定位；无持久化倒排索引，跨会话按 IndexedDB 分页逐条扫描（每页 30，最多 50 条命中）。
 3. **停止**：生成中消息的停止按钮调用其 `cancel()` 并以 `generating:false` 乐观写回；流结束/出错/暂停各补一次无条件落盘；停止时仍在运行的 tool-call 会被收口为 `error` 态并落盘，不再悬挂 `call` 状态。
-4. **压缩**：自动压缩在消息上打 `isSummary` 标记，由 `SummaryMessage` 专用组件渲染，提供"删除摘要、恢复原文参与上下文计算"的操作；压缩以 `CompactionPoint`（boundary+summary 消息对）落盘，在 fork 分支切换与复制会话时做完整性重映射（`shared/context/compaction-points.ts`）。
+4. **压缩**：发送前可按预算触发自动压缩，消息菜单也能手动压缩至选中消息（含当前条）。摘要与边界按压缩点落盘，删除摘要可恢复原文参与上下文；详见[对话请求与上下文](../对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md)。
 5. **排序与归档边界**：拖拽排序仅在同一置顶分组内生效（`areSessionsInSamePinGroup` 只看 `starred`）；恢复归档会话不重置 `sortOrder`，会回到归档前位置；归档只置 `hidden`+`archivedAt`，不删除数据。
 6. **并发落盘**：每会话一个 `UpdateQueue` 串行合并写入避免并发覆盖；批量归档刻意逐个走 `updateSession` 不做性能优化（代码注释明确承认）；`MAX_TOOL_CALLS_BEFORE_CONFIRMATION = 25` 表明 chat 与 agent 在实现上无清晰边界（该确认点可按会话或全局关闭，`pauseOnToolCallLimit`）。
 7. **Work Mode 队列与 steering**：生成中输入最多排队 20 条并跨刷新保留；队列默认等当前回复结束，用户显式请求时，纯文本条目可先持久化为 `steered` 用户消息并进入当前生成后续 step。Chat Mode 不接受新队列项。详见对话请求与上下文、会话与消息管理及 Chat UI 笔记。
 8. **Soul 与 Memories**：Work Mode 的人格、Copilot overlay、长期记忆和工作区指令按会话冻结；记忆工具可写入全局或 Copilot 独立 scope，但默认只影响未来会话。详见 Agent 角色与 Agent 工具笔记。
+
+历史线程可单独交付 Markdown、TXT 或 HTML。DeepSeek v3 ZIP/链接可导入为新会话并保留问答分支；可选模型工具还能在请求窗口之外查询当前会话的历史片段。交付范围和检索边界见对应专项笔记。
 
 ## 未验证事项
 

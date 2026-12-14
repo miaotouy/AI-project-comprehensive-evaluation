@@ -2,7 +2,7 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
 > 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
 >
@@ -12,7 +12,21 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-## 结论摘要
+## 2026-12-11：话题队列、归档与历史位置
+
+本节依据 `5ad67a41b30b2ce136d86c3a21e194d359db5300`（`main`）。其后的数据模型、搜索、分支和协调细节以文首 2026 年 11 月快照为准。
+
+**主聊天区分待处理记录与已提交消息。** 主进程按 Agent 或群组、Topic 管理队列与运行租约。发送条目先进入 `AppData/TopicMessageQueue/pending.json`；接纳宿主在目标合法且轮到该话题时，通过历史变更队列追加消息，再为需要回复的条目交接生成。历史追加按消息 ID 防止重复提交。见 `modules/services/topicMessageAdmissionHost.js:24-78`、`modules/services/topicMessageAdmission.js:678-777`。
+
+**启动恢复按日志状态处理暂存项。** 仍可恢复的队列转为暂停；带中断租约或异常推进记录的话题会整体丢弃暂存项，已写历史保留。运行期的不确定条目有单独的终稿核对入口：匹配到本轮租约的已保存消息后才结算，剩余工作仍等待明确授权。见 `modules/services/topicMessageAdmission.js:64-115,422-467`。
+
+**归档会移动话题目录并改写索引。** 普通话题从活动目录移到同一归属的归档目录，恢复时移回并回填活动索引；永久删除只处理已归档普通话题，并检查删除保护。见 `modules/ipc/topicLibraryHandlers.js:121-166`。
+
+两处存储位置都沿用原来的 `history.json`。话题库按当前位置找到目录并读历史，路径选择见 `modules/services/topicArchiveLocation.js:29-59`。
+
+归档宿主把同步排他操作、话题空闲检查、归属配置与历史写入串联起来。事务先记意图再移动目录和提交索引；启动恢复重新读取中断事务，对照当前目录和索引进度继续收口。普通历史以 JSON 为事实源，话题库是新的操作与预览入口。未运行进程崩溃、外部文件改动与移动同步并发场景。见 `modules/services/topicArchiveHost.js:15-80`、`modules/services/topicArchiveTransaction.js:51-119`。
+
+## 结论摘要（2026-11 快照）
 
 VCPChat 以 **Agent 或 AgentGroup（群组）为一级会话主体、Topic（话题）为二级会话单位**，均为本地持久化的业务对象：
 

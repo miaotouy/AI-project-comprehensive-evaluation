@@ -2,17 +2,25 @@
 
 > 调查对象：`https://github.com/rikkahub/rikkahub`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
 > 代码快照：`903e058b9361bff71d0b79f4ef2d8ac23d6597e6`（分支：`master`）
 >
-> 调查方式：静态源码调查（未运行应用、未执行单元测试）。通读 Android 端对话导出面板与位图生成、消息复制与"选择复制"、导出序列化器与 SAF/分享钩子、备份管理器与恢复暂存、Chatbox 与 Cherry Studio 导入器、WebDAV/S3 客户端及配置模型、Provider 二维码编解码，以及 web-ui 的 Markdown 导出工具与入口；未做真机渲染、系统分享面板、相册写入与远端备份往返回显验证。
+> 调查方式：静态源码走读；基线主链与当前快照的定向复核分别标注，未运行应用或外部服务
 >
-> 调查范围：单条消息复制与"选择后整段导出"；Markdown 与 PNG 图片导出；配置类 JSON 与二维码的导入导出；全量备份与恢复（设置、数据库、文件）；Chatbox 与 Cherry Studio 外部备份导入；WebDAV/S3 备份；web-ui 端 Markdown 导出。不覆盖会话事实源与 Room schema 迁移细节、聊天现场消息渲染器、Artifact/工作区对象自身导出、系统级任意截图。
+> 调查范围：单条消息复制与"选择后整段导出"；Markdown 与 PNG 图片导出；配置类 JSON 与二维码的导入导出；全量备份与恢复（设置、数据库、文件）；Chatbox 与 Cherry Studio 外部备份导入；WebDAV/S3 备份；web-ui 端 Markdown 导出。不覆盖会话事实源与 Room schema 迁移细节、聊天现场消息渲染器、Artifact/工作区对象自身导出、系统级任意截图。当前快照证据集中于Android 文件保存、消息时间和安全模式备份入口。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-## 结论摘要
+## 文件交付与备份恢复入口
+
+代码快照：`c900684ca3e5df1326f8bf2006c6d882a51f65d8`（`master`）。其后的主链与专题细节按文首基线快照阅读。
+
+会话导出面板支持把 Markdown 或 PNG 交给系统分享，也可选择保存文件。保存时先渲染一份缓存文件，再按格式打开 Android 文档创建器；得到目标 URI 后复制内容并清理缓存，取消时也清理。Markdown 保留导出级时间，并在每条消息的角色标题行写入消息本地时间。见 `app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ConversationExport.kt:142-240,390-411`。
+
+安全模式提供完整备份的保存和导入入口。导出走备份管理器，并请求包含数据库和文件；导入先复制到缓存归档，确认后暂存恢复，由恢复对话框处理后续流程。它与会话阅读稿的导出面板是不同路径。见 `app/src/main/java/me/rerere/rikkahub/ui/activity/SafeModeActivity.kt:105-177,320-345`。
+
+## 结论摘要（基线快照）
 
 RikkaHub 没有单一的"分享对话"入口，导出能力分成三条彼此独立的链路：对话阅读导出、配置交换与全量备份。
 

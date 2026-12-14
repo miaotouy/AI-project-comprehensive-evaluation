@@ -4,7 +4,7 @@
 >
 > 对比更新日期：2026-12-11
 >
-> 依据：本类目 24 篇单项目调查笔记；各项目代码快照与验证范围以笔记元数据为准，复核覆盖至 2026-11-05；未运行验证的界面表现继续保留边界
+> 依据：本类目 24 篇单项目调查笔记；各项目代码快照与验证范围以笔记元数据为准
 >
 > 对比方法：按工作台拓扑、会话导航、Composer 与发送前配置、生成反馈与停止入口、消息操作、分支导航、搜索与现场恢复等用户工作流维度逐项对照；通用界面盘点（弹窗/Toast/主题/动画等）不进入本对比
 >
@@ -40,7 +40,7 @@
 | DeepSeek Harness | 三栏插件化工作台；按工作区选择、复用或创建空会话 | 每会话 Lexical 输入；繁忙时选择排队或 steer，失败恢复有草稿漂移保护 | Session 持续消费事件，切换恢复快照；下行逻辑流共享 Remote mux，重连修补 journal 缺口 |
 | Dify | 已发布应用的历史 WebChat、轻量 Chatbot 与嵌入式页；控制台编辑面另行隔离 | Composer 按应用 input schema 提交文本、变量和文件；可停止、重新生成、切换候选并处理 workflow 人工输入 | 公开页只呈现发布者预设的应用能力；历史页有会话导航，嵌入式页复用发送链但不具同等导航 |
 | Hermes Agent | Electron 桌面附着规范 Gateway；TUI 与 Web 为独立表面 | 发送有会话身份与切换守卫；停止先本地定稿、再请求后端中断 | 桌面是 viewer，关闭不终止网关；会话身份跨压缩轮转，文本草稿持久化并跨窗口同步 |
-| Jan | Thread 页面集中承载列表、输入、队列、分支与错误 banner | 流式中再次发送进入 `QueuedMessageChip`；编辑/删除在流式态禁用 | UI 同时仲裁 AI SDK 状态与文件/SQLite 消息，页面中枢职责较重 |
+| Jan | Chat 与 Cowork 共用历史和 Composer，按会话模式打开各自页面 | 流式期间可排队；Cowork 另有工作区和任务进度 | 普通 Chat 用消息版本导航，Cowork 沿提问回退；桌面通知可报告其他会话的相关运行事件 |
 | LobeHub | Agent 侧栏与 Topic 分组/标签；Lexical 插件输入工作台 | 生成时保留停止，有后续输入且允许排队时并列显示发送；拒绝预检保留草稿 | 模型菜单承载推理强度；队列托盘展示等待项与立即发送，宿主下一决策点可让行 |
 | Manifold Desktop | WebView2 标签页聊天界面 | 新请求先停止全局旧线程；取消只能在下一次流回调检查 stop token | 多标签共享无会话 id 的广播，正常聊天状态与文件存储未接通 |
 | NextChat | 单页 Chat 与会话列表，命令可复制为新会话 | 停止、重试、删除、置顶、复制与朗读；发送前配置在会话 Mask 内 | 历史常驻数组，固定页窗只限制显示；fork 的摘要重置，嵌套数据未递归克隆 |
@@ -53,7 +53,7 @@
 | Risuai | 无路由条件渲染：`App.svelte` 按七种屏幕状态分支，聊天面 = 图标栏 + 四面板侧栏（会话列表/角色配置/DevTool/快捷设置）+ ChatScreen | 发送按钮原位变停止按钮、spinner 按生成阶段分四色；全局串行、无排队，群聊/续写/触发器递归共用同一停止信号；发送前开关在侧栏快捷设置可见、作用域分层 | 会话以角色为单位挂 `chats[]` 与持久化指针 `chatPage`；生成中禁止切换角色；刷新回首页后重选角色即恢复；草稿是组件级单缓冲、跨角色共享、不持久化 |
 | Pi | 终端 TUI 全屏会话 + 命令面板、选择器、状态行 | 键盘主链：发送、中断、shell 模式、bash 执行交互；fullscreen 另有鼠标多击选词、可拖动滚动条与可点击 jump-to-end，多路复用器下鼠标跟踪降级 | 以用户任务抽象，不套用桌面布局标题；流式反馈在状态行与消息区 |
 | OpenClaw | 四个自有聊天表面：Control UI 多 pane/分屏聊天工作台 + 侧栏会话树；TUI 单终端全屏工作区；Apple 共享 SwiftUI Chat UI（iOS Chat Pro 原生，Dashboard 走认证 WebView）；Android Compose ChatScreen | Composer 多行 textarea + slash/skill/附件/dictation；TUI 命令与选择器；Apple/Android 原生 Composer + durable outbox；发送/停止、队列、审批与问题提示在各表面出现 | 表面以 Gateway 会话/事件为远端事实源但保留各自本地草稿、滚动与附件；"已收到 ACK"与"已写入 canonical history"分开，不确定交付停在 confirming/unconfirmed 而非静默重发；app shell 已按平台拆到 `apps/ios`、`apps/android` 与共享 `OpenClawKit`，`ui` 只保留 Web Control UI |
-| RikkaHub | Android 抽屉与聊天页；同仓 Web 端独立实现 | 输入、附件、排队、审批与分支操作；生成中空输入才切停止 | 新会话设置写助手默认，绑定后部分设置仅写当前会话；Android 草稿在 VM，Web 按会话存草稿 |
+| RikkaHub | Android 抽屉与聊天页；同仓 Web 端独立实现 | 输入、附件、排队、审批与分支；发送后默认跟随回复，可切为本轮用户消息置顶 | 新会话配置写助手默认，绑定后部分设置只写当前会话；两端分别按会话保存草稿 |
 | Codex | 单终端工作台：上方 transcript（终端回滚区或自有全屏视图）+ 下方 `BottomPane`；无侧栏，`codex resume`/`fork` 子命令与 `/resume` 选择器是会话入口 | `Enter` 提交、`Tab` 排队；运行中提交默认尝试 steer，被拒后进重试队列；`Esc` 打断回合；执行、提权、补丁、MCP 四类审批走模态弹窗 | 仓库内只有终端一种聊天表面，`/app` 只把当前 thread 深链给外部 Desktop；fork 在 thread 层而非消息层，因此没有消息树与版本切换；其他 thread 事件缓冲，运行状态经 `/agents` 查看 |
 | OpenOcta | 单壳层三段式（顶栏 + 左导航 + 主区）：消息页把左导航整块换成会话侧栏；AgentSwarm 是另一个独立房间式入口 | 独立输入元素处理 Enter/Shift+Enter 与输入法组合态；生成中再发送只进客户端队列并可逐条移除；停止与「新会话」共用同一按钮位；`@` 只提及本机 CLI Agent | 单一状态宿主，但线程与输入框拆成两个自定义元素以隔离高频重绘；运行态按会话分桶、侧栏不显示运行中；三条审批通道都与聊天线程解耦，线程里既无审批消息也无待审批徽标 |
 
@@ -74,7 +74,7 @@
 | Pi | 选择器内的 token 与正则匹配，匹配对象是 id、名称、全部消息文本与 cwd | 结果是会话级命中；harness SDK 另存 `createScanningSessionSearch`，以异步迭代器分页扫描，未接入 TUI 与 AgentSession，数据侧见会话与消息管理横向对比 |
 | DeepSeek Harness | 侧栏 WorkspaceBrowser 的本地过滤与宿主全文搜索（`session.search`） | 搜索带 250ms 防抖、500 码位截断、结果上限 20 条并提示精化查询；结果粒度是会话或工作区行，命中具体消息并定位的行为本次笔记未确认 |
 | Risuai | 只有角色名过滤，桌面角色网格与移动端各一处 | 按名称过滤，命中停在角色层；会话列表与消息内容没有搜索界面入口，消息定位靠书签跳转与分支回链注释 |
-| VCPMobile | 独立的全局消息搜索页，可按 owner、Topic、角色与时间过滤；标题与日期过滤在侧栏另有一个入口 | 点击命中后请求 Rust 导航，目标仍存在且通话允许时才关闭搜索页并展示消息锚点窗口（[来源](<./VCPMobile-ChatUI调查笔记.md#L25-L29>)） |
+| VCPMobile | 独立的全局消息搜索页，可按 owner、Topic、角色与时间过滤；标题与日期过滤在侧栏另有一个入口 | 全文命中经 Rust 导航仲裁；Topic 轮次目录可直接定位窗口内消息，窗外目标先加载锚点窗口，再支持向前或向后续读 |
 | OpenClaw | Control UI 的 pane 内搜索与 command palette 的跨 session 搜索；TUI 只有 recent session 选择器的模糊匹配（完整 key → 唯一 substring → fuzzy，歧义时列候选） | pane 内搜索不改变 URL，打开时记录焦点以便返回；palette 搜索用请求 ID 防止旧查询覆盖新查询，结果可结合 session metadata 与 transcript 命中并导航到对应 session；跨 session 命中后是否直接定位到具体消息行本次未确认 |
 | Codex | `F3` 在完整 transcript 中查找，`Ctrl+T` 打开 transcript overlay 后在其中跳转 | Composer 的历史搜索只覆盖输入历史，不搜会话消息；跨会话消息搜索、未读计数与置顶在本次源码范围内未找到 |
 | OpenOcta | 只有侧栏的客户端过滤 | 把会话行、标题与副标题拼成 haystack 后按子串匹配，没有消息内容检索，也没有服务端搜索 RPC |
@@ -96,7 +96,7 @@
 | Pi | 由 label 与分支切换选择器提供 |
 | DeepSeek Harness | 没有树图式导航，分支作为消息操作栏上的动作出现，只在已完成回合的 transcript 尾部可用；点击后把消息 seq 交给 `session.fork`，由它按 turn 分叉 |
 | Risuai | 分支按钮把当前会话快照复制成 idx+1 号会话并追加回链注释，跳转经由会话列表与回链完成；这是持久化的复制会话式分支，分支树弹窗只读预览、节点点击不导航 |
-| VCPMobile | 本次未找到分支树、版本导航或候选切换；编辑与重新生成都会截断其后的线性历史 |
+| VCPMobile | 消息菜单可复制选中消息及其前缀为独立 Topic；原话题的编辑与重生成仍截断后续线性历史 |
 | OpenClaw | Control UI 的消息右键菜单提供 rewind/fork，作用于活动路径上的 user message，streaming 或 reading 中的消息禁用；Apple/Android 用长按菜单提供 Rewind from here 与 Fork from here；Android 的分支切换器是独立 header bottom sheet，分支变化会清理旧 branch/run 局部状态并刷新历史；TUI 本次未找到独立的消息级 rewind/fork 入口（范围结论，不排除扩展） |
 | Codex | 分支发生在 thread 层：fork 新建 thread，side/btw 是临时 fork 出的侧对话，用 `Ctrl+/` 返回；消息级没有版本切换、兄弟节点或树图 |
 | OpenOcta | 本次未找到分支树、版本导航、编辑、删除或重新生成入口；A2UI 面板的提交按钮会发起新一轮 run，版本历史里没有对应记录 |

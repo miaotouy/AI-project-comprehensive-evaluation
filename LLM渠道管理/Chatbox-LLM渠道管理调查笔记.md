@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：只读检查源码、测试与仓库文档；未修改目标仓库，也未启动应用进行界面或真实网络验证
 >
@@ -138,7 +138,7 @@ Provider 设置 schema 支持单个 `apiKey`，没有 `apiKeys[]`、Key 权重�
 
 Provider 详情页的模型操作包括：手工新增、编辑、删除、恢复默认模型列表，以及 Fetch 远程模型列表后在弹窗中逐项加入或移除。模型列表项本身没有复制按钮；渠道级复制也未找到。连接测试成功时，若视觉或工具调用测试通过，会把对应能力追加到该模型的本地能力列表，但 models.dev 富化仍可能在运行时覆盖事实能力字段。
 
-Claude 渠道新增可配置的提示缓存时长，定义值为 5 分钟或 1 小时；运行时把该设置传入 Claude 模型并在请求消息上添加相应 cache control。设置与模型交接见 `src/shared/providers/definitions/claude.ts:108`、`definitions/models/claude.ts:136-143`。
+Claude 渠道新增可配置的提示缓存时长，定义值为 5 分钟或 1 小时；运行时把该设置传入 Claude 模型并在请求消息上添加相应 cache control。设置与模型交接见 `src/shared/providers/definitions/claude.ts:143`、`definitions/models/claude.ts:136-143`。
 
 ## 5. Adapter、协议与请求组装
 
@@ -183,6 +183,12 @@ Provider 设置页的 Check 操作要求 API Key 和至少一个模型，AWS Bed
 - 连接检查覆盖文本、视觉和工具调用，但它是一次主动测试请求，不是持续健康探针，也不会建立跨渠道 failover。
 - 安全边界不一致：用户主动导出的通用备份默认清除 Provider 凭据，桌面自动配置备份则直接复制完整配置；Provider 深链导入的 Base64 也不提供加密。
 
+### DeepSeek 服务与渠道网络兼容
+
+DeepSeek 的官方搜索、网页提取、文档 OCR 与语音识别复用模型渠道凭据，功能启用分别在网页搜索、文档解析和默认模型设置内管理。语音端点只接受 16 位 PCM WAV（上限 8 MiB），输入录制为 MP4 的移动界面会排除这个模型。见 `src/renderer/packages/web-search/deepseek.ts`、`src/shared/models/transcription.ts:30-61`。
+
+内置目录更新了带能力标记的 models.dev 快照及映射渠道的默认模型列表；运行时仍沿用内置目录、远端目录及用户配置的既有选择链。协议兼容层针对 Groq 提取推理字段，处理 Ollama 推理在工具轮之间的保留，并归一不同渠道的输入缓存用量。见 `src/shared/providers/definitions/models/groq.ts`、`src/shared/models/cache-read-usage.ts`。
+
 ## 10. 未验证事项
 
 1. 未启动桌面、Web 或移动端，未实测设置页保存、删除后的引用行为、浏览器 IndexedDB、CORS、下载、Web Share、代理和 OAuth 回调。
@@ -202,7 +208,7 @@ Provider 设置页的 Check 操作要求 API Key 和至少一个模型，AWS Bed
 - JSON/深链导入：[`src/renderer/utils/provider-config.ts`](../../chatbox/src/renderer/utils/provider-config.ts)、[`src/renderer/components/settings/provider/importProviderState.ts`](../../chatbox/src/renderer/components/settings/provider/importProviderState.ts)、[`src/main/deeplinks.ts`](../../chatbox/src/main/deeplinks.ts)
 - 桌面配置文件和自动备份：[`src/main/store-node.ts`](../../chatbox/src/main/store-node.ts)、[`src/renderer/platform/desktop_platform.ts`](../../chatbox/src/renderer/platform/desktop_platform.ts)
 - Web 存储和平台边界：[`src/renderer/platform/web_platform.ts`](../../chatbox/src/renderer/platform/web_platform.ts)、[`src/renderer/platform/index.ts`](../../chatbox/src/renderer/platform/index.ts)
-- 通用备份脱敏、导出和导入：[`packages/chatbox-core/src/application/settings/export-projection.ts`](../../chatbox/packages/chatbox-core/src/application/settings/export-projection.ts)、[`packages/chatbox-core/src/backup-export/index.ts`](../../chatbox/packages/chatbox-core/src/backup-export/index.ts)、[`packages/chatbox-core/src/backup-import/index.ts`](../../chatbox/packages/chatbox-core/src/backup-import/index.ts)、[`packages/chatbox-core/src/backup-v3/index.ts`](../../chatbox/packages/chatbox-core/src/backup-v3/index.ts)、[`src/renderer/routes/settings/general.tsx`](../../chatbox/src/renderer/routes/settings/general.tsx)
+- 通用备份脱敏、导出和导入：[`packages/chatbox-core/src/application/settings/export-projection.ts`](../../chatbox/packages/chatbox-core/src/application/settings/export-projection.ts)、[`packages/chatbox-core/src/backup-export/index.ts`](../../chatbox/packages/chatbox-core/src/backup-export/index.ts)、[`packages/chatbox-core/src/backup-import/index.ts`](../../chatbox/packages/chatbox-core/src/backup-import/index.ts)、[`packages/chatbox-core/src/backup-v3/index.ts`](../../chatbox/packages/chatbox-core/src/backup-v3/index.ts)、[`src/renderer/components/settings/BackupControls.tsx`](../../chatbox/src/renderer/components/settings/BackupControls.tsx)
 - 虚拟 CLI：[`docs/technical/chatbox-virtual-cli.md`](../../chatbox/docs/technical/chatbox-virtual-cli.md)、[`src/renderer/packages/chatbox-cli/catalog.ts`](../../chatbox/src/renderer/packages/chatbox-cli/catalog.ts)、[`src/renderer/packages/chatbox-cli/settings.ts`](../../chatbox/src/renderer/packages/chatbox-cli/settings.ts)
 - 默认模型页与模型注册表：[`src/renderer/routes/settings/default-models.tsx`](../../chatbox/src/renderer/routes/settings/default-models.tsx)、[`src/shared/model-registry/index.ts`](../../chatbox/src/shared/model-registry/index.ts)、[`src/renderer/packages/model-registry/index.ts`](../../chatbox/src/renderer/packages/model-registry/index.ts)
 - Provider 架构与模型目录文档：[`docs/technical/ai-providers.md`](../../chatbox/docs/technical/ai-providers.md)、[`docs/adding-new-provider.md`](../../chatbox/docs/adding-new-provider.md)

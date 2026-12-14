@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/deepseek-ai/deepseek-harness`（重点 `packages/core/session`、`packages/core/system-prompt`、`packages/core/agent-loop`、`packages/core/tools`、`packages/compaction/`、`packages/spill/`、`packages/context/`、`packages/interaction/`）
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`8bd073392eef6f54e921a093b95076248eb08cbb`（分支：`master`）
+> 代码快照：`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`（分支：`master`）
 >
-> 调查方式：静态源码阅读。先读 `docs/architecture.md`、`docs/agent-lifecycle.md` 及 `docs/subsystems/` 下 session、system-prompt、compaction、spill、core 页面，再逐包核对实现（agent-loop 主循环、session surface/deriveMessages、compaction-basic、spill-policy、context 各插件、user-questions），并对 `packages/context`、`packages/compaction`、`packages/core` 全文检索 `@earendil-works`/pi 引用；未运行任何交互会话
+> 调查方式：按快照差异复核 Agent Loop 的请求准备、系统指令准入、动态上下文、模型切换压缩、溢出恢复及 spill 实现；未运行真实 Provider
 >
 > 调查范围：覆盖——请求主链路（inbox 领取 → pre-step → 上下文与工具 schema 组装 → 模型请求 → 流式回写）、日志派生历史（surface/deriveMessages）、system prompt 的表面化、compaction 三件套与 token-meter、spill 三件套、request-context 插件、提问能力、工具执行器边界、与 pi 的继承关系检索。排除——持久化后端与落盘时机（会话与消息管理类目）、UI 工作流与渲染（Chat UI/消息渲染器类目）、工具注册与执行细节（Agent 工具类目）、LLM 适配器协议与渠道（LLM 渠道管理类目）
 >
@@ -14,14 +14,14 @@
 
 ## 结论摘要
 
-DeepSeek Harness（下文称 dsh）基于 vendored Cordis，所有能力都做成插件。请求组装没有单一模块，而是由循环（`dsh-agent-loop`）在若干可替换服务与事件瀑布上编排，核心结论：
+DeepSeek-Harness 由 Agent Loop 调用各领域服务组装请求：循环固定单步路线和输入，系统提示服务给出指令更新，消息历史从已记录表面派生。
 
-1. **上下文唯一来源是会话事件日志**：模型历史由 `Session.deriveMessages()` 从 append-only 事件日志的表面投影派生，从不单独存储，"模型可见即已落盘"是系统的不变量。表面事件共五类，各自的投影规则见 §2。文件指令、时间、tmux 与运行时上下文等增量同样以 `user/message` 事件落盘后才进请求。
-2. **请求组装分两半，system prompt 已表面化**：工具 schema 由 `ctx.systemPrompt.assemble()` 从插件注册的 sections、contexts、tools 与 variables 组装；system prompt 本身以 `system/message` 表面节点记录，空文本即清除，允许在历史追加的路由单独处理，其余路由归并到首节点。消息历史由日志派生，两者在每步 buildRequest 中合并为一次 `llm/stream` 调用，请求头（config 与工具，不含 system）也以 `request/header` 事件落盘。
+1. **上下文唯一来源是会话事件日志**：模型历史由 `Session.deriveMessages()` 从 append-only 事件日志的表面投影派生，从不单独存储，模型发送前先写入会话事件，耐久检查点由存储与装配的检查点策略负责。表面事件共五类，各自的投影规则见 §2。文件指令、时间、tmux 与运行时上下文等增量同样以 `user/message` 事件落盘后才进请求。
+2. **指令沿会话表面增量生效。** 系统提示服务按命名 section 比较当前文本与已提交状态，常规变动附加新增、替换或退出指令；压缩标记需要重建时归并当前有效指令。调用配置与工具定义仍记录在请求头，Adapter 决定如何把系统消息映射到线上协议。
 3. **compaction 是可选的插件扩展点**：文本摘要与工具结果裁剪沿用日志化替换；图像压力另由 compaction-image-offload 记录 `image/offload` 选择事件，在请求投影中把最旧的图像出现位置替换为可读取占位符后重试，durable 消息本体保持原样（`packages/compaction/compaction-image-offload/src/{image-offload,projection}.ts`）。
 4. **spill 是另一个可选扩展点**：结果留存按估算 token 计算文本与图像成本，省略提示同样占预算；模型看到有序的 head/tail 与恢复地址，完整文本和图像的读取路径存为会话私有文件。缺定价、恢复路径或存储时保留原内容并告警（`packages/spill/spill-policy/src/index.ts:49-151`）。
 5. **工具调度已下沉为执行器扩展点**：循环把原始批次与并发上限交给 `ctx.tools.execute()`，分发、并行、取消与调用记录由 tool-executor-native 或 tool-executor-ptc 承担，agent-loop 自身不再持有工具池实现。
-6. **与 pi 无代码继承**：相关包源码检索零命中，仓库里唯一的 pi 关系是 LLM 适配器 dsh-llm-pi-ai 对 `@earendil-works/pi-ai@^1.3.0` 库的依赖，另有打过补丁的 pi-tui 与 pi-telemetry；compaction 与上下文概念在 pi 中有对应物，架构与实现均为独立设计。
+6. **请求主链由 Harness 持有。** 当前 Core、Context 和 Compaction TypeScript 路径未检出 `@earendil-works` 引用；pi-ai 的依赖关系位于 [LLM 渠道管理](../LLM渠道管理/DeepSeek-Harness-LLM渠道管理调查笔记.md) 所述适配层。
 
 ## 系统边界与生成任务主链
 
@@ -74,9 +74,9 @@ DeepSeek Harness（下文称 dsh）基于 vendored Cordis，所有能力都做�
 
 **组装顺序**（`preStep`，`agent-loop/src/agent.ts:283`）：领取批次 → `systemPrompt.assemble` → 渲染动态上下文并投影为候选 user 消息 → `agent/pre-step` 瀑布（默认决策把候选上下文追加在领取批次之后）。进入 step 后按序逐条 `user/message` 落盘，故日志中的顺序即模型看到的顺序：直接提示在前，各插件注入的上下文随后。
 
-**system prompt 组装**：`SystemPrompt.assemble` 先按注册的 scope 层级合并 sections、contexts、tools 与 variables，其中 sections 依 `order` 升序排列（-100 是 harness 身份，0 是 persona 槽位），再跑一遍 system-prompt/assemble 专家瀑布（`packages/core/system-prompt/src/index.ts`）。渲染结果以 `system/message` 节点在表面协调、不写入请求头：`prepareCall` 成功后按该模型能力决定替换节点 0 还是在历史中追加。
+**系统提示组装。** 服务按作用域合并 sections、contexts、tools 与 variables，应用扩展瀑布后完成插值和顺序处理。一个步骤捕获本次使用的 section 和工具视图；准备请求时，循环先提交系统消息，再提交该步骤收下的用户与上下文消息。动态上下文在每次请求尝试前刷新，但已接纳的用户批次仅在首次尝试提交。见 `packages/core/system-prompt/src/index.ts:815-859` 与 `packages/core/agent-loop/src/agent.ts:425-455`。
 
-**渲染与完整覆盖**：`renderPrompt` 做 `{{variable}}` 严格插值并丢弃空 section；`complete: true` 的 section 成为唯一 prompt 文本。若渲染结果为空且此前有系统提示，则记录空 `system/message` 清除状态。
+**新增、替换与重建。** section 以名字对照已提交状态。文本变更可增加说明，告知先前版本被替代；已生效的 section 可提交退出通知。完整覆盖模式变化则生成带 reset 的新系统消息。压缩要求重建时，系统提示服务清除历史系统增量，再以一个有效指令集合写回系统头；同一 step 的重试只处理压缩造成的重建。见 `packages/core/system-prompt/src/admission.ts:87-153` 与 `packages/core/system-prompt/src/index.ts:833-862`。
 
 **工具 schema**：由各 `tools()` 提供者收集，参数经 `structuredClone` 脱附，再按配置 `toolOrder` 排序（未列名工具插入 `<unlisted-tools>` 槽位，无配置则字典序，`system-prompt/src/index.ts:164-178`）。
 
@@ -86,9 +86,11 @@ DeepSeek Harness（下文称 dsh）基于 vendored Cordis，所有能力都做�
 
 **定价**：`ctx.tokenMeter` 重放日志增量折叠，启发式定价为每 4 字符 1 token、每块 4 token 结构开销、每消息 4 token 角色开销（`estimate.ts:12-19`）。最近一次成功的 `assistant/message` 若带 usage 且其请求头与当前一致，则以 provider usage 为锚；否则整表启发式重估。预算不预留固定 reserve：压力阈值是 contextWindow×thresholdRatio（默认 0.8），保留尾部是 ×retainRatio（默认 0.16）或绝对 retainTokens（`compaction-basic/src/config.ts:20-23,144-154`），均可按 provider/model 精确覆盖。
 
-**两条触发路径**（`compaction-basic/src/index.ts:137-224`）：
+**自动触发路径**（`packages/compaction/compaction-basic/src/index.ts:191-284`）：
 - **压力路径**：pre-step 事件上的串行监听器在请求派生前调用 `compactIfNeeded` 并传入 pressure 模式，自动压缩默认开启。路由模型的容量取自 `llm.resolveModelInfo`；未配置 contextWindow 时抛出配置错误，只告警不阻断后续请求。
-- **溢出路径**：请求错误事件收到 `CONTEXT_WINDOW_EXCEEDED_CODE` 失败时，强制做一次平衡压缩；只有 surface 的 `replaceGeneration` 前进才返回重试结果重开步骤。重试次数受 `maxOverflowRetries` 限制（默认 1），成功响应会重置该计数。
+- **溢出路径**：请求错误事件收到 `CONTEXT_WINDOW_EXCEEDED_CODE` 失败时，强制做一次平衡压缩；只有 surface 的 `replaceGeneration` 前进才返回重试结果，在当前步骤内重试。重试次数受 `maxOverflowRetries` 限制（默认 1），成功响应会重置该计数。
+
+- **模型切换**：pre-step 先按新路线的上下文容量评估是否需要压缩。压缩失败时保留上一请求路线并返回可识别错误；输入此时尚未进入 step，可由 inbox 恢复。默认摘要请求走最近实际生成助手消息的路线，再回退到最近请求头与 Agent 初始配置。显式摘要路线可覆盖默认选择。
 
 **压缩事务**（`compaction-basic/src/region.ts:152-254`）按以下顺序执行：
 1. `compaction/start` 落盘，事务锁同时取得；
@@ -98,9 +100,9 @@ DeepSeek Harness（下文称 dsh）基于 vendored Cordis，所有能力都做�
 
 区域选择是头锚定的（从 surface 头到保留尾部为止），绝不在 tool-call/result 对之间切割（`toolPairingBalancedBefore`/`After`）。
 
-**汇总调用**：压缩调用以重放得到的区域消息和工具 schema 为前缀，末尾追加压缩指令，以复用 KV cache；system 由区域消息提供，请求头只提供工具与调用配置（`summarizer.ts:120-163`）。默认 summarization 目标 = 显式配置 > 最近路由 > agent options。
+**汇总调用**：压缩调用以重放得到的区域消息和工具 schema 为前缀，末尾追加压缩指令，以复用 KV cache；system 由区域消息提供，请求头只提供工具与调用配置（`summarizer.ts:120-163`）。摘要路线与待切换的新路线可分离，因前一答复的路线已处理过这段历史。
 
-**输出契约**：必须满足 compacted-summary 标签包裹的固定 Markdown 结构，且摘要定价必须小于被遮蔽内容（`framedSummaryTokenCount < shadowedTokenCount`），否则压缩失败。
+**输出契约。** 摘要器取安全文本，提交时由程序添加 checkpoint 引导和概要标签；带框架的结果须比被遮蔽内容更省 token，摘要触及输出上限则视为未完成（`packages/compaction/compaction-basic/src/summarizer.ts:161-184`）。
 
 **手动 `/compact`**：`command-compact` 在空闲期以维护任务执行一次压缩，使用独立于回合的锁括号（`turn: null`），成功后 `session.flush` 才放行后续唤醒输入（`compaction-basic/src/index.ts:368-420`）。
 
@@ -119,7 +121,7 @@ DeepSeek Harness（下文称 dsh）基于 vendored Cordis，所有能力都做�
 5. 组装请求头快照，按首次、变化或系列边界追加；容量或 system 更新模式变化时另记请求上下文。随后从已准入的表面派生消息并冻结；
 6. 把派生历史、会话 ID 与取消信号组装成最终请求选项，交给 `preparedCall.stream()` 或 `llm/stream` 瀑布。
 
-请求路由与 effort 只能在步骤准备前通过 Agent 模型选择接口改变，请求瀑布越过这一边界会抛错；请求头作为日志状态按首次、变化或系列边界追加，其他请求复用最近快照，system prompt 独立保存在表面消息里（`packages/core/agent-loop/src/agent.ts:612-650` 与 `:656-743`）。DeepSeek 第一方 adapter 目前只剩 Messages 一条协议，并支持模型声明 `systemPromptUpdate: in-history`：system 变化时在对应回合追加历史 system 快照，不改写最前缀；未声明的模型把最新快照当顶层 system。该路由决策由 prepared model metadata 交给 agent-loop，协议说明见 `packages/llm/llm-deepseek/README.md`。工具定义变更则经 `developer/message` 投影为 `tool_addition` 与 `tool_removal` 块。
+请求路线与推理等级在步骤准备前确定；请求瀑布改写已确定的路线会被拒绝。请求头单独记录配置与工具快照。DeepSeek 的线上序列化根据模型的 system 更新模式，保留历史中出现的系统增量或把系统块组织成顶层 system 字段。工具变更仍可由开发者消息进历史。见 `packages/core/agent-loop/src/agent.ts:598-705` 与 `packages/llm/llm-deepseek/src/serialize.ts:65-131`。
 
 ## 5. 流式事件、缓冲、节流与顺序
 
@@ -172,13 +174,10 @@ DeepSeek Harness（下文称 dsh）基于 vendored Cordis，所有能力都做�
 
 ## 10. 与 Pi 的关系
 
-**无代码继承**。检索证据如下：
+- 在 Core、Context 和 Compaction TypeScript 路径中检索 `@earendil-works`，当前快照未见直接引用。
+- pi-ai 的模型目录与协议转接在 LLM adapter 中；模型选择和请求循环仍由 Harness Core 管理。依赖版本及装配方式见 [LLM 渠道管理](../LLM渠道管理/DeepSeek-Harness-LLM渠道管理调查笔记.md)。
 
-- 源码检索：覆盖 `packages/context`、`packages/compaction`、`packages/core` 下全部 `*.ts` 文件，检索 earendil、pi-ai 与 pi-cortex 零命中；
-- 依赖关系：仓库内唯一与 pi 相关的依赖是 LLM 适配器 dsh-llm-pi-ai，它使用 `@earendil-works/pi-ai@^1.3.0` 库，另有 pi-telemetry；此外还有一个依赖补丁 `@earendil-works/pi-tui`（见 `pnpm-workspace.yaml` 与 `THIRD_PARTY_NOTICES.md`）；
-- 结论：pi 只以库的形式被复用，harness 功能实现独立于 pi coding-agent。
-
-**概念对应而非实现继承**，对照如下：
+下面对照两套上下文机制：
 
 | pi（coding-agent） | dsh 对应物 | 差异 |
 |---|---|---|
@@ -187,7 +186,7 @@ DeepSeek Harness（下文称 dsh）基于 vendored Cordis，所有能力都做�
 | 阈值 `contextWindow - reserveTokens` | `contextWindow × thresholdRatio` | 前者绝对预留，后者比例化，均可用配置覆盖 |
 | token 估算（chars/4 启发式） | token-meter（chars/4 + usage 锚定） | 估算密度相同，dsh 另以 provider usage 校准 |
 
-dsh 的请求头落盘（`request/header` 可重建性）与"模型可见即已落盘"不变量在 pi 中无对应物。dsh 自身文档也把 pi 仅作为外部参照引用（如重试边界决策笔记引用 pi 的 settings 文档）。
+Harness 的请求头和表面事件共同提供可回放的请求组成依据。
 
 当前收口路径保留已记录的部分 assistant 输出，并把取消前尚未分派的工具调用补成可回放的终态结果；重试耗尽后的错误也作为回合结束事实保留，而不会因下一次请求覆盖。图片输入则在构建 provider context 时按消息内容顺序读取附件，具体图片规范化和大小策略由附件服务与 adapter 配置共同决定（`packages/core/tool-executor-native/` 与 `packages/core/tools/src/index.ts`、`packages/llm/llm-pi-ai/src/context.ts`、`packages/llm/llm-deepseek/src/adapter.ts`）。
 
@@ -213,3 +212,5 @@ dsh 的请求头落盘（`request/header` 可重建性）与"模型可见即已�
 - `packages/llm/token-meter/src/{estimate,index}.ts`：启发式定价与 usage 锚定
 - `packages/spill/spill-policy/src/index.ts`：溢出落盘替换
 - `packages/context/*/README.md`：request-context 插件清单（agent-instructions、time-context、tmux-context、session-reference、file-reference、harness-dev-context）
+
+返回[已调查能力汇总](../已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md#角色上下文与生成)。

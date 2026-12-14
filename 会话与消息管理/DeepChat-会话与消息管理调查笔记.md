@@ -12,6 +12,16 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## Dim 会话主链与备份
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。正文其余章节保留旧快照的分支、迁移和同步细节。
+
+**原生存储与桌面投影。** 应用会话记录仍由桌面持有，绑定表关联 Dim 会话、分支、generation 和游标。内置 Agent 的执行历史现在从原生 Timeline 读回；桌面投影按事件序列更新消息、结构化内容和游标，遇到旧分支或旧 generation 的 reader 会拒绝写入。桌面消息库继续服务查询、导出与搜索。见 `src/main/agent/dim/projectionStore.ts:39-113`、`src/main/agent/dim/sessionConnection.ts:244-265`。
+
+**恢复与备份。** 桌面提交前记录意图，拿到接纳收据或对应原生输入事件后结算，连接异常后可以对账。桌面数据归档另有 Dim profile 的原生归档接口；云备份在 S3 之外可选 WebDAV，密码由 secrets 层保管，连接测试先确保目录再尝试列举。同时，数据库修复前使用 SQLite `VACUUM INTO` 取得包含已提交 WAL 数据的一致副本。提交对账见 `src/main/agent/dim/sessionRuntime.ts:127-210`；备份接口分别见 `src/main/agent/dim/profileBackups.ts` 和 `src/main/sync/cloudStorageService.ts`。修复快照见 `src/main/data/schemaRepair.ts:297-304`。
+
+桌面历史分页与备份恢复的目标环境表现尚未运行验证；WebDAV 对应备份传输，设备复制仍有独立链路。
+
 ## 结论摘要
 
 DeepChat 是 main process 驱动、renderer 订阅的持久化会话系统：

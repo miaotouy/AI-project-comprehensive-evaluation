@@ -2,15 +2,25 @@
 
 > 调查对象：`https://github.com/lobehub/lobehub`（monorepo，重点 `apps/server`、`apps/desktop`、`packages/agent-runtime`、`packages/builtin-tools`、`packages/context-engine`、`packages/types`）
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`67aaf17da1f43f0b5c851794b796a92d3258b86b`（分支：`canary`）
+> 代码快照：`512b68c92ff22836e3006eef583dbaffae6a1a02`（分支：`canary`）
 >
-> 调查方式：只读源码梳理（Read/Grep/Glob + 后台子调查代理核实内建工具清单、扩展机制、子代理编排三个子领域）；未修改 LobeHub 仓库任何文件
+> 调查方式：对照工具发现策略、异构运行时 MCP 入口与服务端执行桥；保留其余机制的旧快照源码证据
 >
-> 调查范围：模型能够发现、请求并触发执行的工具（builtin / plugin / MCP / connector）；消息渲染器、纯 UI 功能与模型供应商自身能力属于相邻主题
+> 调查范围：当前快照覆盖 Connector 激活规则和异构 MCP 工具桥；其他工具、审批路径和完整清单沿用下文标记的旧快照
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
+
+## Connector 激活与异构运行时的工具桥
+
+服务端把 Connector 的“本轮可发现”与“直接进入模型工具表”分开计算。普通 Agent 模式允许 Activator 发现适用连接；用户自定义 MCP 使用关闭默认发现的规则，需要明确开启或由当轮请求带入。已开启的连接在 Activator 可用时按需发现；没有 Activator 时，才直接加入调用集合。某轮显式携带的连接也可直接进入候选，但仍要经过对应的分享与运行限制。判定见 `packages/mecha/src/toolSet/connectorActivation.ts:47-82`，服务端接线见 `apps/server/src/services/aiAgent/pipeline/toolDiscovery/index.ts:254-307`。
+
+另一路工具入口为异构运行时服务。CLI 的 Claude Code、Qoder 分支可挂接内置 MCP，给模型两个 LobeHub 接口：搜索可用调用及参数结构，再提交具体工具调用。服务端用运行身份定位 Agent 与 Topic，从该运行可见的工具集合重新解析目标，再按来源分派：MCP 连接走连接器调用，内建与其他适配来源走工具执行服务，结果回到异构宿主。MCP 入口见 `apps/cli/src/commands/hetero/builtinMcp.ts:14-40`；调用身份与路由见 `apps/server/src/routers/lambda/aiAgent/hetero.ts:329-434`。
+
+工具桥只接纳允许自动执行的调用。服务端会过滤或拒绝需要用户批准的调用，并在执行时复核工具可用性与策略；外部运行时的模型循环留在其宿主，桥负责把合规调用带入 LobeHub。见 `apps/server/src/services/heteroToolBridge/index.ts:304-421`，审批判定见同文件第 665 行起的 Connector 权限筛选。其它 harness 是否配置同一 MCP、真实往返与结果呈现留待验证。
+
+> 证据范围：以上为当前快照的定向复核。下文其余章节基于 `67aaf17da1f43f0b5c851794b796a92d3258b86b`，源码定位以该旧快照为准。
 
 ## 结论摘要
 
@@ -362,7 +372,7 @@ headless 这一行的措辞在类型注释与实现之间有出入：注释写�
 
 ### 6.5 未知 manifest 的强制审批
 
-见 6.2 阶段 8。触发条件是 `state.toolManifestMap[identifier]` 查不到——例如工具的 manifest 因为过滤/裁剪没有出现在当前 turn 的 map 里，但模型仍然吐出了对应的 `identifier/apiName`（可能是历史遗留、模型幻觉，或者理论上的"注入绕过"尝试）。此时 manual/allow-list 模式强制要求人工介入，而不是静默执行或静默丢弃。
+见 6.2 阶段 8。触发条件是 `state.toolManifestMap[identifier]` 查不到——例如工具的 manifest 因为过滤/裁剪没有出现在当前 turn 的 map 里，但模型仍然吐出了对应的 `identifier/apiName`（可能是历史遗留、模型幻觉，或者理论上的"注入绕过"尝试）。此时 manual/allow-list 模式进入人工审批。
 
 ### 6.6 全局安全审计与动态规则的注入点
 
@@ -695,3 +705,5 @@ token 的使用范围在解析阶段收窄：`getConnectorToolPermission`/`Conne
 9. **connector 权限表的取值全集**：ConnectorToolPermission 除 disabled 之外是否还有 enabled、ask 一类中间态，以及这些取值与 humanIntervention 如何叠加，本次未核实完整枚举。
 10. **Local Sandbox 的围栏强度**：`packages/device-sandbox` 的 SRT 沙箱运行时本次未逐项验证，包括进程与网络隔离、writable roots 策略和 `srtWinStaging` 的 Windows 安装；客户端解析出的沙箱配置与网关侧执行上下文里的同名配置被要求保持一致，注释写明不一致时会出现“选了 Local Sandbox 却跑未围栏命令”的情况，这条一致性未做运行验证（`src/helpers/localSandbox.ts:29-35`）。
 11. **callSubAgent 默认超时**：执行体直接透传超时值，没有硬编码兜底，与 manifest 声明的 30 分钟默认值存在出入，维持未核实（`apps/server/src/services/toolExecution/serverRuntimes/lobeAgent.ts:177-185`）。
+
+[LobeHub 已调查能力汇总](../已调查能力汇总/LobeHub-已调查能力汇总.md)

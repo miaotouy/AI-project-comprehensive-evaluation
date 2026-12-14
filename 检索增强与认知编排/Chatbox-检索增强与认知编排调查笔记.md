@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：直接静态追踪当前源码中的 Electron 主进程、renderer 工具装配、SQLite/LibSQL 持久化、单元测试与会话附件评测夹具；未启动应用、未调用模型或外部解析/Embedding/Rerank 服务
 >
@@ -14,15 +14,15 @@
 
 ## 结论摘要
 
-Chatbox 同时实现了两个相邻但不可混同的谱系：可长期维护的知识资产管线，以及模型决定是否查询的工具化检索。前者以用户选中的单个知识库为单位，解析文件、切块、Embedding 后写入 `kb_<知识库 ID>` 向量索引；后者只面向同一会话消息中标记为 `session-retrieval` 的大附件，并为每个附件建立独立 `sa_<附件 ID>` 索引。两者的检索结果都作为 AI SDK 工具调用结果返回，随模型的后续步骤回到模型输入，与发送前拼接上下文的注入方式分属两条路径。此结论为**源码事实**，入口见 `src/renderer/stores/session/tools-builder.ts:197-365`。
+Chatbox 同时实现了两个相邻但不可混同的谱系：可长期维护的知识资产管线，以及模型决定是否查询的工具化检索。前者以用户选中的单个知识库为单位，解析文件、切块、Embedding 后写入 `kb_<知识库 ID>` 向量索引；后者只面向同一会话消息中标记为 `session-retrieval` 的大附件，并为每个附件建立独立 `sa_<附件 ID>` 索引。两者的检索结果都作为 AI SDK 工具调用结果返回，随模型的后续步骤回到模型输入，与发送前拼接上下文的注入方式分属两条路径。此结论为**源码事实**，入口见 `src/renderer/stores/session/tools-builder.ts:201-370`。
 
-会话附件检索有明确的两段读取模式：先按子块向量召回、可选 rerank、按父块去重，再由模型用返回的父块 ID 请求较大的父块。它是一次查询内的候选重排与按需扩读，不会从上一轮命中自动生成下一轮查询，也未见主动维护用户记忆或思维图的路径。因此可比较其工具装配、候选数、来源字段和会话隔离，不能称为检索驱动认知编排。此段为**源码事实**；实际模型是否遵从“先查后读”的提示仍属**未运行验证**。
+会话附件检索有明确的两段读取模式：先按子块向量召回、可选 rerank、按父块去重，再由模型用返回的父块 ID 请求较大的父块。它是一次查询内的候选重排与按需扩读，不会从上一轮命中自动生成下一轮查询，可比较项包括工具装配、候选数、来源字段和会话隔离；调用的后续步骤由模型发起。此段为**源码事实**；实际模型是否遵从“先查后读”的提示仍属**未运行验证**。
 
 ## 谱系定位与系统边界
 
-知识库属于“知识资产管线 + 工具化检索”。主进程启动时初始化本地数据库、注册 IPC 并启动常驻待处理文件 worker；会话生成准备阶段仅在会话已绑定知识库且当前模型声明支持 `knowledge-base` 工具能力时，将四个知识库工具和文件清单说明装入本回合请求。工具装配不依赖 Agent 模式，装配失败只记录错误并省略该工具集。`src/main/knowledge-base/index.ts:11-58`、`src/renderer/stores/session/tools-builder.ts:221-274`。
+知识库属于“知识资产管线 + 工具化检索”。主进程启动时初始化本地数据库、注册 IPC 并启动常驻待处理文件 worker；会话生成准备阶段仅在会话已绑定知识库且当前模型声明支持 `knowledge-base` 工具能力时，将四个知识库工具和文件清单说明装入本回合请求。工具装配不依赖 Agent 模式，装配失败只记录错误并省略该工具集。`src/main/knowledge-base/index.ts:11-58`、`src/renderer/stores/session/tools-builder.ts:225-278`。
 
-会话附件 RAG 属于“会话作用域的工具化检索 + 相似度召回”。桌面端在窗口创建后初始化；Web 与移动平台的对应 controller 都直接抛出“未实现”。普通附件继续作为 inline 内容或文件工具上下文，只有桌面端、支持的扩展名、解析文本超过 256 KiB、未超过 6 MiB 安全上限、且具备默认 Embedding 模型或有效许可及远程能力时，才切换到 session-retrieval。`src/main/main.ts:579-585`、`src/renderer/stores/sessionHelpers.ts:287-346,523-726`、`src/renderer/platform/web_platform.ts:199-205`、`src/renderer/platform/mobile_platform.ts:315-321`。
+会话附件 RAG 属于“会话作用域的工具化检索 + 相似度召回”。桌面端在窗口创建后初始化；Web 与移动平台的对应 controller 都直接抛出“未实现”。普通附件继续作为 inline 内容或文件工具上下文，只有桌面端、支持的扩展名、解析文本超过 256 KiB、未超过 6 MiB 安全上限、且具备默认 Embedding 模型或有效许可及远程能力时，才切换到 session-retrieval。`src/main/main.ts:581-587`、`src/renderer/stores/sessionHelpers.ts:304-363,578-784`、`src/renderer/platform/web_platform.ts:199-205`、`src/renderer/platform/mobile_platform.ts:315-321`。
 
 两条链路均会把文件名和内容交给配置的解析、Embedding 或 rerank 提供方；是否出网、远端服务的数据保留与模型提供方权限，不能由本地调用代码确认。知识库可选择本地、Chatbox AI 或 MinerU 解析器；会话附件使用预处理后存储的文本。此为**静态代码所示的数据流**，外部服务行为**未验证**。
 
@@ -40,11 +40,11 @@ Chatbox 同时实现了两个相邻但不可混同的谱系：可长期维护的
 
 **知识库主链。** 会话准备从所见消息、会话绑定的知识库和模型能力建立工具集。模型可以查询语义检索、查询文件元数据、按文件 ID 与块序号读取块、分页列文件；提示在装配时预载至多 50 个已完成文件名，要求模型自行决定是否查询。语义查询文本限制为非空且最多 1000 字符，主进程生成查询向量，在当前知识库索引取前 20 个命中，再可选重排至 5 个。结果格式化为文件名、块号、三位分数和文本后作为 tool result 返回模型。`src/renderer/packages/model-calls/toolsets/knowledge-base.ts:61-83,113-150,191-228`、`src/main/knowledge-base/ipc-handlers.ts:500-526`、`src/main/knowledge-base/file-loaders.ts:405-474`。
 
-**会话附件主链。** 工具装配从本次 prompt 消息提取去重后的附件 ID，排除 blocked 状态；要求模型具备 `read-file` 工具能力。工具说明列出 ready、仍在索引和失败的附件，并明确全文不在 prompt。模型的查询工具将用户请求改写为语义 query，可指定 1 至 12 的返回数；构造的计划固定召回 20，默认最终返回 8、最高 12。`src/renderer/stores/session/tools-builder.ts:197-242,255-274`、`src/renderer/packages/model-calls/toolsets/session-attachment-rag.ts:66-104,117-165,168-198`。
+**会话附件主链。** 工具装配从本次 prompt 消息提取去重后的附件 ID，排除 blocked 状态；要求模型具备 `read-file` 工具能力。工具说明列出 ready、仍在索引和失败的附件，并明确全文不在 prompt。模型的查询工具将用户请求改写为语义 query，可指定 1 至 12 的返回数；构造的计划固定召回 20，默认最终返回 8、最高 12。`src/renderer/stores/session/tools-builder.ts:201-246,259-278`、`src/renderer/packages/model-calls/toolsets/session-attachment-rag.ts:66-104,117-165,168-198`。
 
 主进程只检索传入 ID 中状态为 ready 的附件，对每个附件各取最多 20 个向量命中，按原始分数合并排序；若可解析到配置的 rerank 模型，则以全部合并命中重排，否则捕获错误后保留原排序。随后按父块 ID 去重并截断到最终数量。每个返回项携带附件 ID、父块 ID、文件名、可选章节路径、子块序号、分数和子块文本；模型可再调用读取父块工具，后端 SQL 同时要求父块 ID 与本回合允许附件 ID 匹配。`src/main/session-attachment-rag/ipc-handlers.ts:185-279,282-315`。
 
-两类工具以 AI SDK 的文本 tool output 回注，而非由检索器直接改写 prompt。会话生成把 tools 传给流式模型调用；SDK 的停止条件由调用方可选 maxSteps 控制，未传入时为安全整数上限，并另外遇到持久化工具调用暂停时停止。故当前源码没有检索专属的总调用轮数或总返回字符/token 预算。`src/renderer/stores/session/agent-harness.ts:306-355`、`src/shared/models/abstract-ai-sdk.ts:344-359`。
+两类工具以 AI SDK 的文本 tool output 回注，而非由检索器直接改写 prompt。会话生成把 tools 传给流式模型调用；SDK 的停止条件由调用方可选 maxSteps 控制，未传入时为安全整数上限，并另外遇到持久化工具调用暂停时停止。故当前源码没有检索专属的总调用轮数或总返回字符/token 预算。`src/renderer/stores/session/agent-harness.ts:303-352`、`src/shared/models/abstract-ai-sdk.ts:361-376`。
 
 ## 阶段、反馈与结果注入
 
@@ -66,11 +66,17 @@ Chatbox 同时实现了两个相邻但不可混同的谱系：可长期维护的
 
 删除 pending/indexing/failed 附件先标 canceled，worker 检查到后删除其图和索引。renderer 定义了按现存会话和消息清理孤儿的维护任务；其长期定时运行和跨存储原子性仍未运行验证。导入备份时，桌面端会用已导入的 storage key 重建索引；创建失败则降为 inline 并产生警告，非桌面端直接降为 inline。
 
+## 会话历史关键词查找
+
+启用历史搜索后，支持工具调用的模型可在上下文裁剪或压缩之后主动查询当前会话已保存的文本。装配同时写入使用提示；工具将查询转交 `SessionSearchService`，排除本轮用户输入，只在用户和助手消息中找包含所有分词的正文，最多返回五条消息 ID 与片段。持久记忆仍由独立作用域和工具管理。见 `src/renderer/packages/model-calls/toolsets/conversation-history-search.ts:6-47` 和 `packages/chatbox-core/src/application/session/SessionSearchService.ts:57-117`。
+
+知识库向量检索继续沿用原召回与 rerank 链，查询向量改走绑定参数；这项变化位于 SQLite 向量查询执行层。
+
 ## 与相邻谱系的可比/不可比边界
 
 Chatbox 可与其他工具化检索系统比较：检索由模型还是固定规则触发、候选数与 rerank 降级、结果的来源/分数/父块契约、会话或知识库作用域、索引恢复和调试面。知识库部分还可与知识资产管线比较摄取状态、解析器、切块、可删除性和索引隔离。
 
-它不应与主动记忆演化或检索驱动认知编排按“阶段思考能力”直接比较：本次找到的是单次语义查询、可选 rerank 与模型自行发起的后续工具调用，没有后台从聊天提取事实、合并/审批记忆、关系图传播或系统生成后继查询。检索质量、延迟、成本和模型实际工具遵从率没有运行数据，不能据静态参数判断优劣。
+本次覆盖工具化检索与索引管线，包括语义查询、候选重排、按需扩读及当前会话关键词查找。检索由用户或模型发起，持久记忆写入另走显式工具；后台记忆演化与图传播超出本次调查范围。检索质量、延迟、成本和实际工具遵从率待运行观测。
 
 ## 未验证事项
 
@@ -82,7 +88,7 @@ Chatbox 可与其他工具化检索系统比较：检索由模型还是固定规
 
 ## 关键源码索引
 
-- `src/renderer/stores/session/tools-builder.ts:197-365`：会话范围筛选、模型能力门槛与工具集合并。
+- `src/renderer/stores/session/tools-builder.ts:201-370`：会话范围筛选、模型能力门槛与工具集合并。
 - `src/main/knowledge-base/file-loaders.ts:81-244,405-544`：知识库切块、批量索引、向量检索与 rerank 降级。
 - `src/main/knowledge-base/ipc-handlers.ts:445-737`：知识库上传、查询、读取、状态操作和删除。
 - `src/main/session-attachment-rag/file-loaders.ts:93-307`：附件索引状态机、批量 Embedding、重试与取消。

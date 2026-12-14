@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：产品表面盘点（路由、设置菜单、feature flag、依赖）+ 只读源码核对 README 未列出的能力；未修改 chatbox 仓库
 >
@@ -79,10 +79,10 @@ README 的 "Team Collaboration"（`README.md:188-190`，链接 `team-sharing/REA
 ```text
 侧栏/首页入口 -> /image-creator/（routes/image-creator/index.tsx）
   -> 模型分组 useImageModelGroups（按 provider 分组的 image 类型模型，
-     DALL-E 等；chatboxai 定义含 callImageGeneration，definitions/models/chatboxai.ts:350-359）
+     DALL-E 等；chatboxai 定义含 callImageGeneration，definitions/models/chatboxai.ts:345-354）
   -> 参考图：本地上传 -> storage blob（StorageKeyGenerator.picture('image-creator-ref')），
      生成时 base64 进请求；记录间参考图保留来源 record id（DAG 语义，index.tsx:377）
-  -> createAndGenerate（stores/imageGenerationActions.ts:190-372）
+  -> createAndGenerate（stores/imageGenerationActions.ts:211-393）
       -> 记录落 ImageGenerationStorage；产物图片写 blob（image-gen:<recordId>）
       -> cancelGeneration / resumeGeneration / retryGeneration
   -> 结果：GeneratedImagesGallery（全屏查看、导出）、HistoryPanel（按记录列出 prompt/模型/时间）
@@ -113,7 +113,7 @@ README 的 "Team Collaboration"（`README.md:188-190`，链接 `team-sharing/REA
      useRemoteCopilotsByCursor（远端系统 Copilot，packages/remote.ts:178-220：
      /api/system_copilots/{list,tags,record_usage}、share-record）
   -> CopilotSettingsModal：创建/编辑（名称、头像、背景、描述、prompt、标签、验证）
-  -> 新会话入口：ChatboxWelcomeCard / 首页把选中 Copilot 的 prompt 注入新会话（routes/index.tsx:227）
+  -> 新会话入口：ChatboxWelcomeCard / 首页把选中 Copilot 的 prompt 注入新会话（src/renderer/routes/index.tsx:221-233,266-274）
   -> CopilotDetailModal：查看、本地编辑、远端添加、直接使用
 ```
 
@@ -127,6 +127,8 @@ README 的 "Team Collaboration"（`README.md:188-190`，链接 `team-sharing/REA
 - **MCP / Skills**：Agent 工具笔记已主链确认。本次补两点产品表面：MCP 与 Skills 均以 desktop-only feature flag 存在，见 `feature-flags.ts:4-6`；内置 Skills 为 chatbox-product-info / data-analysis / frontend-design / vibedrop 四个，目录见 `src/main/skills/builtin/index.ts`。
 - **Soul、Memories、队列与 steering**：已形成 Work Mode 的持续身份和运行中输入工作流；Soul/Memory 的冻结快照与作用域归 Agent 角色/工具，队列与 steering 的持久化、模式策略和用户表面归 Chat UI、会话管理及上下文笔记，本页不重复计数。
 - **知识库 / 附件 RAG / Web Search / Document Parser**：会话与消息管理、对话请求与上下文笔记覆盖；本次只记录附件 RAG 模块与 Web Search 服务存在。
+
+DeepSeek 对话导入、旧会话片段查询及 Chatbox AI 图片扣费授权，分别由会话与消息管理、检索增强与认知编排及媒体创作类目承接。它们沿用现有数据或任务主链。
 
 ## 声明不符、外部依赖与暂缓项
 
@@ -149,7 +151,7 @@ README 的 "Team Collaboration"（`README.md:188-190`，链接 `team-sharing/REA
 ## 关键源码索引
 
 - 团队共享部署：`team-sharing/Caddyfile`、`team-sharing/main.sh`、`team-sharing/README.md`
-- 图像工作台：`src/renderer/routes/image-creator/index.tsx`、`src/renderer/stores/imageGenerationActions.ts:190-372`、`imageGenerationStore.ts`、`src/shared/types/image-generation.ts`
+- 图像工作台：`src/renderer/routes/image-creator/index.tsx`、`src/renderer/stores/imageGenerationActions.ts:211-393`、`imageGenerationStore.ts`、`src/shared/types/image-generation.ts`
 - Copilots：`src/renderer/routes/copilots/{index,my,featured,search}.tsx`、`-components/CopilotSettingsModal.tsx`、`src/renderer/packages/remote.ts:178-220`
 - 设置菜单与 flag：`src/renderer/routes/settings/route.tsx:31-110`、`src/renderer/utils/feature-flags.ts:4-6`
 - Skills 主进程：`src/main/skills/{installer,discovery,github-fetcher,user-exec-runner}.ts`、`builtin/index.ts`

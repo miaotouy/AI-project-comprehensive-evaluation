@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-09-16
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：基于当前代码快照进行静态源码核对；从应用装配和公共实现入手，抽样核对业务消费方；依赖内部行为和运行表现单独标注
 >
@@ -258,7 +258,7 @@ toast 三种模式（ActionLoaderToastMode：NONE、STATIC、STOPPABLE，action-
 | --- | --- | --- |
 | 角色卡（body 全屏） | `script.js:12494-12499`（noAnimation: true） | 先区分文件与外部 URL：文件走 processDroppedFiles（`script.js:10401-10434`），按 MIME/扩展名白名单接收（`application/json`、`image/png`、YAML、`.charx`、`.byaf`），其余类型 toastr.warning 拒绝；外部 URL 走 importFromURL |
 | 聊天记录导入弹窗 | `script.js:12501-12507` | 把文件塞进隐藏的 `<input type="file">` 并触发 change，复用文件选择逻辑 |
-| Data Bank / Attachment Manager 弹窗 | `chats.js:1510` | 弹目标选择器，由用户指定附件作用域 |
+| Data Bank / Attachment Manager 弹窗 | `public/scripts/chats.js:1512` | 弹目标选择器，由用户指定附件作用域 |
 | 消息输入框 `#form_sheld` | `chats.js:2392-2394` | 直接交给 handleFileAttach |
 
 拖拽悬停的视觉反馈统一由 drop_target、dragover 两个 class 驱动（`dragdrop.js:75, 90, 102`），四个消费点共用同一套视觉语言。

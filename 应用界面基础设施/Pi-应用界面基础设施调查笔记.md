@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/tui/`、`packages/coding-agent/src/modes/interactive/`）
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：基于当前代码快照进行静态源码核对；从应用装配和公共实现入手，抽样核对业务消费方；依赖内部行为和运行表现单独标注
+> 调查方式：基于当前代码快照进行静态源码核对；从应用装配和公共实现入手，抽样核对业务消费方；依赖内部行为和运行表现单独标注；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：应用装配、弹窗与浮层、通知与错误反馈、主题、响应式、常见内容交互及项目特有的界面基础设施；聊天业务主链由相邻类目笔记承接
+> 调查范围：应用装配、弹窗与浮层、通知与错误反馈、主题、响应式、常见内容交互及项目特有的界面基础设施；聊天业务主链由相邻类目笔记承接；p4 宿主与数据目录另见专题
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -247,9 +247,9 @@ StdinBuffer 把批量输入拆成单序列（`stdin-buffer.ts`），bracketed pa
 
 ## 8. 设计取舍与已确认边界
 
-**自研 TUI 而非采用 Ink。** 差分渲染、双屏幕模式与终端协议协商（Kitty 键盘/图形、OSC 11/52/133/2026/2031）深度绑定，`packages/tui` 作为独立 npm 包发布（`package.json` description: "Terminal User Interface library with differential rendering"）。
+**差分渲染、双屏幕与协议协商由自研 TUI 提供。** 差分绘制结合 Kitty 键盘与图形协议及 OSC 序列，`packages/tui` 作为独立 npm 包发布（`package.json` description: "Terminal User Interface library with differential rendering"）。
 
-**选择器用插槽替换而非 overlay。** 编辑器区域复用、焦点管理简单（单焦点模型），overlay 只保留"悬浮"语义（fullscreen 搜索框、扩展 overlay API）；regular 模式下内置代码不使用 overlay。
+**选择器复用编辑器插槽。** 常规选择器直接替换编辑器区域，由单焦点模型移交焦点；内置的悬浮层用于 fullscreen 搜索框，扩展也可通过 API 打开。
 
 **反馈分轨。** regular 模式错误/状态是聊天区持久文本（随滚动，无自动消失），fullscreen 有 flash 反显条；无全局 toast host 概念。
 
@@ -293,7 +293,15 @@ StdinBuffer 把批量输入拆成单序列（`stdin-buffer.ts`），bracketed pa
 
 fullscreen 的 ScrollView 现在区分 track 与 thumb 样式，auto 滚动条在活动时短暂显示，并支持悬停、点击轨道和拖拽；通用鼠标分派允许组件声明焦点、捕获和重绘。剪贴板写入失败不再无条件显示成功，而由宿主返回具体失败文本；自动复制选区也可关闭，再由复制命令显式处理当前选区（`packages/tui/src/components/scroll-view.ts:11-122`、`packages/tui/src/tui-alt-screen.ts:285-304,1016-1116,1419-1468`、`packages/coding-agent/src/modes/interactive/interactive-mode.ts:6160-6176`）。
 
-## 12. 关键源码索引
+## 12. p4 的桌面宿主与按平台拆分的目录
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+macOS 应用的原生 delegate 持有本地 Pi 启动对象，窗口共享这一启动状态；是否启动更新器由宿主决定。Windows 有 WinUI/WebView2 和 MSIX 更新链，本快照窗口连接的仍是 `StandInChannel`；p4 的服务入口在 Windows 明确拒绝运行。两个平台此时分别覆盖本机 p4 的窗口宿主和用于开发验证的宿主。macOS 的宿主入口见 `apps/p4-mac/PiKit/Sources/PiKit/PiAppDelegate.swift`。Windows 的窗口接线与服务限制分别见 `apps/p4-windows/Pi/PiWindow.xaml.cs:46` 和 `apps/p4/src/bin.ts:166-170`。
+
+p4 按平台计算配置、数据、状态和缓存位置；macOS 使用系统目录，Linux 等 POSIX 平台采用 XDG 路径。命令行指定的数据目录另有独立规则；Windows 有路径计算分支，本机服务的启动限制仍由命令入口处理。见 `apps/p4/src/files.ts:41-120`。打包、签名、升级和窗口行为未在目标设备实测，终端浮层和键盘机制沿用前文证据。
+
+## 13. 关键源码索引
 
 - `packages/tui/src/tui.ts`：`showOverlay`/`OverlayHandle`（`:549-642`）、`compositeOverlays`（`:1092-1151`）、渲染调度（`:765-817`）、OSC 11/颜色方案/cell size 查询（`:1207-1255`）
 - `packages/tui/src/tui-main-screen.ts`：`doRender` 差分渲染与 resize 处理（`:180-547`）、超宽行崩溃（`:447-474`）

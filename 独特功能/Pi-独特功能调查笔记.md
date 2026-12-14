@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/coding-agent`、`packages/agent`、`packages/telemetry`）
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：局部补查。通读根 README 与 `packages/coding-agent/docs/`（usage、session-format、containerization、extensions）；抽查 `interactive-mode.ts` 的 `/export`、`/share` 实现与 `packages/telemetry` 契约；与现有十类通用笔记交叉核对覆盖范围；未运行交互会话
+> 调查方式：局部补查。通读根 README 与 `packages/coding-agent/docs/`（usage、session-format、containerization、extensions）；抽查 `interactive-mode.ts` 的 `/export`、`/share` 实现与 `packages/telemetry` 契约；与现有十类通用笔记交叉核对覆盖范围；未运行交互会话；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：第三批候选——自扩展 Agent harness、终端组件树、分支会话、容器化、会话数据分享；会话数据生产/导出用于训练或研究的闭环（研究数据发布候选）
+> 调查范围：第三批候选——自扩展 Agent harness、终端组件树、分支会话、容器化、会话数据分享；会话数据生产/导出用于训练或研究的闭环（研究数据发布候选）；另含 p4 会话 worker 与 Agent 能力装配
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -74,7 +74,7 @@ README 开篇把 Pi 定位为“minimal, extensible agent harness”，并明说
 - **自扩展 Agent harness**：Pi 的扩展系统承担自扩展能力，扩展可以注册工具、在 `before_agent_start` 阶段改写上下文、写入 custom 会话条目，并通过 Pi Packages 经 npm 或 git 安装分享（`packages/coding-agent/docs/packages.md`）。这些机制已被 Agent 工具笔记（§1 扩展注册、§5 钩子）与 Agent 角色笔记（§3 每轮改写）覆盖，harness 的会话存储抽象也已迁到 durable 包（会话身份与存储后端见会话笔记 §12），因此不另立能力卡。
 - **终端组件树**：pi-tui 差分渲染库（`packages/tui`，92 文件/33.9k 行，仓库分布笔记）是消息渲染器笔记的核心内容，非独特功能。
 - **分支会话**：会话笔记 §4 完整覆盖。
-- **容器化**：README 与 `docs/containerization.md` 的三种模式（Gondolin 扩展、Plain Docker、OpenShell）是部署文档而非内置运行时，Agent 工具笔记 §5 与生成式输出笔记 §11 已确认；Gondolin 以示例扩展形式存在于本仓库（`examples/extensions/gondolin/`），属扩展生态而非独特能力。
+- **容器化**：README 与 `docs/containerization.md` 的三种模式（Gondolin 扩展、Plain Docker、OpenShell）记录的是部署方案，相关运行边界见 Agent 工具笔记 §5 和生成式输出笔记 §11。Gondolin 在本仓库以示例扩展提供（`examples/extensions/gondolin/`）。
 
 ## 声明不符、外部依赖与暂缓项
 
@@ -90,6 +90,14 @@ README 开篇把 Pi 定位为“minimal, extensible agent harness”，并明说
 - `/share` 依赖本机 `gh` CLI 与 GitHub 账号，端到端 gist 流程未运行。
 - `pi-share-hf` 的发布行为、HF 数据集内容与格式未验证。
 - `/export` HTML 的浏览器端渲染（template.js）未运行验证（与消息渲染器笔记一致）。
+
+## p4 的独立 worker 与带作用域的 Agent 能力
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 通过会话对象连接独立的 Durable 工作进程。会话路由实时检查访问资格，失去访问资格的连接会被断开。同一会话的新进程等待旧进程退出。见 `apps/p4/src/server.ts:721-728` 与 `apps/p4/plugins/runner/local-runner.ts:58-98`。worker 打开该会话的存储和 Durable，活跃任务或已安排的唤醒可让进程继续存活；归档关闭当前实例，恢复后由新 worker 接续存储。见 `apps/p4/plugins/harness/runtime.ts` 的 `harnessRuntime`。
+
+同一个会话的 Agent 能用什么，取决于工作区实际授予的持有对象。例子是 MCP：服务配置和连接留在服务端，worker 只把当前有使用权的服务装入 Code Mode，权限或清单变化会触发重新装配。由此，共享会话、独立执行和可用工具可按会话组合。见 `apps/p4/plugins/mcp/worker.ts:47-106`；具体入口、命名与调用边界见 [Agent 工具](../Agent工具/Pi-Agent工具调查笔记.md)。运行时权限撤销竞态与多会话容量尚未实测。
 
 ## 关键源码索引
 

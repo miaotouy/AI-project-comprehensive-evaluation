@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：只读源码梳理，未修改目标仓库
 >
@@ -51,10 +51,10 @@ model.chatStream()
 已确认的当前问题：
 
 1. **流式正文没有 UI 级节流。** 每个可见文本增量都更新 React Query cache，并重新解析当前累计 Markdown；长回复或高频小增量会使 CPU 成本随正文增长。
-2. **“自动预览 Artifact”设置已完全无消费方。** 设置项仍保留在 schema（`shared/types/settings.ts:547`）与设置页开关（`routes/settings/chat.tsx:455`，默认 false）中，但全仓库没有任何读取该设置的消费方。消息组件里与预览相关的状态和 HTML Artifact 预览组件 `MessageArtifact` 的导入都已移除（[组件定义](<../../chatbox/src/renderer/components/Artifact.tsx#L15-L40>)）。用户仍可从 HTML 代码块按钮手动预览。
+2. **“自动预览 Artifact”设置已完全无消费方。** 设置项仍保留在 schema（`shared/types/settings.ts:547`）与设置页开关（`routes/settings/chat.tsx:436`，默认 false）中，但全仓库没有任何读取该设置的消费方。消息组件里与预览相关的状态和 HTML Artifact 预览组件 `MessageArtifact` 的导入都已移除（[组件定义](<../../chatbox/src/renderer/components/Artifact.tsx#L15-L40>)）。用户仍可从 HTML 代码块按钮手动预览。
 3. **Markdown 自动化测试偏窄。** 已有 sandbox 文件链接与 Mermaid 真实渲染（`Mermaid.real.test.tsx`）用例，但 GFM、LaTeX、代码块、Mermaid fallback 与流式不完整语法的组合测试仍缺。
 
-另有一项边界事实：**HTML 导出的会话名和线程名未转义。** `format-chat.tsx:39,112,125` 直接把 `sessionName`、`thread.name` 插入导出的 HTML，标题包含 HTML 时会原样进入导出文件。
+另有一项边界事实：**HTML 导出的会话名和线程名未转义。** `format-chat.tsx:40,113,126` 直接把 `sessionName`、`thread.name` 插入导出的 HTML，标题包含 HTML 时会原样进入导出文件。
 
 ## 页面入口与状态来源
 
@@ -63,7 +63,7 @@ model.chatStream()
 - `useSessionPresentation()` 取会话头（`SessionHeaderRead`）与展示摘要；
 - `useSessionTranscript()` 取按窗口加载的 transcript：`rows`（消息行）、`threads`（thread 行），以及 controller 与视口状态。
 
-消息列表因此只接收会话头、transcript 和 className 三项 props。列表的 key 绑定 session id，切换会话会重建整个实例，滚动位置与局部交互状态随之隔离。列表内部通过 transcript 的 controller 加载更多历史窗口，首窗就绪与否由 firstWindowReady 暴露；视口锚点用 `SessionTranscriptViewportAnchor` 表示，换算成滚动位置由 `transcript-content-anchor.ts` 与 `transcript-item-scroll.ts` 负责。历史线程与当前线程由 `buildTranscriptRenderItems(rows, threads)` 合并，各线程首条消息前用 `ThreadLabel` 标出边界。
+消息列表因此只接收会话头、transcript 和 className 三项 props。列表的 key 绑定 session id，切换会话会重建整个实例，滚动位置与局部交互状态随之隔离。列表内部通过 transcript 的 controller 加载更多历史窗口，首窗就绪与否由 firstWindowReady 暴露；导航以消息身份定位目标渲染项；窗口向历史方向扩张时，用 `transcript-virtuoso-position.ts` 维持虚拟列表首项索引。历史线程与当前线程由 `buildTranscriptRenderItems(rows, threads)` 合并，各线程首条消息前用 `ThreadLabel` 标出边界。
 ## 消息数据模型
 
 核心定义位于：
@@ -176,22 +176,11 @@ tool-call 或距上次落盘 >= 2 秒
 
 ## 列表层
 
-核心文件：`src/renderer/components/chat/MessageList.tsx`（渲染项拼装在同目录 `message-render-items.ts`，锚点换算在 `transcript-content-anchor.ts`、`transcript-item-scroll.ts`）。
+核心文件：`src/renderer/components/chat/MessageList.tsx`（渲染项拼装在同目录 `message-render-items.ts`，窗口索引换算在 `transcript-virtuoso-position.ts`）。
 
 ### 虚拟列表
 
-列表使用 Virtuoso：
-
-```tsx
-<Virtuoso
-  data={renderItems}
-  increaseViewportBy={{ top: 2000, bottom: 2000 }}
-  followOutput={false}
-  itemContent={...}
-/>
-```
-
-该参数让列表在上下各多渲染 2000 像素，降低滚动时的白屏和高度估算抖动，但也意味着实际挂载的消息明显多于视口内消息。
+列表使用 Virtuoso 并在上下各预渲染约一个视口高度；到达窗口边缘时向 transcript 控制器请求更早或更新的消息。窗口插入历史项时保持首项索引与原列表项的相对位置。见 `src/renderer/components/chat/MessageList.tsx:949-1015`。
 
 ### 最后一轮分组
 
@@ -225,12 +214,12 @@ otherwise    -> Message
 
 列表自己实现了：
 
-- 会话滚动快照恢复（按会话 id 缓存最近若干会话的滚动位置，容量常量本次未复核）。
+- 由 transcript 导航控制器加载目标窗口，再按消息身份定位。
 - 顶部、底部、上一条 user、下一条 user 导航。
 - 桌面消息 minimap。
 - 流式输出跟随。
 
-`createSmoothFollowOutputController()` 不使用 Virtuoso 自带的输出跟随属性。它在用户位于底部时监听总高度变化，并按动画帧合并滚动请求；用户主动向上滚动后暂停跟随，滚回底部容差内时自动恢复（`smooth-follow-output.ts`）；布局收缩把暂停中的视口推到"底部"不会误恢复。移动端使用 `auto`，桌面通常使用 `smooth`，同时尊重 reduced motion。
+应用决定何时跟随、用户何时离开尾部；Virtuoso 承担实际的尾部跟随和尺寸变化后的定位。重新生成或编辑重发前先载入旧尾页，确认到底后才替换活动分支。证据见 `src/renderer/components/chat/MessageList.tsx:369-460,949-1015`。
 
 ### Minimap 锚点
 
@@ -253,7 +242,7 @@ otherwise    -> Message
 - token、word、model、耗时、时间戳元信息。
 - 复制、编辑、重试、续写、引用、删除、举报。
 
-回复仍在生成时也可以编辑/删除消息：操作可用性由 `message-action-state.ts` 计算，并发生成多条回复时仅 ForkGroup 内的替代回复显示停止按钮，主列表生成中的最新回复从输入框停止（`MessageList.tsx:431-433` 传入生成计数字段）。删除生成中的消息经 `removeMessage` 做 fork 分支与压缩点清理（见会话与消息管理笔记）。
+回复仍在生成时也可以编辑/删除消息：操作可用性由 `message-action-state.ts` 计算，并发生成多条回复时仅 ForkGroup 内的替代回复显示停止按钮，主列表生成中的最新回复从输入框停止（`src/renderer/components/chat/MessageList.tsx:735-795` 传入生成计数字段）。删除生成中的消息经 `removeMessage` 做 fork 分支与压缩点清理（见会话与消息管理笔记）。
 
 `backgroundTask` 是最高优先级短路：这类消息只渲染为居中的后台任务通知，不进入普通消息骨架。
 
@@ -303,9 +292,9 @@ otherwise    -> Message
 
 暂停的工具调用进入 `StepTimelineUI`，可显示继续、停止、批准或拒绝操作；`tool_call_limit` 暂停的继续按钮为拆分按钮（继续 / 继续并本会话不再暂停确认），`pauseOnToolCallLimit` 可会话级或全局关闭。工具 payload 只作为文本放进 Mantine Code 组件，不会当 HTML 执行；通用 preview 有 8000 字符上限，错误 preview 有 1200 字符上限。超过 30000 字符的完整 tool result 在流处理阶段转存 blob，只在消息里保留 1500 字符预览。
 
-生成图片与下载文件由 `DownloadArtifactsUI` 从工具 parts 中另行汇总，显示在过程时间线之外；当 Work Mode 回复完成后，过程默认折叠，artifact 仍可直接查看。实现见 `src/renderer/components/message-parts/ToolCallPartUI.tsx:1038-1069`、`src/renderer/components/chat/Message.tsx:553,607` 与 `useProcessTimelineCollapse.ts:4-11`。
+生成图片与下载文件由 `DownloadArtifactsUI` 从工具 parts 中另行汇总，显示在过程时间线之外；当 Work Mode 回复完成后，过程默认折叠，artifact 仍可直接查看。实现见 `src/renderer/components/message-parts/ToolCallPartUI.tsx:1038-1069`、`src/renderer/components/chat/Message.tsx:582,636` 与 `useProcessTimelineCollapse.ts:4-11`。
 
-消息用量展示现在区分总 token 与缓存命中的输入 token；后者来自 `usage.cachedInputTokens`，只在正数时显示 “cached” 标签。字段契约见 `src/shared/types/session.ts:349-351`，展示见 `src/renderer/components/chat/Message.tsx:475-477`。
+消息用量展示现在区分总 token 与缓存命中的输入 token；后者来自 `usage.cachedInputTokens`，只在正数时显示 “cached” 标签。字段契约见 `src/shared/types/session.ts:349-351`，展示见 `src/renderer/components/chat/Message.tsx:514-516`。
 
 ### 图片和附件
 
@@ -319,6 +308,8 @@ image part 使用 `PictureGallery`：
 Markdown 图片由 `MarkdownImage` 包装进同一个图片查看器，但远程 URL 会直接作为 `<img src>` 加载。消息中的远程图片因此会向第三方服务器发起请求；当前没有图片代理或“点击后加载”策略。
 
 文件和链接位于正文外的 `MessageAttachmentGrid`。超过 4 个时折叠；session RAG 附件在 pending/indexing 状态下每 3 秒轮询一次。
+
+助手消息头根据设置显示渠道、模型与时间；头像缺省时可回退到模型渠道图标。窄屏和气泡布局调整头像及信息的位置，消息的模型身份仍读取该条回复的快照。见 `src/renderer/components/chat/Message.tsx:220-233,1287-1415`。
 
 ## Markdown renderer
 
@@ -419,6 +410,8 @@ target="_blank" rel="noreferrer"
 
 桌面端新窗口请求由 `setWindowOpenHandler` 拦截并交给系统浏览器。主窗口配置了 `webSecurity: false`，没有启用 CSP。
 
+Markdown 的流式公式在增量解析尚未形成可渲染内容时，复用同一位置上次可渲染的公式源，降低公式与错误文本的来回切换。页内链接优先在当前 Markdown 容器寻找目标并定位；代码块自动换行可逐块切换，同时记住最近选择作为后续默认值。见 `src/renderer/components/Markdown.tsx:129-170,310-341,480-575`。
+
 ## Artifact HTML 预览
 
 核心文件：
@@ -515,7 +508,7 @@ Git 历史显示重做代码块时删除了：
 3. 当前累计 text part 每次变化都会重新执行 LaTeX 预处理、ReactMarkdown parse 和 HAST transform。
 4. 流式代码块会持续产生不同的 Shiki 缓存键，最多保留最近 50 份累计代码。
 5. `needArtifact` 对每条 assistant 消息执行全文扫描但结果未使用；该状态已移除（见"已确认的当前问题"第 2 条）。
-6. Virtuoso 上下 2000 px overscan 对包含 Mermaid、图片和工具详情的消息可能挂载较重。
+6. Virtuoso 上下各一个视口高度的预渲染 对包含 Mermaid、图片和工具详情的消息可能挂载较重。
 
 ## 测试现状
 
@@ -528,7 +521,7 @@ Git 历史显示重做代码块时删除了：
 | `StreamingTextFade.test.tsx` | 流式 suffix、Markdown HAST 包装、blocked subtree |
 | `Mermaid.test.tsx`、`Mermaid.real.test.tsx` | Mermaid 状态机与真实渲染（含失败路径） |
 | `message-timeline.test.ts` | part 分组和兼容顺序 |
-| `smooth-follow-output.test.ts` | 滚动跟随控制器（用户中断/容差恢复用例） |
+| `transcript-virtuoso-position.test.ts` | transcript 窗口换算为 Virtuoso 索引 |
 | `Message.test.tsx` | part 分派、操作栏可见性与 token 显示 |
 | `MessageList.test.tsx` | 最后一轮 group、ForkGroup 装配、minimap 锚点 identity 与流式组合 |
 | `ForkGroup.test.tsx` | 替代回复折叠分支组 |
@@ -554,7 +547,7 @@ Git 历史显示重做代码块时删除了：
 | session 页面入口 | `src/renderer/routes/session/$sessionId.tsx` |
 | transcript 行窗口投影 | `packages/chatbox-react/src/query/session-transcript-window.ts`、`session-transcript.ts` |
 | 会话头与展示摘要 | `src/renderer/hooks/useSessionPresentation.ts` |
-| 视口锚点换算 | `src/renderer/components/chat/transcript-content-anchor.ts`、`transcript-item-scroll.ts` |
+| transcript 窗口索引换算 | `src/renderer/components/chat/transcript-virtuoso-position.ts` |
 | generation orchestration | `src/renderer/stores/session/orchestration.ts` |
 | chunk -> part | `src/renderer/stores/session/stream-chunk-processor.ts` |
 | 流式 cache / persist | `src/renderer/stores/session/messages.ts` |

@@ -60,13 +60,13 @@
 | --- | --- | --- | --- | --- |
 | [VCPChat](VCPChat-主动Agent与后台任务调查笔记.md) | 会话内续作、桌宠条件唤醒 | FlowLock Session 与桌宠计时在内存；pending 跨 Topic 请求持久化 | 原 Topic 续写；桌宠写闲聊话题再发气泡；任务台代理外部服务 | 运行与桌宠计时重启丢失；pending 请求可重认领，已有话题消息保留 |
 | [VCPToolBox](VCPToolBox-主动Agent与后台任务调查笔记.md) | 后台工作队列、邮件条件唤醒、工具链内睡眠 | TaskAssistant JSON/history；邮件去重文件；Dream 日志；VCPSleep 的同步等待 | 任务 runtime/history、AgentAssistant 输入、梦境待审记录；睡眠结果回到当前工具链 | 任务启动重建；邮件去重可恢复；Dream 默认不加载；睡眠上限 12 小时，梦只是可选联动 |
-| [Hermes Agent](Hermes-Agent-主动Agent与后台任务调查笔记.md) | 会话内续作、隔离日程运行 | SessionDB heartbeat；profile job 文件、execution 与 output | 原会话消息；或独立 cron session、输出与投递 | heartbeat 需活跃 poller；cron 以认领和保守 catch-up 避免重复 |
+| [Hermes Agent](Hermes-Agent-主动Agent与后台任务调查笔记.md) | 会话内续作、隔离日程运行 | SessionDB heartbeat；profile 任务、执行与输出 | 原会话消息；或独立 cron 会话、结果和 Inbox。符合条件的首次回复可沿用该次运行历史转为聊天 | heartbeat 需活跃 poller；cron 通过认领和有界补跑控制重复 |
 | [Open WebUI](Open-WebUI-主动Agent与后台任务调查笔记.md) | 隔离日程运行、条件通知 | 数据库 automation/run；Calendar 标记与收件箱同事务写入 | 持久 chat 复验 done/error；channel 仅派发后记成功；通知另有在线 Socket | 认领先推进下次时间，终态 run 后写；跨实例认领强度取决数据库方言 |
 | [LobeHub](LobeHub-主动Agent与后台任务调查笔记.md) | 隔离日程运行、会话式 heartbeat | PostgreSQL task、task topic 与 Brief（`task_activities` 仅作变更历史，不替代当前状态） | 无头 Agent 的 task topic、handoff 与 Brief | 投递后重验状态；本地 heartbeat 计时器不持久化 |
 | [AstrBot](AstrBot-主动Agent与后台任务调查笔记.md) | 会话内日程与进程后台工作 | 持久规则及最近派发状态，运行时会话与后台协程持有执行 | 独立回合排队；后台可固定原会话，结果经发送工具投递 | 启动重装日程；普通后台协程的续跑恢复未找到 |
 | [OpenClaw](OpenClaw-主动Agent与后台任务调查笔记.md) | 隔离日程、会话续作、事件唤醒、后台进程与子 Agent | cron 定义/receipt/日程历史、子 Agent 与更新账本分别持久化；后台进程由 registry 托管 | main 回主会话，其他目标走独立 run session；经 durable channel 或 requester wake 交付 | cron 有 owner fence 与有界补跑，子 Agent 有恢复链；后台进程部分 durable 句柄的重启接管尚未下钻 |
 | [RikkaHub](RikkaHub-主动Agent与后台任务调查笔记.md) | 回合后记忆维护的条件唤醒 | 内存调度与运行状态；记忆文件、整理进度与历史落库 | 独立模型循环写记忆库，界面显示改动、耗时与错误 | 启动按数据库进度重建待整理列表；进程被杀期间无系统唤醒，聊天 Job 本身不恢复 |
-| Octopus-SI-OS | 条件唤醒、同一 Task 续作 | 时钟私有状态记录触发进度；run 文件与账本支撑任务、回合和投递投影 | 时钟交付输入，Provider 推进模型回合；Triggers 与 Tasks 分别显示投递和运行结果 | 账本准入序号配合消费水位补交或补记；回合失败与时钟补发分开 |
+| Octopus-SI-OS | 按活动静默期唤醒，也可接收 webhook 事件 | 时钟状态和账本分别记录触发与准入；run 文件支撑任务状态 | 时钟或事件入口提交制品，由绑定的 Task 推进；触发与回合结果各自可见 | 账本准入序号支持交付恢复；回合失败与触发补发分开 |
 
 ## 调度、并发与控制
 

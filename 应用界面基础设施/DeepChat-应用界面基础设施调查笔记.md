@@ -12,6 +12,13 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## Clean 桌面外壳、设置页与编辑器
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。正文保留旧组件清单、token 行号、通知、无障碍和平台行为等原始证据。
+
+- **外壳与主题**：主聊天和设置外壳采用 Clean 改版中的背景、边框与面板阴影。设置窗使用独立导航区和圆角内容面板，标题栏与侧栏共享背景；应用主题样式依然通过语义变量提供明暗覆盖。见 `src/renderer/settings/App.vue:1-116`、`src/renderer/src/assets/style.css`。
+- **共享编辑器**：工作区代码与 trace 通过 `useStreamDiffEditor` 使用 stream-diffs 创建、更新和销毁编辑器。应用仍有独立 settings、floating、browser-overlay、splash 页面入口，仓库布局见 [仓库分布](../仓库分布/DeepChat-仓库分布调查笔记.md)。
+
 ## 结论摘要
 
 DeepChat 以 shadcn-vue 和 Reka UI 原始组件为基础，并在少数场景增加 dc-ui 业务壳。弹窗有三种消费方式：主进程发起的全局消息框、业务确认组件和组件内 Dialog；它们共享底层原语，但状态所有者并不相同。

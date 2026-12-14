@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/openai/codex`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`021fccb046508938c4754982efccfb51d6e8356e`（分支：`main`）
+> 代码快照：`a68d0012f437afaee6e69b76f502a746cb943a36`（分支：`main`）
 >
 > 调查方式：静态源码调查；读取 TUI `/export` 的弹窗、取数与渲染实现，rollout 录制与持久化策略，`codex exec` 参数与 JSONL 事件定义，app-server 线程读取/分页协议，以及会话列表、恢复、分叉、回退和 Claude Code 迁移入口；未构建或运行 CLI/TUI
 >
@@ -22,7 +22,7 @@ Codex 没有统一的 CLI 导出子命令，也不提供远端分享。交互界
 
 按本类目的分型，Markdown 导出落在 E2 阅读交付，是该类型里的一处窄实现；rollout 与 exec --json 落在 E1 数据交换，处于事件与日志一侧。E3 图片分享、E4 链接分享、E5 发布与研究这三类，本次均未找到对应实现。导入侧只有从 Claude Code 到 Codex 的单向迁移，尚无通用的往返路径。
 
-三种口径的差异是本次调查的核心：同一段对话在 rollout、Markdown 和 `exec` 事件流中保留的字段并不相同，不能互相替代。
+三种口径的差异是本次调查的核心：rollout 保存恢复所需事件，Markdown 选择可读投影，无头 JSONL 报告本次运行事件。
 
 ## 系统边界与完整主链
 
@@ -39,7 +39,7 @@ Codex 没有统一的 CLI 导出子命令，也不提供远端分享。交互界
   -> 分页补齐完整 turns/items（旧服务端回退 include_turns）
   -> visible_export_items 过滤
   -> thread_items_to_transcript_cells + render_markdown_transcript
-  -> 剪贴板 或 write_transcript（拒绝覆盖）
+  -> 剪贴板 或写入文件（同名时选择改名、替换或取消）
 
 自动化：codex exec --json
   -> EventProcessorWithJsonOutput 逐行打印 ThreadEvent
@@ -63,89 +63,89 @@ Codex 没有统一的 CLI 导出子命令，也不提供远端分享。交互界
 | `/import` | 用户；从 Claude Code 迁移 | 外部会话、配置、项目与近期会话 | 新建本地线程 |
 | `codex resume` / `codex fork` | 用户；继续或分叉 | 既有 rollout 的全部条目或某个 turn 之前的前缀 | 新会话状态 |
 
-用户在会话中触发 `/export` 后，弹窗给出两个去处：复制到剪贴板，或保存为文件，文件名默认为 `codex-session-<thread-id>.md`。该命令登记在斜杠命令表中，说明文字为“export the conversation as markdown”；Android 上剪贴板一项被禁用，只剩文件目标，任务进行中同样可以执行导出（`codex-rs/tui/src/slash_command.rs:51,112,248-269`、`codex-rs/tui/src/chatwidget/transcript_export.rs:8-63`）。
+`/export` 弹窗提供剪贴板和文件两种目标，默认文件名由线程 ID 生成；Android 禁用剪贴板选项。也可直接输入 `/export <路径>`，跳过目标和文件名两级选择。入口和弹窗见 `codex-rs/tui/src/chatwidget/slash_dispatch.rs:572,900-908`、`codex-rs/tui/src/chatwidget/transcript_export.rs:8-45,83-130`。
 
-没有 `codex export` 子命令：子命令枚举（`codex-rs/cli/src/main.rs:145-245`）只有 exec、resume、fork、archive、delete、migrate-rollouts、cloud 等，没有导出项。全仓库出现的 `export` 多数是 TypeScript/JSON Schema 代码生成（`app-server-protocol/src/export.rs`），不是会话导出。此结论限定于本快照的 CLI 与 TUI 入口。
+独立 CLI 的子命令见 `codex-rs/cli/src/main.rs` 的 `Subcommand`；Markdown 交付由 TUI 的 `/export` 提供。另可通过 app-server 的线程读取接口接入外部程序。
 
 ## 2. Markdown 导出主链
 
-`/export` 不复用屏幕上的历史 cell，而是重新向 app-server 取数后再渲染。取数先只读线程元数据，再以 `HistoryHydrationScope::Complete` 分页补齐全部 turn 与 item；若服务端不支持分页历史，则回退到带 turns 的旧式读取；若线程是 ephemeral，则直接使用界面内存中的 transcript（`codex-rs/tui/src/app/transcript_export.rs:81-137`）。这带来两个直接后果：导出内容不依赖滚动缓冲区，也不受界面已渲染多少影响；但长会话必须把全部历史拉完才能开始渲染。
+`/export` 不复用屏幕上的历史 cell，而是重新向 app-server 取数后再渲染。取数先只读线程元数据，再以 `HistoryHydrationScope::Complete` 分页补齐全部 turn 与 item；若服务端不支持分页历史，则回退到带 turns 的旧式读取；若线程是 ephemeral，则直接使用界面内存中的 transcript（`codex-rs/tui/src/app/transcript_export.rs:98-154`）。这带来两个直接后果：导出内容不依赖滚动缓冲区，也不受界面已渲染多少影响；但长会话必须把全部历史拉完才能开始渲染。
 
-可见项过滤会剔除审查模式内部产生的用户消息与嵌套审查 turn 的重复内容（`tui/src/app/transcript_export.rs:202-227`）。随后按条目类型转成 cell：用户消息、Agent Markdown、计划、reasoning 摘要分别成段，其余命令执行、补丁、MCP 调用、网页搜索、图片生成等归入“Activity”（`:229-297`）。渲染时统一做控制字符清洗，测试确认输出不含 ANSI 转义（`codex-rs/tui/src/app/transcript_export_tests.rs:160-177`）。
+可见项过滤会剔除审查模式内部产生的用户消息与嵌套审查 turn 的重复内容（`tui/src/app/transcript_export.rs:219-244`）。随后按条目类型转成 cell：用户消息、Agent Markdown、计划、reasoning 摘要分别成段，其余命令执行、补丁、MCP 调用、网页搜索、图片生成等归入“Activity”（`:229-297`）。渲染时统一做控制字符清洗，测试确认输出不含 ANSI 转义（`codex-rs/tui/src/app/transcript_export_tests.rs:161-178`）。
 
 各部分的内容口径如下：
 
-- **用户消息**：导出正文并做控制字符清洗；本地或远端图片只留一个编号标签（如 `[Image #1]`），图片数据本身不写入正文（`tui/src/app/transcript_export.rs:232-246`）。
+- **用户消息**：导出正文并做控制字符清洗；本地或远端图片只留一个编号标签（如 `[Image #1]`），图片数据本身不写入正文（`tui/src/app/transcript_export.rs:249-263`）。
 - **reasoning**：只导出摘要；原始 reasoning 是否出现，由 `show_raw_agent_reasoning` 配置决定（`:42-46,247-249`）。
 - **文件变更**：导出状态与变更数量，并附上每个文件的 diff 全文（`:139-151`）。
 - **MCP 调用**：导出服务器与工具名、参数和文本结果；图片降级为“Returned image”，音频降级为“<audio content>”，嵌入资源只保留 URI，资源链接只保留链接地址（`:152-196`）。
 - **元数据**：会话信息条目被显式跳过；产物只有一级标题 `# Codex conversation` 与按角色分节的正文，模型、时间、token、会话 ID 等头信息都不写入（`:229-297`）。
 
-文件写入先解析 `~`、绝对路径和相对 cwd 的路径，再以临时文件加 `persist_noclobber` 落盘；同名文件已存在时直接报错，不覆盖（`:299-316`；测试 `transcript_export_tests.rs:181-204`）。因此重复导出必须换文件名，仓库内没有“生成历史/版本列表”。
+相对路径以当前工作目录解析；TUI 接入远端工作区时，仍把文件写到运行 TUI 的本机，以本机启动目录解析相对路径。目标同名时弹窗提供改名、替换和取消。替换限于普通文件，写入前复核文件身份，再通过同目录临时文件重命名完成。见 `codex-rs/tui/src/app/transcript_export.rs:64-91,326-447`，以及 `codex-rs/tui/src/chatwidget/transcript_export.rs:49-81`。
 
 ## 3. 运行时落盘：rollout 的内容口径
 
 rollout 的落盘位置与形态分三条规则：
 
-- **路径与文件名**：新会话落在 codex home 之下，路径由 `sessions` 与年、月、日三级目录逐层拼出，文件名形如 `rollout-<UTC 时间戳>-<thread-id>.jsonl`；线程被 revert 过时，文件名会在 thread id 之后再接一个 rollout id（`codex-rs/rollout/src/recorder.rs:1727-1734`、`rollout/src/rollout_file_name.rs:67-72`）。
+- **路径与文件名**：新会话落在 codex home 之下，路径由 `sessions` 与年、月、日三级目录逐层拼出，文件名形如 `rollout-<UTC 时间戳>-<thread-id>.jsonl`；线程被 revert 过时，文件名会在 thread id 之后再接一个 rollout id（`codex-rs/rollout/src/recorder.rs:1674-1681`、`rollout/src/rollout_file_name.rs:67-72`）。
 - **归档与压缩**：归档把文件移动到 codex home 下的 `archived_sessions` 目录，文件名保持不变，年/月/日层级不再保留，内容原样搬走；超过 7 天的文件会被压缩成 `.jsonl.zst`，读取端对压缩与否两种形态一视同仁（`thread-store/src/local/archive_thread.rs:80-118`、`rollout/src/compression.rs:26,63,370-371`）。
-- **注释滞后**：recorder 模块里的示例注释仍按旧的扁平路径书写，与按日期分目录的实现不符，实际行为以同一文件中的路径拼接实现为准（`codex-rs/rollout/src/recorder.rs:79,1727-1734`）。
+- **注释滞后**：recorder 模块里的示例注释仍按旧的扁平路径书写，与按日期分目录的实现不符，实际行为以同一文件中的路径拼接实现为准（`codex-rs/rollout/src/recorder.rs:81,1727-1734`）。
 
-每行是一个带时间戳的信封，内部条目使用扁平序列化（`codex-rs/history/src/lib.rs:388-394`）。条目类型包括会话元数据、模型可见的响应项、压缩记录、turn 上下文、token 用量、世界状态、保留上下文、事件消息与实时消息（`history/src/lib.rs:228-249`）。其中 `EventMsg` 只服务 UI 与生命周期，模型历史由响应项等条目承载。
+每行是一个带时间戳的信封，内部条目使用扁平序列化（`codex-rs/history/src/lib.rs:701-707`）。条目类型包括会话元数据、模型可见的响应项、压缩记录、turn 上下文、token 用量、世界状态、保留上下文、事件消息与实时消息（`history/src/lib.rs:453-478`）。其中 `EventMsg` 只服务 UI 与生命周期，模型历史由响应项等条目承载。
 
-落盘不是“全量录制”。写入策略按条目类型取舍（`rollout/src/policy.rs:22-51`）：
+落盘不是“全量录制”。写入策略按条目类型取舍（`rollout/src/policy.rs:31-64`）：
 
 - 响应项中，消息、reasoning、工具调用与输出、网页搜索、图片生成和压缩记录都会写入；`CompactionTrigger` 与 `Other` 两类被丢弃（`:81-101`）。
 - 分页历史模式下只写入 `ItemCompleted` 等少量事件；旧式历史模式才带上用户与 Agent 消息、补丁结束、MCP 结束这类旧事件（`:128-227`）。
 - 审批请求、exec 开始与结束、错误、流式增量、会话配置、计划增量都属于瞬态事件，写入时即被跳过（`:161-227`）。rollout 因此无法充当完整的交互审计日志：谁批准了什么、命令何时开始，都不在其中。
 
-大输出在写入时被裁剪：命令聚合输出超过 64 KiB 会从中间截断并留下标记，MCP 结果也按 64 KiB 截断（`policy.rs:16-19,252-286`）。因此 rollout 保留的是“可恢复上下文所需的内容”，不是逐字全量。
+大输出在写入时被裁剪：命令聚合输出超过 64 KiB 会从中间截断并留下标记，MCP 结果也按 64 KiB 截断（`policy.rs:19-28,252-286`）。因此 rollout 保留的是“可恢复上下文所需的内容”，不是逐字全量。
 
-线程元数据另有 SQLite 索引，保存标题、预览、首条用户消息、模型、cwd、git 信息、归档时间、token 用量等，rollout 路径也是其中一列（`codex-rs/state/src/model/thread_metadata.rs:127-200`）。线程列表既有读这份索引的路径，也保留直接扫描 rollout 的路径；正文始终以 rollout 为准。
+线程元数据另有 SQLite 索引，保存标题、预览、首条用户消息、模型、cwd、git 信息、归档时间、token 用量等，rollout 路径也是其中一列（`codex-rs/state/src/model/thread_metadata.rs:126-199`）。线程列表既有读这份索引的路径，也保留直接扫描 rollout 的路径；正文始终以 rollout 为准。
 
 ## 4. 回放、分叉与撤销
 
-恢复时读取整份 rollout，逐行解析；单行解析失败只记 warning 并跳过，完全不解析出内容才报错（`rollout/src/recorder.rs:1129-1194`）。解析出的首个会话元数据决定线程 ID，随后封装成 `InitialHistory::Resumed` 交给会话重建（`:1197-1213`）。
+恢复时读取整份 rollout，逐行解析；单行解析失败只记 warning 并跳过，完全不解析出内容才报错（`rollout/src/recorder.rs:1124-1189`）。解析出的首个会话元数据决定线程 ID，随后封装成 `InitialHistory::Resumed` 交给会话重建（`:1197-1213`）。
 
 分叉与回退在 app-server 协议层定义：
 
-- 分叉由 `thread/fork` 的两个参数之一指定切点，二者互斥：给出 `lastTurnId` 表示保留到该 turn 并包含它，给出 `beforeTurnId` 表示该 turn 及其后的全部 turn 都丢弃（`app-server-protocol/src/protocol/v2/thread.rs:544-573`）。
-- 回退由 `thread/revert` 以 `beforeTurnId` 为界，丢掉该 turn 及之后的内容；线程 ID 保持不变，承载它的文件则切换到一个新的不可变 rollout（`thread.rs:1314-1318` 定义方法，`rollout/src/metadata.rs:113-120` 说明语义，文件名规则见 `rollout_file_name.rs:69-72`）。
+- 分叉由 `thread/fork` 的两个参数之一指定切点，二者互斥：给出 `lastTurnId` 表示保留到该 turn 并包含它，给出 `beforeTurnId` 表示该 turn 及其后的全部 turn 都丢弃（`app-server-protocol/src/protocol/v2/thread.rs:612-648`）。
+- 回退由 `thread/revert` 以 `beforeTurnId` 为界，丢掉该 turn 及之后的内容；线程 ID 保持不变，承载它的文件则切换到一个新的不可变 rollout（`thread.rs:1407-1411` 定义方法，`rollout/src/metadata.rs:113-120` 说明语义，文件名规则见 `rollout_file_name.rs:69-72`）。
 
-分叉后的新线程在会话元数据中保留来源线程 ID（`history/src/lib.rs:423-434` 的 `forked_from_id`），但父会话内容不会自动出现在导出物里。Markdown 导出不读取这条谱系信息。
+分叉后的新线程在会话元数据中保留来源线程 ID（`history/src/lib.rs:736-747` 的 `forked_from_id`），但父会话内容不会自动出现在导出物里。Markdown 导出不读取这条谱系信息。
 
 ## 5. `codex exec` 的结构化输出
 
-`codex exec` 的导出相关参数集中定义在 `codex-rs/exec/src/cli.rs:52-85`，各参数负责的产物不同：
+`codex exec` 的导出相关参数集中定义在 `codex-rs/exec/src/cli.rs:83-117`，各参数负责的产物不同：
 
 - `--json`：把事件以 JSONL 形式打印到 stdout。
 - `--output-last-message` / `-o`：把最后一轮消息写入文件。
 - `--output-schema`：指定最终消息需要满足的 JSON Schema。
 - `--ephemeral`：表示本次运行不落会话文件。
 
-`exec` 另有 `resume` 与 `fork` 两个子命令（`codex-rs/exec/src/cli.rs:172-182`）。
+`exec` 另有 `resume` 与 `fork` 两个子命令（`codex-rs/exec/src/cli.rs:204-214`）。
 
-`--json` 的契约是 stdout 每行输出一个合法 JSON 事件（`exec/src/lib.rs:3`）。事件类型包括线程开始，turn 的开始、完成与失败，item 的开始、更新与完成，以及错误；item 一侧的负载涵盖 Agent 消息、reasoning 摘要、命令执行、文件变更、MCP 调用、协作工具、网页搜索、待办列表与错误（`exec/src/exec_events.rs:11-37`，负载字段见同文件 `:107-133`）。这些事件由 EventProcessorWithJsonOutput 直接打印，序列化失败时退化为一条 error 事件（`exec/src/event_processor_with_jsonl_output.rs:89-105`）。
+`--json` 的契约是 stdout 每行输出一个合法 JSON 事件（`exec/src/lib.rs:3`）。事件类型包括线程开始，turn 的开始、完成与失败，item 的开始、更新与完成，以及错误；item 一侧的负载涵盖 Agent 消息、reasoning 摘要、命令执行、文件变更、MCP 调用、协作工具、网页搜索、待办列表与错误（`exec/src/exec_events.rs:12-38`，负载字段见同文件 `:107-133`）。这些事件由 EventProcessorWithJsonOutput 直接打印，序列化失败时退化为一条 error 事件（`exec/src/event_processor_with_jsonl_output.rs:120-142`）。
 
-关键边界：`ThreadItemDetails` 没有“用户消息”变体，因此 JSONL 流只描述 Agent 侧行为，不能单独重建一份完整对话。`thread.started` 给出的线程 ID 可用于后续 resume（`exec_events.rs:39-43`），完整历史仍需读 rollout。`-o` 只在成功 turn 后写入，失败不会覆盖旧文件（测试 `exec/src/event_processor_with_jsonl_output_tests.rs:7`）。
+关键边界：`ThreadItemDetails` 没有“用户消息”变体，因此 JSONL 流只描述 Agent 侧行为，不能单独重建一份完整对话。`thread.started` 给出的线程 ID 可用于后续 resume（`exec_events.rs:40-44`），完整历史仍需读 rollout。`-o` 只在成功 turn 后写入，失败不会覆盖旧文件（测试 `exec/src/event_processor_with_jsonl_output_tests.rs:7`）。
 
-`--output-schema` 只约束最终答复的形状，不改变事件流；最终消息在 `--json` 模式下以 JSON 字符串出现在 Agent 消息 item 中（`exec_events.rs:108-110,135-140`）。
+`--output-schema` 只约束最终答复的形状，不改变事件流；最终消息在 `--json` 模式下以 JSON 字符串出现在 Agent 消息 item 中（`exec_events.rs:118-120,135-140`）。
 
 ## 6. app-server 的线程读取面
 
-app-server 把线程历史拆成三个读取方法，各自负责一层：`thread/read` 返回线程本身与元数据，`thread/turns/list` 以游标分页取 turn，`thread/items/list` 再按单个 turn 或整条线程分页取条目（方法注册见 `app-server-protocol/src/protocol/common.rs:880-901`）。`thread/read` 的 `include_turns` 参数对分页线程已标记为弃用，推荐先只读元数据，再逐页取内容；turn 与 item 两个列表都支持升降序和前后游标（`app-server-protocol/src/protocol/v2/thread.rs:1743-1751,1809-1898`）。
+app-server 把线程历史拆成三个读取方法，各自负责一层：`thread/read` 返回线程本身与元数据，`thread/turns/list` 以游标分页取 turn，`thread/items/list` 再按单个 turn 或整条线程分页取条目（方法注册见 `app-server-protocol/src/protocol/common.rs:959-992`）。`thread/read` 的 `include_turns` 参数对分页线程已标记为弃用，推荐先只读元数据，再逐页取内容；turn 与 item 两个列表都支持升降序和前后游标（`app-server-protocol/src/protocol/v2/thread.rs:1879-1887,1809-1898`）。
 
-这套接口是 IDE/客户端消费对话历史的正式通道，返回的是规范化 `ThreadItem`，与 TUI Markdown 导出使用同一份条目模型（`tui/src/app/transcript_export.rs:8-9,123-135`）。它解决“如何取到结构化历史”，但自身不生成可交付文件，也不涉及访问控制；传输层提供 stdio、Unix socket 与 WebSocket（`cli/src/main.rs:590-597`）。
+这套接口是 IDE/客户端消费对话历史的正式通道，返回的是规范化 `ThreadItem`，与 TUI Markdown 导出使用同一份条目模型（`tui/src/app/transcript_export.rs:12-13,123-135`）。它解决“如何取到结构化历史”，但自身不生成可交付文件，也不涉及访问控制；传输层提供 stdio、Unix socket 与 WebSocket（`cli/src/main.rs:589-596`）。
 
 ## 7. 附件与外部资源
 
-导出物只记录附件引用：用户图片保留编号标签，MCP 返回的图片、音频、嵌入资源分别降级为占位文本或 URI（第 2 节），附件字节留在原处。工具生成的图片由图片生成扩展保存在 codex home 的 `generated_images/<session>/<call_id>.png`（`codex-rs/ext/image-generation/src/artifact.rs:5-65`）；Markdown 导出把它当作一条活动记录，写入调用 ID、状态、改写后的提示词与保存路径，图片文件留在生成目录（`tui/src/thread_transcript/other_items.rs:63-83`）。
+导出物只记录附件引用：用户图片保留编号标签，MCP 返回的图片、音频、嵌入资源分别降级为占位文本或 URI（第 2 节），附件字节留在原处。工具生成的图片由图片生成扩展保存在 codex home 的 `generated_images/<session>/<call_id>.png`（`codex-rs/ext/image-generation/src/artifact.rs:5-65`）；Markdown 导出把它当作一条活动记录，写入调用 ID、状态、改写后的提示词与保存路径，图片文件留在生成目录（`tui/src/thread_transcript/other_items.rs:60-80`）。
 
 因此 Markdown 文件与 rollout 都不是自包含档案：换机器后图片、MCP 资源、diff 之外的仓库状态都无法从导出物恢复。
 
 ## 8. 导入与往返
 
-对话导入只有 `/import` 一个入口，说明文字为“从 Claude Code 导入 setup、项目与近期会话”。该入口由迁移模块实现：它把外部会话转成 Codex 的 rollout 条目，并在历史中插入一条 `<EXTERNAL SESSION IMPORTED>` 标记消息（`tui/src/slash_command.rs:118`、`codex-rs/external-agent-migration/src/sessions/export.rs:27,150-160`）；再次导入时，ledger 检查点可以补上缺失的后缀（`sessions/append.rs:27-40`）。默认只发现 30 天以内、最多 50 条外部会话（`external-agent-migration/src/model.rs:5-24`）。
+对话导入只有 `/import` 一个入口，说明文字为“从 Claude Code 导入 setup、项目与近期会话”。该入口由迁移模块实现：它把外部会话转成 Codex 的 rollout 条目，并在历史中插入一条 `<EXTERNAL SESSION IMPORTED>` 标记消息（`tui/src/slash_command.rs:121`、`codex-rs/external-agent-migration/src/sessions/export.rs:27,150-160`）；再次导入时，ledger 检查点可以补上缺失的后缀（`sessions/append.rs:27-40`）。默认只发现 30 天以内、最多 50 条外部会话（`external-agent-migration/src/model.rs:5-24`）。
 
 这是单向迁移：没有把 Codex rollout 转成通用交换格式再导回的路径，也没有任意 JSON/JSONL 的通用导入命令。`resume` 与 `fork` 属于同一实现内部的往返，前提是 rollout 文件仍在原 codex home。
 
@@ -157,9 +157,9 @@ app-server 把线程历史拆成三个读取方法，各自负责一层：`threa
 
 ## 10. 版本、失败恢复与测试
 
-- 导出格式没有版本号；rollout 的 schema 由 `RolloutLine` 生成，兼容性依靠读取端的容错和 `SessionMeta` 里的 CLI 版本字段来维持（`app-server-protocol/src/export.rs:209-213`）。
-- 导出出错时，错误直接回到 TUI 提示；文件写入采用临时文件加 `persist_noclobber`，失败不会留下半成品；剪贴板写入另有独立的结果提示（`tui/src/app/transcript_export.rs:56-76`）。
-- 测试覆盖 Markdown 渲染与过滤、MCP 与补丁详情、ANSI 清洗、路径解析和拒绝覆盖（`transcript_export_tests.rs:21-232`）。rollout 侧有策略与压缩测试，`exec` 侧有 JSONL 事件测试；针对 `/export` 与 app-server 的端到端联调、超大会话、跨平台剪贴板的测试，**本次未找到**。
+- 导出格式没有版本号；rollout 的 schema 由 `RolloutLine` 生成，兼容性依靠读取端的容错和 `SessionMeta` 里的 CLI 版本字段来维持（`app-server-protocol/src/export.rs:213-217`）。
+- 取数、渲染与文件错误返回 TUI；剪贴板走独立结果提示。同名冲突先挂起，让用户决定是否写入。
+- 相邻测试覆盖 Markdown 投影、路径和同名冲突处理；rollout 与 exec 有各自的策略和事件测试。远端接入时的本机文件权限、超大会话耗时与跨平台剪贴板表现仍待实测。
 
 ## 11. 设计取舍与已确认边界
 
@@ -167,7 +167,7 @@ app-server 把线程历史拆成三个读取方法，各自负责一层：`threa
 - **持久化优先于可移植。** rollout 是内部契约，依赖 codex home、SQLite 索引、压缩表示和同版本读取逻辑；把它直接交给别人并不构成可导入的档案。
 - **Markdown 是窄导出。** 只有整线程、只有两种终点、无选区、无图片内联、无模板与主题、无预览、无版本历史；换来的是实现简单且不依赖渲染 DOM。
 - **不做社会化传播。** 仓库内没有分享服务客户端或服务端对象，符合本地 Agent 的产品边界。
-- **文档滞后于实现。** `docs/exec.md`、`docs/slash_commands.md` 等在本快照中只是指向 developers.openai.com 的占位链接，不能作为行为依据；`recorder.rs:79` 的路径注释也与按日期分目录的实现不符。
+- **文档滞后于实现。** `docs/exec.md`、`docs/slash_commands.md` 等在本快照中只是指向 developers.openai.com 的占位链接，不能作为行为依据；`recorder.rs:81` 的路径注释也与按日期分目录的实现不符。
 
 ## 12. 未验证事项
 
@@ -179,12 +179,12 @@ app-server 把线程历史拆成三个读取方法，各自负责一层：`threa
 
 ## 13. 关键源码索引
 
-- TUI 导出：`codex-rs/tui/src/slash_command.rs:51,112`；`tui/src/chatwidget/transcript_export.rs:8-63`；`tui/src/app/transcript_export.rs:32-316`；`tui/src/app/event_dispatch.rs:475-484`
-- 导出过滤与渲染测试：`tui/src/app/transcript_export_tests.rs:126-232`
-- rollout 写入与读取：`codex-rs/rollout/src/recorder.rs:1727-1734,1135-1219`；`rollout/src/policy.rs:16-287`；`rollout/src/compression.rs:26-63,370-371`；`rollout/src/rollout_file_name.rs:41-72`；`thread-store/src/local/archive_thread.rs:80-118`
-- 历史条目与信封：`codex-rs/history/src/lib.rs:228-249,375-399,410-421`
-- 线程元数据索引：`codex-rs/state/src/model/thread_metadata.rs:127-200`
-- `codex exec`：`codex-rs/exec/src/cli.rs:52-85,172-182`；`exec/src/lib.rs:3,933-1015`；`exec/src/exec_events.rs:11-133`；`exec/src/event_processor_with_jsonl_output.rs:89-105`
-- app-server 读取：`codex-rs/app-server-protocol/src/protocol/common.rs:880-901`；`protocol/v2/thread.rs:544-573,1314-1318,1723-1898`
+- TUI 导出：`codex-rs/tui/src/slash_command.rs:52,112`；`tui/src/chatwidget/transcript_export.rs:8-127`；`tui/src/app/transcript_export.rs:36-436`；`tui/src/app/event_dispatch.rs:691-703`
+- 导出过滤与渲染测试：`tui/src/app/transcript_export_tests.rs:127-267`
+- rollout 写入与读取：`codex-rs/rollout/src/recorder.rs:1674-1681,1135-1219`；`rollout/src/policy.rs:19-298`；`rollout/src/compression.rs:26-62,370-371`；`rollout/src/rollout_file_name.rs:41-72`；`thread-store/src/local/archive_thread.rs:80-118`
+- 历史条目与信封：`codex-rs/history/src/lib.rs:453-478,375-399,410-421`
+- 线程元数据索引：`codex-rs/state/src/model/thread_metadata.rs:126-199`
+- `codex exec`：`codex-rs/exec/src/cli.rs:83-117,172-182`；`exec/src/lib.rs:3,933-1015`；`exec/src/exec_events.rs:12-155`；`exec/src/event_processor_with_jsonl_output.rs:120-142`
+- app-server 读取：`codex-rs/app-server-protocol/src/protocol/common.rs:959-992`；`protocol/v2/thread.rs:612-648,1314-1318,1723-1898`
 - 外部会话导入：`codex-rs/external-agent-migration/src/model.rs:5-24`；`src/sessions/export.rs:27,150-160`；`src/sessions/append.rs:27-40`
-- CLI 子命令全集：`codex-rs/cli/src/main.rs:145-245`
+- CLI 子命令全集：`codex-rs/cli/src/main.rs:143-236`

@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/miuuyy/Octopus-SI-OS`
 >
-> 调查更新日期：2026-11-23
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`e21d88b6ae536da3f701c9debe73f15807b3fdd6`（分支：`main`）
+> 代码快照：`6bcd0e4566b5130486e1be81be248f0ff5eed0be`（分支：`main`）
 >
 > 调查方式：静态复核架构与契约文档、文件观察示例、Rust 准入及恢复路径、CLI 查询和测试用例
 >
@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | 可验证的制品到达、检查点推进与账本恢复 | 主链确认 | 合为一张能力卡，按一次下游交接追踪。 |
 | Agent 修改目标、触发器和工具声明，影响后续运行 | 介绍候选 | README 将其称作自演化；本篇只核对准入提交时会复查声明和授权。改写入口、审批、实际生效及跨次运行留待专项。 |
-| 长时自主表现、模型主动性差异 | 作者实验声明 | `README.md:37-79` 报告了初步长时比较、模型观察及常规基准上的结论。本篇未复现实验或复核原始轨迹，特色统计只采用已走通的代码链。 |
+| 长时自主表现、模型主动性差异 | 作者实验声明 | `README.md:34-59` 报告了初步长时比较、模型观察及常规基准上的结论。本篇未复现实验或复核原始轨迹，特色统计只采用已走通的代码链。 |
 
 ## 能力卡：以可重放证据推进检查点
 
@@ -33,19 +33,19 @@
 ### 从声明到验收
 
 1. **声明等待项。** 仓中的文件观察示例为一个 EE 配置允许的接口和 Mark，然后让所属 run 等待两个文件标签。每项要求在 `required_verified_artifacts` 中指定制品标签、验证器、参数和通过后记录的 Mark。这个例子用于看清两项如何独立满足；它的出站绑定为空，下游转交由通用运行时分支体现。见 `registry/interface/world_file_observer/examples/two_file_wait.json:124-183`。
-2. **接口送入制品。** 文件观察器发现所选文件的内容变化时，把快照物化为带标签的制品，并保存待发送状态。应用服务器固定制品内容，再按接口、制品标签和目标 run 定位当前检查点并执行准入。触发者可以是本地接口，无需等待用户发起一轮对话。见 `registry/interface/world_file_observer/file_observer.py:172-215`、`crates/octopus-app-server/src/arrival.rs:1179-1288`。
-3. **用当前授权执行检查。** 运行时要求已形成的授权允许该检查点声明的 Mark，再按当前制品标签选中一项验证要求。应用服务器从 Home 注册表加载验证包，固定描述符和脚本闭包，并从 blob 读取已固定的制品负载。验证器由本机子进程执行，以 JSON 返回裁决。通过时，运行时生成带制品证据、验证包引用和裁决详情的 Mark。见 `crates/octopus-runtime/src/lib.rs:538-617`、`crates/octopus-app-server/src/spine_root.rs:1778-1918`。
-4. **落账并决定放行。** 提交前运行时复查当前检查点、绑定、授权和注册表状态；遇到不匹配则走拒绝分支（`crates/octopus-runtime/src/lib.rs:2180-2289`）。成功时，账本先追加到达记录，接着追加 Mark 并携带该到达的序号。若同代检查点还有要求待满足，这次只积累一项；全部满足后，运行时按出站绑定及授权形成转交或拒绝，再提交内存状态（`crates/octopus-app-server/src/arrival.rs:1102-1175`）。
+2. **接口送入制品。** 文件观察器发现所选文件的内容变化时，把快照物化为带标签的制品，并保存待发送状态。应用服务器固定制品内容，再按接口、制品标签和目标 run 定位当前检查点并执行准入。触发者可以是本地接口，无需等待用户发起一轮对话。见 `registry/interface/world_file_observer/file_observer.py:172-215`、`crates/octopus-app-server/src/arrival.rs:1195-1347`。
+3. **用当前授权执行检查。** 运行时要求已形成的授权允许该检查点声明的 Mark，再按当前制品标签选中一项验证要求。应用服务器从 Home 注册表加载验证包，固定描述符和脚本闭包，并从 blob 读取已固定的制品负载。验证器由本机子进程执行，以 JSON 返回裁决。通过时，运行时生成带制品证据、验证包引用和裁决详情的 Mark。见 `crates/octopus-runtime/src/lib.rs:538-617`、`crates/octopus-app-server/src/spine_root.rs:1880-2020`。
+4. **落账并决定放行。** 提交前运行时复查当前检查点、绑定、授权和注册表状态；遇到不匹配则走拒绝分支（`crates/octopus-runtime/src/lib.rs:2213-2326`）。成功时，账本先追加到达记录，接着追加 Mark 并携带该到达的序号。若同代检查点还有要求待满足，这次只积累一项；全部满足后，运行时按出站绑定及授权形成转交或拒绝，再提交内存状态（`crates/octopus-app-server/src/arrival.rs:1118-1191`）。
 
-   普通入口回给发送方的是到达记录序号；检查点整体是否完成需结合各项证据判断（`crates/octopus-app/src/daemon.rs:978-1005`）。
+   普通入口回给发送方的是到达记录序号；检查点整体是否完成需结合各项证据判断（`crates/octopus-app/src/daemon.rs:1026-1053`）。
 
 文件观察示例采用的 `artifact_exists` 只看验证器收到的本地负载文件是否存在。它可作为“快照负载已交付”的检查，文件内容是否正确由所选验证器的实际检查范围决定。脚本见 `registry/verifier/artifact_exists/verify.py:7-19`。
 
 ### 拒绝、重启与可观察结果
 
-普通验证失败会留下带失败元数据的到达记录及后续 `VerificationFailed`；若请求正在续接一个未完成的到达，则走目标拒绝分支。两条路径都不会生成成功 Mark。同一代已满足的标签再次到达会被拒绝；需要重新验收时，由 run 声明新的检查点代次。见 `crates/octopus-app-server/src/arrival.rs:1054-1099`、`crates/octopus-runtime/src/lib.rs:1361-1407`。
+普通验证失败会留下带失败元数据的到达记录及后续 `VerificationFailed`；若请求正在续接一个未完成的到达，则走目标拒绝分支。两条路径都不会生成成功 Mark。同一代已满足的标签再次到达会被拒绝；需要重新验收时，由 run 声明新的检查点代次。见 `crates/octopus-app-server/src/arrival.rs:1070-1115`、`crates/octopus-runtime/src/lib.rs:1361-1407`。
 
-本机 Home 保存 run 与 EE JSON，账本 `ledger/movements.jsonl` 逐行追加并同步，制品与验证包的固定内容放在 blob 存储。到达、Mark 和出站分别落账，所以进程可能停在其中两步之间；恢复按下列状态处理。持久化位置见 `docs/architecture.md:439-454`，追加逻辑见 `crates/octopus-ledger-store/src/durable_ledger.rs:549-598`。
+本机 Home 保存 run 与 EE JSON，账本 `ledger/movements.jsonl` 逐行追加并同步，制品与验证包的固定内容放在 blob 存储。到达、Mark 和出站分别落账，所以进程可能停在其中两步之间；恢复按下列状态处理。持久化位置见 `docs/architecture.md:439-454`，追加逻辑见 `crates/octopus-ledger-store/src/durable_ledger.rs:554-605`。
 
 | 重启读到的证据 | 恢复处理 |
 | --- | --- |
@@ -55,28 +55,32 @@
 
 配对要同时吻合路由、追踪标识、run 与检查点代次、要求的 Mark 和验证器，以及制品身份和内容哈希，且 Mark 必须在到达之后。当前写入路径显式附带到达序号；旧行缺序号时可由严格匹配配对，涉及替换的到达则必须明确指向新序号。冲突的待配对到达会让索引报错。配对还要求 Mark 带有验证包引用；重建时使用已落账的裁决，包内容用于追查当时的验证依据。见 `crates/octopus-ledger/src/lib.rs:1048-1213`。
 
-守护进程先重建检查点状态，再恢复出站尾部（`crates/octopus-app/src/daemon.rs:351-374`）。恢复出站使用既有证据和保存的授权快照，无需重新执行验证器，也局限于补写账本记录；后续消费由接收接口处理。见 `crates/octopus-app-server/src/arrival.rs:579-841`。
+守护进程先重建检查点状态，再恢复出站尾部（`crates/octopus-app/src/daemon.rs:351-378`）。恢复出站从保留的 movement 按同一检查点代次分组，跳过验证失败的到达，并用已有出站记录判重。该步骤使用已持久化的验证证据和授权快照补写账本；后续消费由接收接口处理。见 `crates/octopus-app-server/src/arrival.rs:584-846`。
 
-**用户与其他 run 的入口。** CLI 的 `octopus inspect <run-id> --json` 查询 run 和 movement 投影，列出仍缺的要求、转交证据和读取范围。它用于查看已记录证据，当前授权、队列和实时准入由运行时判定。生产方可经声明接口送入制品，消费方经出站绑定收取；两边共享的是制品及其来源记录，各自仍走自己的绑定和授权。CLI 实现见 `app/cli/inspection.cjs:208-245`，转交的下一跳见 `crates/octopus-app-server/src/arrival.rs:1310-1440`。
+**用户与其他 run 的入口。** CLI 的 `octopus inspect <run-id> --json` 查询 run 和 movement 投影，列出仍缺的要求、转交证据和读取范围。它用于查看已记录证据，当前授权、队列和实时准入由运行时判定。生产方可经声明接口送入制品，消费方经出站绑定收取；两边共享的是制品及其来源记录，各自仍走自己的绑定和授权。CLI 实现见 `app/cli/inspection.cjs:208-245`，转交的下一跳见 `crates/octopus-app-server/src/arrival.rs:1369-1502`。
 
 ### 执行边界与特色归属
 
-这条验证路径在宿主机本地运行，由验证器裁决。进程权限由验证包的声明解析，脚本读取的是从存储取出并写到临时目录的负载（`crates/octopus-verifiers/src/lib.rs:439-529`）。
+这条验证路径在宿主机本地运行，由验证器裁决。进程权限由验证包的声明解析，脚本读取的是从存储取出并写到临时目录的负载（`crates/octopus-verifiers/src/lib.rs:439-534`）。
 
-执行器按配置应用超时；守护进程关闭时会取消在途验证，执行器终止并回收子进程。用户可查看证据，单项在途验证的暂停或接管入口尚未核对。取消和回收见 `crates/octopus-app/src/daemon.rs:591-600`、`crates/octopus-verifiers/src/lib.rs:814-828`。
+执行器按配置应用超时；守护进程关闭时会取消在途验证，执行器终止并回收子进程。用户可查看证据，单项在途验证的暂停或接管入口尚未核对。取消和回收见 `crates/octopus-app/src/daemon.rs:640-649`、`crates/octopus-verifiers/src/lib.rs:1012-1025`。
 
 这项能力的识别点是**证据直接决定下游能否继续**。最接近的样本之一是 Hermes Agent 的轨迹交付：它把会话处理为研究数据；Octopus 的配对证据参与检查点恢复和后续转交。单看工具返回、日志留痕或可恢复运行，都只覆盖其中一层。特色统计计 **一项主贡献**：验证、配对、重建和补记是同一次验收交接的组成部分。参照 [Hermes Agent 独特功能调查笔记](./Hermes-Agent-独特功能调查笔记.md)的轨迹章节。
 
 主动调度、普通工具调用和模型接口归生成式运行时、Agent 工具与 LLM 渠道等各自主类，本篇仅在它们参与检查点时记录相应角色。
 
+普通系统接口发射也受这条验证边界约束。若活动检查点同时匹配接口与制品标签，而且把该标签列为必需验证项，普通发射申请直接拒绝，制品需经能形成验证证据的路径推进。见 `crates/octopus-runtime/src/lib.rs` 的 `resolve_system_interface_emission_grant`。
+
 ## 未验证事项
 
-- 未启动 Octopus 或运行文件观察示例；实际文件变动、进程中断、重启及其他接口消费仍待端到端观察。恢复测试源码覆盖了“缺 Mark 时无补记、匹配后补记、再次扫描无重复追加”，本篇仅读了测试。见 `crates/octopus-app-server/src/arrival.rs:1707-1836`。
+- 未启动 Octopus 或运行文件观察示例；实际文件变动、进程中断、重启及其他接口消费仍待端到端观察。恢复测试源码覆盖了“缺 Mark 时无补记、匹配后补记、再次扫描无重复追加”，本篇仅读了测试。见 `crates/octopus-app-server/src/arrival.rs:1769-1898`。
 - 本篇追踪单台 Home 内的恢复。跨设备状态迁移、不同平台的进程隔离、用户侧的中途接管及作者长时自主实验留待验证。
+
+同项目其他机制见[已调查能力汇总](../已调查能力汇总/Octopus-SI-OS-已调查能力汇总.md)。
 
 ## 关键源码索引
 
-- `crates/octopus-runtime/src/lib.rs:2302-2324`：按目标与制品准备检查点准入的公开入口。
-- `crates/octopus-app-server/src/spine_root.rs:2028-2035`：启动时将注册表验证服务接到运行时。
-- `crates/octopus-app-server/src/arrival.rs:413-437`：把 Mark 写成可回指到达记录的 movement。
+- `crates/octopus-runtime/src/lib.rs:2339-2361`：按目标与制品准备检查点准入的公开入口。
+- `crates/octopus-app-server/src/spine_root.rs:2119-2126`：启动时将注册表验证服务接到运行时。
+- `crates/octopus-app-server/src/arrival.rs:418-442`：把 Mark 写成可回指到达记录的 movement。
 - `crates/octopus-ledger/src/lib.rs:1133-1198`：扫描账本并校验 Mark 与到达的关联。

@@ -12,6 +12,14 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## Dim 模型解析与调用边界
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。正文保留旧快照的渠道管理面、凭据、连接检测和协议适配明细；新版各协议和界面入口尚未逐项复查。
+
+**运行时交接。** 桌面继续维护渠道设置与能力快照。Dim 模型目录按 Provider／模型读取配置、协议和连接，正常接纳路径检查模型启停，再注册原生目标；Ollama 等渠道在交接时正规化地址。常规原生连接使用凭据引用，由私有桌面能力端口解析实际值。旧节里的 AI SDK 请求链应按旧快照理解。见 `src/main/agent/dim/modelCatalog.ts`、`native/dim-host/src/provider_connections.rs`、`native/dim-host/src/secrets.rs`。
+
+**采样策略与目录扩展。** Dim 交接层读取模型能力快照中的采样策略，对 `temperature` 与 `topP` 分别做透传、替换或省略；桌面预设继续扩充，Lunomi、bf16.ai 是本区间可定位的新增项。预设数量变化与故障转移策略属于不同维度。见 `src/main/agent/dim/modelCatalog.ts:165-185`、`src/main/provider/defaults.ts:822-854`。
+
 ## 结论摘要
 
 DeepChat 中的“渠道”主要是持久化的 `LLM_PROVIDER` 用户实例。默认 Provider 是应用内置的配置模板和注册表条目；用户可以新增 `custom: true` 的实例，也可以修改已有 Provider 的部分字段。运行时再依据 Provider 的 `id`、`apiType`、凭据和模型配置创建具体连接实例。

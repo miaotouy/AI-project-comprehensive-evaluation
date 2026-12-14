@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/tui/`、`packages/coding-agent/src/modes/interactive/`、`packages/coding-agent/src/core/`）
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：只读源码与版本差异，定向跟踪运行中投递与 Esc/退出键盘绑定；其余界面机制采用文中来源范围，未运行交互会话，视觉、焦点与平台键盘表现待观察
+> 调查方式：只读源码与版本差异，定向跟踪运行中投递与 Esc/退出键盘绑定；其余界面机制采用文中来源范围，未运行交互会话，视觉、焦点与平台键盘表现待观察；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：TUI 工作台结构、输入区与命令面板、会话选择器与搜索、树导航、fullscreen 视图、状态行与流式反馈、运行中投递（steer/followUp）的界面、bash 执行交互、退出工作流、UI 状态所有权；会话持久化与请求执行分别进入会话与消息管理、对话请求与上下文类目
+> 调查范围：TUI 工作台结构、输入区与命令面板、会话选择器与搜索、树导航、fullscreen 视图、状态行与流式反馈、运行中投递（steer/followUp）的界面、bash 执行交互、退出工作流、UI 状态所有权；会话持久化与请求执行分别进入会话与消息管理、对话请求与上下文类目；p4 专题覆盖首发、附件和排队项
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -150,7 +150,17 @@ Pi 是 TUI 命令行编码 Agent，聊天表面由底部多行编辑器 + 聊天
 
 稳定 fullscreen 表面增加可点击 jump-to-end 指示器、搜索前后按钮、可拖动滚动条和 Alt 加速滚轮。选区自动复制可关闭；此时复制命令优先复制当前选区，并且后端失败会显示错误（`packages/coding-agent/src/modes/interactive/tui-renderer.ts:24-37`、`packages/tui/src/tui-alt-screen.ts:496-625,968-1116,1419-1468,1621-1641`）。这些交互均未在真实终端运行验证。
 
-## 15. 关键源码索引
+## 15. p4 首发、附件与排队项工作流
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 的起始输入框显示当前位置和默认模型，用户发送时才创建会话。若页面仍在读取创建权限、默认值或模型清单，发送动作等待这些信息就绪；创建完成后等待主对话可发送，原输入提交成功才打开新会话。这里的操作路径独立于前文的 TUI 编辑器。见 `apps/p4/plugins/coding/start-composer.tsx:92-117` 与 `apps/p4/plugins/coding/start-composer.tsx:191-213`。
+
+输入框在插件提供附件入口时接收粘贴、拖放和文件选择。文件上传随附件筹码加入而启动，上传成功后筹码原位替换为文件引用；用户提前按发送会等待仍在上传的文件，失败则停止这次发送。位置与文件引用也用于限定后续路径补全的搜索范围。见 `apps/p4/plugins/transcript/uploads.ts:145-279`。位置与引用的范围组合见同目录 `chip-scopes.ts`。
+
+发送者可在会话尾部的排队项上选择编辑或取消。两项操作都先请求撤回；编辑成功才把原内容放回输入框。若输入已进入回合，界面显示排队项已离开队列，服务端也按发送人限制撤回。见 `apps/p4/plugins/transcript/rows/live-rows.tsx:64-107`、`apps/p4/plugins/sessions/agent-conversation.ts:125-139`。未运行拖放、焦点与移动端操作。
+
+## 16. 关键源码索引
 
 - `packages/coding-agent/src/modes/interactive/interactive-mode.ts`：提交入口、事件到 UI、树导航、会话选择器、队列显示与取回、Esc 语义（按符号定位，行号随文件增长漂移）
 - `packages/coding-agent/src/modes/interactive/components/session-selector.ts`（会话选择器）、`session-selector-search.ts`（搜索）

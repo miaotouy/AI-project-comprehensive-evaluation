@@ -1,26 +1,43 @@
 # LobeHub 已调查能力汇总
 
-> 汇总对象：`LobeHub`（远端仓库 `https://github.com/lobehub/lobehub`，monorepo，代码快照 `67aaf17da1f43f0b5c851794b796a92d3258b86b` / canary）
+> 汇总对象：`LobeHub`（canary）
 >
-> 汇总更新日期：2026-11-10
+> 汇总更新日期：2026-12-11
 >
-> 依据：17 份来源笔记，覆盖 Agent 工具、Agent 角色、Chat、Chat UI、LLM 渠道管理、仓库分布、会话与消息管理、主动Agent与后台任务、外部执行体与应用协作、媒体创作、对话导出与分享、对话请求与上下文、应用界面基础设施、消息渲染器、独特功能、生成式输出与运行时、检索增强与认知编排；横向对比文档不在本次汇总范围
+> 依据：17 份单项目调查笔记；证据快照与范围见下文
 >
-> 汇总方法：阅读各来源笔记的结论摘要与关键章节，按功能主题聚类合并重复能力，保留证据状态并链接来源笔记，按来源保留证据边界，并定向核对发送区、转写镜像、媒体完成与编辑、任务回收链
+> 汇总方法：按能力聚合来源笔记，分开列出当期复核范围与历史证据
 >
-> 汇总范围：全部 15 个类目笔记的结论；仓库分布与应用界面基础设施两个工程/基建向类目单列小节，不与功能能力混排
+> 汇总范围：聊天、Agent、执行体协作、创作与仓库组织；覆盖范围以各来源笔记为准
 >
 > 文档定位：按项目检索已调查能力摘要，不作为横向比较或整改依据
 
 ## 项目概览
 
-LobeHub 是全栈聊天与 Agent 工作台 monorepo：Web（Next.js SPA）、Electron 桌面端、独立移动端 SPA、独立服务端（Hono + tRPC + Drizzle/PostgreSQL）、CLI 与大量业务/工具包共仓。后端承担 CRUD、BM25 检索与 Gateway 执行，模型接入经 ModelRuntime/provider adapter，不内置推理。README 已把产品叙事升级为“Agents as the Unit of Work”，将九项能力打包进 Operator/Create/Collaborate/Evolve 四组。调查结论显示：Agent 配置维度最多、工具链（注入/审批/执行）三条独立判定链、独特自动化能力（Schedule/Personal Memory/Goals 等）达到静态主链确认；仓库分布与应用界面基础设施属于工程/基建向内容。绝大多数能力已完成源码贯通确认，少数属入口级或待验证边界，量化分布见"完成度速览"。
+LobeHub 是聊天与 Agent 工作台。Web SPA 与 Electron 提供交互界面；服务端管理会话、角色、工具和运行记录；CLI 既可操作产品接口，也可承载第三方运行时。模型请求交给供应商适配层。角色配置和运行身份派生出当前回合的工具集与执行位置，工作区成员可以保有各自的设备选择。
 
-## 完成度速览
+## 证据快照与可查主题
+
+| 代码快照 | 覆盖范围 |
+| --- | --- |
+| `512b68c92ff22836e3006eef583dbaffae6a1a02` | 仓库分布全篇；下表五个专题的定向复核部分 |
+| `67aaf17da1f43f0b5c851794b796a92d3258b86b` | 其余 11 篇专题，以及五篇混合快照笔记中明确标记的章节 |
+
+| 主题 | 当前快照确认的实现 | 来源 |
+| --- | --- | --- |
+| 会话 | 侧栏来源按 Agent 持久化；预读与挂载共用列表查询；Channel 运行按频道另读。 | [会话与消息管理](../会话与消息管理/LobeHub-会话与消息管理调查笔记.md) |
+| 角色与环境 | 创建表单同时提供原生角色与第三方运行时入口；工作区成员的个人设备选择可单独持久化，并在运行配置中合并。 | [Agent 角色](../Agent角色/LobeHub-Agent角色配置调查笔记.md) |
+| 工具 | 用户自定义 MCP 的默认发现改为明确开启或当轮激活；异构 MCP 桥可查找与调用 LobeHub 工具，审批范围限于可自动执行的工具。 | [Agent 工具](../Agent工具/LobeHub-Agent工具调查笔记.md) |
+| 上下文 | Agent 在上下文编译后检查压缩预算，按缓存状态与摘要模型选择压缩路径；同一占位行承接后续模型步骤。 | [对话请求与上下文](../对话请求与上下文/LobeHub-对话请求与上下文调查笔记.md) |
+| 外部协作 | 托管 Agent 可凭作用域密钥领取收件箱运行并回复；结果回写原 Topic。 | [外部执行体与应用协作](../外部执行体与应用协作/LobeHub-外部执行体与应用协作调查笔记.md) |
+
+仓库统一口径为 **28,541** 个跟踪文件、**25,687** 个源码文件 / **4,101,304** 行、**980** 个文档、**8,387** 个测试文件。TypeScript 占源码行 **98.60%**，最大两处源码区为 server 和 features。来源：[仓库分布调查笔记](../仓库分布/LobeHub-仓库分布调查笔记.md)。上述能力为静态源码复核；真实部署、跨设备切换、流式时序与供应商缓存效果仍待运行观察。
+
+## 完成度速览（旧快照）
 
 功能能力共 55 项（正文 52 项 + 文末边界小节 3 项声明不符/入口级能力），按证据状态统计：
 
-- 主链确认：9 项（约 16%）——已在当前代码快照复查完整主链
+- 主链确认：9 项（约 16%）——已在该证据快照复查完整主链
 - 静态源码确认：37 项（约 67%）——入口、状态与执行链源码可循
 - 入口确认：3 项——入口与主结构存在，完整往返未逐平台/逐场景走通
 - 归并已有类目：5 项——能力已并入其他类目笔记，本文件只记一行指认
@@ -29,13 +46,13 @@ LobeHub 是全栈聊天与 Agent 工作台 monorepo：Web（Next.js SPA）、Ele
 
 合计 55 项。已贯通确认面（主链确认 + 静态源码确认）46 项，约 84%；其余为入口级或边界/待验证项，集中在文末"已知边界与待验证事项"，不在正文反复出现。Agent Groups / Pages 另带入口确认标记，统计时并入归并已有类目计数，避免重复。
 
-证据口径：本汇总的“主链确认/静态源码确认”表示已在当前代码快照复查入口、状态、执行与结果处理构成的实现路径。“未运行验证”只保留需要在目标环境观察的 UI、端到端、时序与外部依赖表现，不使实现结论失效。来源笔记统一基于代码快照 `67aaf17d`，各项按来源保留实现事实、结构推断与未覆盖边界；本文件的聚合统计不能代替逐链复查。
+证据口径：本节计数归属旧快照。主链确认与静态源码确认以可追踪的入口、状态、执行和结果处理为依据；运行验证单独记录。
 
-## 功能能力摘要
+## 功能能力摘要（旧快照）
 
 ### 角色与上下文
 
-- **Agent 配置模型（LobeAgentConfig 四层）**：单个 Agent 对象含人格/元数据（另有 profile 角色档案）、模型偏好（model+provider+params）、对话配置（chatConfig 超过 40 个可选字段）、外部能力（plugins/knowledgeBases/files/tts/agencyConfig）四层；模型参数写在 Agent 内部不在 Session 级，并支持 provider 字段单独覆盖。Graph Agent 的开关和行为图已归入 agencyConfig，而非会话偏好。证据状态：静态源码确认。来源：[Agent 角色配置调查笔记](../Agent角色/LobeHub-Agent角色配置调查笔记.md)
+- **Agent 配置模型（LobeAgentConfig 四层）**：单个 Agent 对象含人格/元数据（另有 profile 角色档案）、模型偏好（model+provider+params）、对话配置（chatConfig 超过 40 个可选字段）、外部能力（plugins/knowledgeBases/files/tts/agencyConfig）四层；模型参数写在 Agent 内部不在 Session 级，并支持 provider 字段单独覆盖。Graph Agent 的开关和行为图归角色的 agencyConfig 管理。证据状态：静态源码确认。来源：[Agent 角色配置调查笔记](../Agent角色/LobeHub-Agent角色配置调查笔记.md)
 
 - **人格与开场行为**：Agent 保存核心身份、少样本和开场配置；开场白在空话题实时渲染，独立于消息历史。少样本字段可随导入、复制和评估快照保存，普通聊天请求注入入口本次未找到。证据状态：静态源码确认。来源：[Agent 角色配置调查笔记 §3.2](<../Agent角色/LobeHub-Agent角色配置调查笔记.md#32-少样本与开场>)
 
@@ -81,7 +98,7 @@ LobeHub 是全栈聊天与 Agent 工作台 monorepo：Web（Next.js SPA）、Ele
 
 - **Chat 界面交互工作台**：Topic 侧栏（单击/双击 250ms 定时器区分导航与开 tab、拖拽引用、未读点、运行/失败/等待人工图标、草稿提示）+ Lexical Composer 工作台（草稿按会话恢复、输入历史按 user×agent、IME 组合态、mention/slash/action tag、语音消息，以及功能开关控制的实时听写）+ 发送前配置（Token 明细、推理强度预设、模型切换）+ 生成中保留停止、允许排队且有后续内容时并排发送与停止，以及排队托盘 + 消息操作与分支导航 + 审批卡片全局快捷键（1/2/↑/↓/Enter，radiogroup 语义）+ 桌面通知深链回 Topic。UI 行为与跨 tab 同步等未验证项见末尾小节。证据状态：静态源码确认。来源：[Chat UI 调查笔记](<../Chat UI/LobeHub-ChatUI调查笔记.md>)
 
-- **对话导出与分享**：把站内复制/导入/转发（cloneTopic/importTopic/forwardTopic，数据库内完成、无交付文件）与四格式导出（截图 snapdom / 文本 Markdown / PDF 服务端 pdfkit / JSON simple+full）与链接分享（topic_shares 表 + /share/t/:id 公开页）明确分成两个面；分享页实时读源 topic 消息而非快照；JSON full 与 importTopic 构成可往返导入链（非无损：不导入文件关联/翻译/TTS/压缩组）。OSS 默认隐藏链接分享入口，见末尾小节。证据状态：静态源码确认。来源：[对话导出与分享调查笔记](../对话导出与分享/LobeHub-对话导出与分享调查笔记.md)
+- **对话导出与分享**：把站内复制/导入/转发（cloneTopic/importTopic/forwardTopic，数据库内完成、无交付文件）与四格式导出（截图 snapdom / 文本 Markdown / PDF 服务端 pdfkit / JSON simple+full）与链接分享（topic_shares 表 + /share/t/:id 公开页）明确分成两个面；分享页实时读取源 topic 的消息；JSON full 与 importTopic 构成可往返导入链（非无损：不导入文件关联/翻译/TTS/压缩组）。OSS 默认隐藏链接分享入口，见末尾小节。证据状态：静态源码确认。来源：[对话导出与分享调查笔记](../对话导出与分享/LobeHub-对话导出与分享调查笔记.md)
 
 - **消息渲染与输出呈现**：conversation-flow 三阶段 parse 把消息树压成 flatList，virtua 虚拟列表按 role 分派渲染；Markdown 静态/流式两条路径、Lobe 自定义标签（lobeArtifact/lobeThinking 等）、代码块/Mermaid/HTML artifact、工具渲染注册表（Render/Inspector/Streaming/Intervention/Placeholder/Portal）、assistantGroup 把工作过程折叠为分组展示。证据状态：静态源码确认（源码规模约 2.35 万行，覆盖远超 chat bubble）。来源：[消息渲染调查笔记](../消息渲染器/LobeHub-消息渲染调查笔记.md)
 
@@ -159,13 +176,11 @@ LobeHub 是全栈聊天与 Agent 工作台 monorepo：Web（Next.js SPA）、Ele
 
 独特功能笔记建议将 Schedule、Personal Memory、Agent 运营（Brief+Work）、Goals 计入特色功能贡献统计（标签：主动 Agent、记忆演化、活对象），详见[特色功能贡献统计](../AI客户端特色功能贡献统计.md)。
 
-## 工程与基础设施摘要
-
-- **仓库分布**：当前快照有 16,769 个 Git 跟踪文件、14,149 个可识别源码文件（2,381,054 行）、838 个文档文件和 3,750 个测试文件，TypeScript 占源码行数 98.6%。主要区域为 server、features、database、store、model-runtime、desktop 与 CLI；Mecha、HTML Artifact 和可切换全文检索成为新的共享边界。仓库支持 Web、Docker、独立 server、CLI 与 Electron 多种部署形态。来源：[仓库分布调查笔记](../仓库分布/LobeHub-仓库分布调查笔记.md)
+## 应用界面基础设施（旧快照）
 
 - **应用界面基础设施**：界面建立在 @lobehub/ui、antd-style 与 antd 之上，技术栈含 next-themes、motion、virtua 和 Lexical。弹窗与提示主通道已迁向 base-ui 命令式接口，ImperativeModal 等局部兼容组件仍有消费，antd 静态方法层（AntdStaticMethods）已从仓库移除，字体回退列表等新增设置分区进入外观配置。主题由明暗模式、用户色彩设置与首屏脚本共同完成；错误处理分布在路由错误屏、安全边界、启动边界与动态分包监听。移动端有独立路由树和构建产物，桌面端同步明暗模式到 nativeTheme。来源：[应用界面基础设施调查笔记](../应用界面基础设施/LobeHub-应用界面基础设施调查笔记.md)
 
-## 已知边界与待验证事项
+## 已知边界与待验证事项（旧快照）
 
 ### 声明不符
 
@@ -216,6 +231,7 @@ LobeHub 是全栈聊天与 Agent 工作台 monorepo：Web（Next.js SPA）、Ele
 - [LLM 渠道管理调查笔记](../LLM渠道管理/LobeHub-LLM渠道管理调查笔记.md)
 - [仓库分布调查笔记](../仓库分布/LobeHub-仓库分布调查笔记.md)
 - [会话与消息管理调查笔记](../会话与消息管理/LobeHub-会话与消息管理调查笔记.md)
+- [主动 Agent 与后台任务调查笔记](../主动Agent与后台任务/LobeHub-主动Agent与后台任务调查笔记.md)
 - [外部执行体与应用协作调查笔记](../外部执行体与应用协作/LobeHub-外部执行体与应用协作调查笔记.md)
 - [媒体创作调查笔记](../媒体创作/LobeHub-媒体创作调查笔记.md)
 - [对话导出与分享调查笔记](../对话导出与分享/LobeHub-对话导出与分享调查笔记.md)

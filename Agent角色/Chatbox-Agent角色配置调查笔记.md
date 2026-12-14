@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：只读核对 Copilot 类型定义、Session 类型、Settings Schema、初始数据、Skills 类型及 Agent Mode 实现；未修改被调查仓库源码
 >
@@ -26,9 +26,11 @@ Chatbox 没有单独持久化的 Agent 实例，角色与长期身份由三个�
 
 ### 1.1 Soul、记忆与冻结快照
 
-Work Mode 的系统提示前缀顺序为固定身份、Soul（其中插入 Copilot prompt）、Memories、工具说明和易变运行信息。Soul 可通过虚拟路径由文件工具读取和修改；记忆通过 `save_memory`/`delete_memory` 工具写入。快照持久化在 Session 或 thread 的 `sessionPromptContextSnapshot` 中，工作目录变化会重捕获完整快照，记忆开关或 scope 变化只重新加载记忆切片。实现见 `src/shared/agent-persona/prompt.ts:85-150`、`src/renderer/stores/session/prompt-context-snapshot.ts:89-189` 与 `src/shared/types/session.ts:429-430`。
+Work Mode 的系统提示前缀顺序为固定身份、Soul（其中插入 Copilot prompt）、Memories、工具说明和易变运行信息。Soul 由文件工具经虚拟路径读写，记忆由专用工具写入。提示词组装见 `src/shared/agent-persona/prompt.ts:85-150`。
 
-Chat Mode 不注入 Soul 身份，但可以读取同一冻结快照中的 Memories；Work Mode 不再直接使用会话 system prompt，而是将 Copilot prompt 作为 Soul 内 overlay。每个 Copilot 可启用独立记忆，scope 切换后未来会话改读对应列表。该行为由 `src/renderer/stores/session/agent-harness.ts:246-262,398-438` 与 `src/shared/types/agent-persona.ts:66-98` 定义。
+会话或子线程用 `sessionPromptContextSnapshot` 保存前缀快照。换工作目录会重建整份快照；记忆开关或作用域变化时只重载记忆。见 `src/renderer/stores/session/prompt-context-snapshot.ts:89-189`。
+
+Chat Mode 不注入 Soul 身份，但可以读取同一冻结快照中的 Memories；Work Mode 不再直接使用会话 system prompt，而是将 Copilot prompt 作为 Soul 内 overlay。每个 Copilot 可启用独立记忆，scope 切换后未来会话改读对应列表。该行为由 `src/renderer/stores/session/agent-harness.ts:247-263,400-447` 与 `src/shared/types/agent-persona.ts:66-98` 定义。
 
 ## 2. 配置入口
 
@@ -37,6 +39,8 @@ Chatbox 没有 JSON/YAML 预设目录，角色配置通过 UI 管理：
 - 本地 Copilots 列表，用户在 UI 中创建/编辑，数据持久化在本地 storage；
 - 远端 Copilot 市场，通过 `remote.ts` 拉取分页列表，支持按标签和关键词搜索；
 - 导出/导入备份包含 Copilots 集合，格式与 `resources.ts` 定义的备份 schema 一致。
+
+从 Copilot 新建会话时，角色身份与会话标题分开处理：新会话保存 Copilot 引用及头像、背景等展示字段，标题仍可由实际对话内容生成。角色模板名称继续用于识别模板。见 `src/renderer/routes/-newChatSession.ts:16-25` 与 `packages/chatbox-core/src/application/session/SessionNamingService.ts:79-96`。
 
 ## 3. 人格与对话行为
 
@@ -77,13 +81,13 @@ Copilot 的 `prompt` 字段会直接成为会话首条 system 消息，初始预
 
 发送、续写与重新生成时，模型与温度一律从会话自身的 `settings` 读取，不读全局或 Copilot 配置。创建会话时，全局的 `lastUsedChatModel` 会经 `mergeDefaultSessionSettings` 固化进新会话的 `settings` 字段（注释明确"创建会话时从全局设置复制"）；聊天内换模型同样写回该字段。
 
-Skills 启用列表、Agent Mode 与知识库选择属于另一组来源：Skills 启用列表读全局（`tools-builder.ts:338-339`）；Agent Mode 优先读会话自身的 `agentMode` 设置（`agent-mode.ts:20-26`）；知识库选择只保存在内存映射 `uiStore.sessionKnowledgeBaseMap`，不落库。
+Skills 启用列表、Agent Mode 与知识库选择属于另一组来源：Skills 启用列表读全局（`tools-builder.ts:342-343`）；Agent Mode 优先读会话自身的 `agentMode` 设置（`agent-mode.ts:20-26`）；知识库选择只保存在内存映射 `uiStore.sessionKnowledgeBaseMap`，不落库。
 
 本节涉及的其余源码定位：
 
 - `src/renderer/stores/session/`：创建会话时固化设置
 - `src/renderer/stores/session/`：`mergeDefaultSessionSettings`
-- `src/renderer/routes/session/$sessionId.tsx:127-141`：`onSelectModel` 聊天内换模型
+- `src/renderer/routes/session/$sessionId.tsx:139-153`：`onSelectModel` 聊天内换模型
 
 每条消息只快照两个字段，temperature、技能启用列表与 Agent Mode 等设置不进入快照：
 
@@ -92,15 +96,15 @@ Skills 启用列表、Agent Mode 与知识库选择属于另一组来源：Skill
 | `aiProvider` | `settings.provider` |
 | `model` | `getModelDisplayName(...)`（模型显示名） |
 
-写入入口为 `initializeTargetMessage`（`src/renderer/stores/session/utils.ts:134-153`），字段定义见 `src/shared/types/session.ts:305-306`。
+写入入口为 `initializeTargetMessage`（`src/renderer/stores/session/utils.ts:135-154`），字段定义见 `src/shared/types/session.ts:305-306`。
 
 ### 3.5 重新生成语义
 
-重新生成**不替换原消息**，而是走 fork 分支：`regenerateInNewFork`（`src/renderer/stores/session/generation.ts:104-138`）先创建 fork，再在分支中插入一条新的 assistant 消息触发生成；只有消息是首条或找不到插入位置时，才回退到在原消息上直接生成。
+重新生成**不替换原消息**，而是走 fork 分支：`regenerateInNewFork`（`src/renderer/stores/session/generation.ts:106-140`）先创建 fork，再在分支中插入一条新的 assistant 消息触发生成；只有消息是首条或找不到插入位置时，才回退到在原消息上直接生成。
 
 例外是工具暂停后的继续与重试：这些路径以 `appendToMessage: true` 写回原消息，而不是创建分支。
 
-本快照未找到开场白字段（"greeting" 仅出现在新手指引流程 `useGuideSession.ts:148-315`）和提示词块分组/组级开关。
+本快照未找到开场白字段（"greeting" 仅出现在新手指引流程 `useGuideSession.ts:152-319`）和提示词块分组/组级开关。
 
 本节涉及的其余源码定位：
 
@@ -227,7 +231,7 @@ Chatbox 的内置示例均以会话预设的形式存在（`initial_data.ts`）�
 
 ## 7. 导入与兼容性
 
-- **备份**：`export-backup.ts` 导出包含全部本地 Copilots 的 ZIP/JSON 备份。
+- **备份**：数据设置可选择是否包含本地 Copilots，V3 ZIP 将模板记录写入 `copilots.json`；旧版 V1 兼容导出仅保存核心对话。见 `src/renderer/components/settings/BackupControls.tsx`。
 - **远端同步**：从市场复制 Copilot 到本地时，`sourceId` 记录来源 ID；可凭此判断是否需要更新。
 - **格式**：Copilot 的核心载体是纯文本 `prompt`，没有 provider-specific 字段，因此跨版本兼容性较好。
 - **SillyTavern/AIO Hub 迁移**：没有官方路径；手工将角色卡的 system prompt 字段粘贴为 Copilot 的 `prompt` 即可，few-shot 示例需另行处理。
@@ -241,7 +245,7 @@ Chatbox 的内置示例均以会话预设的形式存在（`initial_data.ts`）�
 - `chatbox/src/renderer/packages/initial_data.ts`：内置预设 Session 示例（含角色方向）。
 - `chatbox/src/renderer/hooks/useCopilots.ts`：Copilot 列表管理、远端分页查询。
 - `chatbox/src/renderer/packages/remote.ts`：远端市场 API 交互。
-- `chatbox/src/renderer/packages/chatbox-core/src/backup-v3/`：备份导出/导入逻辑。
+- `packages/chatbox-core/src/backup-v3/`：备份导出/导入逻辑。
 
 ## 9. 调查边界
 

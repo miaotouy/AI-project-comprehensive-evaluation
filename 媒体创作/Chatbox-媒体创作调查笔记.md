@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/chatboxai/chatbox`（Electron + React 桌面客户端，另含 web/移动目标）
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`d17455c5ca8fd3ff44385c6d4d2118599e4c970f`（分支：`main`）
+> 代码快照：`f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a`（分支：`main`）
 >
 > 调查方式：静态源码走读（只读）并复核旧笔记涉及路径；既有测试结果来自旧快照，本次未重新运行测试；未修改仓库源码
 >
@@ -18,10 +18,10 @@ Chatbox 的媒体创作是一条窄而完整、用户主导的图像生成工作
 
 媒体创作视角下有四个关键机制，均为独特功能笔记能力卡二未展开的细节（分工见下文"交接专页"）：
 
-1. **参考图 DAG**：参考图与结果图以 blob 键关联，历史记录复用时把父记录身份保存进新记录；删除后扫描其余记录与当前受保护的参考键，只清理无引用 blob。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:585-655`。
-2. **取消/恢复/重试语义**：应用服务中止本地执行或监视；已有服务端任务身份必须保留，没有任务身份的中断会收口为错误。恢复只监视原任务，重试重新提交。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:454-565`。
+1. **参考图 DAG**：参考图与结果图以 blob 键关联，历史记录复用时把父记录身份保存进新记录；删除后扫描其余记录与当前受保护的参考键，只清理无引用 blob。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:613-683`。
+2. **取消/恢复/重试语义**：应用服务中止本地执行或监视；已有服务端任务身份必须保留，没有任务身份的中断会收口为错误。恢复只监视原任务，重试重新提交。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:475-593`。
 3. **跨重启持久化**：记录存放在 IndexedDB（桌面与 Web）或 SQLite（移动），图片以 blob 存放。核心服务提供启动清算入口，可把遗留的 pending/generating 记录标为中断错误；当前 renderer 门面未找到该入口的调用。已有任务身份首次落盘失败时，服务另留一份内存记录，避免同一进程重复发起计费任务。见同文件 `:153-486`。
-4. **聊天结果投影**：聊天工具触发的生成图片被提升到消息底部的 artifacts 区域，与下载文件并列展示，Work Mode 过程时间线完成后折叠也不会把它隐藏；远程图片加载失败时可以重新请求并恢复显示。工具卡侧的提升逻辑见 `src/renderer/components/message-parts/ToolCallPartUI.tsx:1038-1069`，消息侧挂载与图片重载分别在 `src/renderer/components/chat/Message.tsx:553` 和 `src/renderer/routes/image-creator/-components/GeneratedImagesGallery.tsx:168-224`。
+4. **聊天结果投影**：聊天工具触发的生成图片被提升到消息底部的 artifacts 区域，与下载文件并列展示，Work Mode 过程时间线完成后折叠也不会把它隐藏；远程图片加载失败时可以重新请求并恢复显示。工具卡侧的提升逻辑见 `src/renderer/components/message-parts/ToolCallPartUI.tsx:1038-1069`，消息侧挂载与图片重载分别在 `src/renderer/components/chat/Message.tsx:582` 和 `src/renderer/routes/image-creator/-components/GeneratedImagesGallery.tsx:168-224`。
 
 图像生成与聊天恢复相关测试当前未重新运行，现行测试结果需要在当前快照上复跑。真实计费调用、外部模型与额度链路仍未运行验证。
 
@@ -31,12 +31,12 @@ Chatbox 的媒体创作是一条窄而完整、用户主导的图像生成工作
 
 | 层 | 承担者 | 证据 |
 |---|---|---|
-| 创作入口 | `/image-creator/` 路由 + 侧栏/快捷入口 + 聊天空态链接 | `src/renderer/routes/image-creator/index.tsx:74`、`Sidebar.tsx:89`、`useShortcut.tsx:104`、`InputBox.tsx:1384` |
+| 创作入口 | `/image-creator/` 路由 + 侧栏/快捷入口 + 聊天空态链接 | `src/renderer/routes/image-creator/index.tsx:75`、`Sidebar.tsx:89`、`useShortcut.tsx:104`、`InputBox.tsx:1385` |
 | 事实对象 | `ImageGeneration` 记录（schema 与本地状态定义） | `src/shared/types/image-generation.ts:26-47` |
 | 记录存储 | `ImageGenerationStorage`：桌面/Web 用 IndexedDB，移动用 SQLite | `desktop_platform.ts:363-368`、`web_platform.ts:207-212`、`mobile_platform.ts:323-328` |
 | 图片/参考图存储 | 平台 blob 存储，键前缀 `picture:*` | `src/renderer/storage/StoreStorage.ts:30-31`、`BaseStorage.ts:92-105` |
-| 任务执行 | ChatboxAI：服务端异步任务 + 轮询；OpenAI/Gemini：`model.paint` 客户端直连 | `imageGenerationActions.ts:42-44,156` |
-| 外部依赖 | ChatboxAI API（`/api/images/async_generations`、`/api/ai/paint`）、AI SDK provider（OpenAI/Gemini 直连） | `packages/remote.ts:1145-1168`、`chatboxai.ts:418` |
+| 任务执行 | ChatboxAI：服务端异步任务 + 轮询；OpenAI/Gemini：`model.paint` 客户端直连 | `imageGenerationActions.ts:45-52,177` |
+| 外部依赖 | ChatboxAI API（`/api/images/async_generations`、`/api/ai/paint`）、AI SDK provider（OpenAI/Gemini 直连） | `packages/remote.ts:1180-1203`、`chatboxai.ts:418` |
 | 聊天回填 | chatbox_cli 后台任务通知 + `ToolCallPartUI` 工具卡 | `packages/chatbox-cli/image-task-follow-up.ts:23-46`、`ToolCallPartUI.tsx:1585-1648` |
 
 未发现 ComfyUI、FFmpeg、服务端媒体供给层或插件协议：Chatbox 的媒体创作全部收敛在"客户端记录 + 外部图像 API"两层，与 VCPToolBox 的服务端渲染供给层结构不同。
@@ -45,7 +45,7 @@ Chatbox 的媒体创作是一条窄而完整、用户主导的图像生成工作
 
 ```text
 侧栏/快捷键/聊天空态 -> /image-creator/
-  -> 模型目录 useImageModelGroups（按 provider 分组；OpenAI OAuth 排除，image-model-catalog.ts:68-74）
+  -> 模型目录 useImageModelGroups（按 provider 分组；OpenAI OAuth 排除，image-model-catalog.ts:69-75）
   -> 比例 getRatioOptionsForModel（按模型族，image-models.ts:3-7）；参考图上传（≤14 张，blob 暂存）
   -> renderer startImageGeneration → core ImageGenerationService.start
        -> createRecord 落盘（pending）-> onRecordCreated 钩子（CLI 持久化重试元数据）
@@ -61,7 +61,7 @@ Chatbox 的媒体创作是一条窄而完整、用户主导的图像生成工作
 
 ## 1. 创作入口、触发者与事实对象
 
-**入口与触发者**：用户主导的工作台是唯一独立入口，路由 `createFileRoute('/image-creator/')`（`routes/image-creator/index.tsx:74`），侧栏、快捷键与聊天输入框空态均可跳转（定位见文末源码索引）。第二个触发者是聊天内的 Agent 工具链：`chatbox image generate`（`packages/chatbox-cli/images.ts:344-351`）以后台任务方式发起生成，属于 Agent 驱动的 M5 边界，见第 6 节。无插件、定时任务或外部服务触发入口（本次未找到）。
+**入口与触发者**：用户主导的工作台是唯一独立入口，路由 `createFileRoute('/image-creator/')`（`routes/image-creator/index.tsx:75`），侧栏、快捷键与聊天输入框空态均可跳转（定位见文末源码索引）。第二个触发者是聊天内的 Agent 工具链：`chatbox image generate`（`packages/chatbox-cli/images.ts:344-351`）以后台任务方式发起生成，属于 Agent 驱动的 M5 边界，见第 6 节。无插件、定时任务或外部服务触发入口（本次未找到）。
 
 **核心事实对象**：`ImageGeneration` 记录（`src/shared/types/image-generation.ts:26-47`）：
 
@@ -76,15 +76,15 @@ Chatbox 的媒体创作是一条窄而完整、用户主导的图像生成工作
 
 ## 2. 参数、素材与模型/渲染执行
 
-**模型能力目录**：模型目录按 provider 分组，三家的来源各不相同。ChatboxAI 在持有 license 时拉取远程 manifest，再按 `excludedModels` 排除模型；Gemini 合并内置与自定义 provider 的 image 型模型；OpenAI 用一项鉴权支持判定把 OAuth 会话排除出目录，源码注释说明这是为避免 OAuth 会话走 DALL-E 计费路径（`packages/image-model-catalog.ts:68-74`）。React 侧的分组入口是 `useImageModelGroups`，chatbox_cli 用等价的 `getAvailableImageModels` 取同一份目录（`hooks/useImageModelGroups.ts:45-157`）。
+**模型能力目录**：模型目录按 provider 分组，三家的来源各不相同。ChatboxAI 在持有 license 时拉取远程 manifest，再按 `excludedModels` 排除模型；Gemini 合并内置与自定义 provider 的 image 型模型；OpenAI 用一项鉴权支持判定把 OAuth 会话排除出目录，源码注释说明这是为避免 OAuth 会话走 DALL-E 计费路径（`packages/image-model-catalog.ts:69-75`）。React 侧的分组入口是 `useImageModelGroups`，chatbox_cli 用等价的 `getAvailableImageModels` 取同一份目录（`hooks/useImageModelGroups.ts:45-157`）。
 
-**比例与风格**：比例选项由 `getRatioOptionsForModel` 按模型族给出，OpenAI 家族 4 项、Gemini 家族 11 项（`src/shared/providers/definitions/image-models.ts:3-7`）。提交时选中的 auto 归一化为 undefined，表示不约束比例（`ImageGenerationService.ts:229-241`）。风格参数 `dalleStyle` 只接受 vivid 与 natural 两个取值。
+**比例与风格**：比例选项由 `getRatioOptionsForModel` 按模型族给出，OpenAI 家族 4 项、Gemini 家族 11 项（`src/shared/providers/definitions/image-models.ts:3-7`）。提交时选中的 auto 归一化为 undefined，表示不约束比例（`ImageGenerationService.ts:230-242`）。风格参数 `dalleStyle` 只接受 vivid 与 natural 两个取值。
 
-**参考图进入请求**：上传图片先写 blob；应用服务逐项解析参考来源，URL/data URL 直接使用，存储键通过注入的 blob 解析器读取，缺失参考图会中止生成。异步请求把这些内容放进图片 URL 字段，直接路径则传入模型绘图接口。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:294-336,343-351`。
+**参考图进入请求**：上传图片先写 blob；应用服务逐项解析参考来源，URL/data URL 直接使用，存储键通过注入的 blob 解析器读取，缺失参考图会中止生成。异步请求把这些内容放进图片 URL 字段，直接路径则传入模型绘图接口。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:300-357,364-372`。
 
-**执行位置**：核心图像服务按 Provider 选择异步或直接生成，分支见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:307-350`。
+**执行位置**：核心图像服务按 Provider 选择异步或直接生成，分支见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:328-371`。
 
-1. **异步路径**（ChatboxAI）：客户端把请求提交到服务端的异步生成接口，拿到任务标识与 items 数组后不直接渲染图片，只按固定间隔轮询该任务的查询接口，间隔由常量 `IMAGE_GENERATION_POLL_INTERVAL_MS` 定为 2 秒。接口 schema 注释说明：结构上预留了数组，产品功能层一次只异步生成一张图，后端现阶段把 item 写死为 1。接口定义与轮询循环见 `packages/remote.ts:1135-1219`。
+1. **异步路径**（ChatboxAI）：客户端把请求提交到服务端的异步生成接口，拿到任务标识与 items 数组后不直接渲染图片，只按固定间隔轮询该任务的查询接口，间隔由常量 `IMAGE_GENERATION_POLL_INTERVAL_MS` 定为 2 秒。接口 schema 注释说明：结构上预留了数组，产品功能层一次只异步生成一张图，后端现阶段把 item 写死为 1。接口定义与轮询循环见 `packages/remote.ts:1170-1270`。
 2. **直接路径**（OpenAI/Gemini/自定义 Gemini）：`model.paint` 在客户端逐张调用，内部按 provider 分流：
    - Gemini 原生：`generateText` + `responseModalities: ['TEXT','IMAGE']`（`gemini.ts:98-145`）
    - ChatboxAI 网关的 Gemini 模型：`streamText` 流式收集图片（`chatboxai.ts:320-371`）
@@ -94,9 +94,9 @@ Chatbox 的媒体创作是一条窄而完整、用户主导的图像生成工作
 
 ## 3. 任务状态、异步回调与取消
 
-任务所有者是核心应用层 `ImageGenerationService`，renderer 动作文件只注入平台存储、模型与异步客户端并映射 UI 状态，聊天 CLI 与工作台共享同一服务。见 `src/renderer/stores/imageGenerationActions.ts:36-91,101-140`。
+任务所有者是核心应用层 `ImageGenerationService`，renderer 动作文件只注入平台存储、模型与异步客户端并映射 UI 状态，聊天 CLI 与工作台共享同一服务。见 `src/renderer/stores/imageGenerationActions.ts` 的 `ImageGenerationService` 装配。
 
-**状态与单任务闸门**：记录仍为本地四态，服务另有准备、执行、停止与暂停等运行阶段。新建、恢复和重试都先占用单任务闸门，前一执行或后台暂停身份仍存在时拒绝新任务。已提交却未确认持久化的任务身份也阻止新提交。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:147-182`。
+**状态与单任务闸门**：记录仍为本地四态，服务另有准备、执行、停止与暂停等运行阶段。新建、恢复和重试都先占用单任务闸门，前一执行或后台暂停身份仍存在时拒绝新任务。已提交却未确认持久化的任务身份也阻止新提交。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:148-183`。
 
 **取消与后台暂停**：取消中止当前 AbortController，等待写尾收敛后释放执行身份。已有 taskId 时保留记录与任务身份；尚未得到任务身份的中断写为 error。服务提供前后台切换 API，已提交任务可暂停并在前台继续监视；对 renderer 门面、工作台与调用点的搜索未找到该 API 接线。客户端停止行为没有撤销后端计费任务的实现证据。见同文件 `:454-466,490-505,567-582`。
 
@@ -114,11 +114,11 @@ Chatbox 的媒体创作是一条窄而完整、用户主导的图像生成工作
 
 记录存储也纳入整体数据迁移流程（`stores/migration.ts:523`）。
 
-**图片持久化**：直接路径把每张图写成本机 blob，键由记录 id 加 uuid 组成，形如 `picture:image-gen:<recordId>:<uuid>`（键生成入口是 `StorageKeyGenerator.picture`，renderer 侧见 `src/renderer/stores/imageGenerationActions.ts:68`，核心图像服务复用同一生成器）；ChatboxAI 异步路径只拿到远端 URL，不写 blob。两种形态的差别落在离线可用性上：前者本机可离线查看，后者依赖网络，预览组件按来源分别取 blob 或直接加载（`GeneratedImagesGallery.tsx:139-168`）。
+**图片持久化**：直接路径把每张图写成本机 blob，键由记录 id 加 uuid 组成，形如 `picture:image-gen:<recordId>:<uuid>`（键生成入口是 `StorageKeyGenerator.picture`，renderer 侧见 `src/renderer/stores/imageGenerationActions.ts:80`，核心图像服务复用同一生成器）；ChatboxAI 异步路径只拿到远端 URL，不写 blob。两种形态的差别落在离线可用性上：前者本机可离线查看，后者依赖网络，预览组件按来源分别取 blob 或直接加载（`GeneratedImagesGallery.tsx:139-168`）。
 
 **命名与去重**：图片键按记录 id + uuid 生成，无内容级去重（本次未找到）；参考图键为 `picture:image-creator-ref:*`。
 
-**来源关联与 DAG**：父记录关系承接历史图片再次作为参考的迭代。删除记录先阻止该记录后续异步回写，再扫描其他记录的结果与参考键；仍受当前创作保护的键延期清理，存储读取失败时保留候选，避免误删。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:585-655`。
+**来源关联与 DAG**：父记录关系承接历史图片再次作为参考的迭代。删除记录先阻止该记录后续异步回写，再扫描其他记录的结果与参考键；仍受当前创作保护的键延期清理，存储读取失败时保留候选，避免误删。见 `packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts:613-683`。
 
 **历史与分页**：`useImageGenerationHistory` 每页 20 条、cursor 分页、5 分钟 staleTime（`imageGenerationStore.ts:60-74`）；历史面板按记录列出 prompt/模型/时间，可点击载入、删除与加载更多（`index.tsx:457-489`）。
 
@@ -127,12 +127,12 @@ Chatbox 的媒体创作是一条窄而完整、用户主导的图像生成工作
 - **预览**：结果图由 `GeneratedImagesGallery` 承载，全屏浏览交给 photoswipe 处理手势与缩放，图片按实际宽高自适应，移动端封面按 1:1 裁切。缩略图与 blob 之间的 base64 解码兼容 jpeg、png 两种格式（`-components/constants.ts:21-27`）。加载失败时先显示占位图，点击可重试（`GeneratedImagesGallery.tsx:207-224`）。
 - **导出**：全屏与缩略图两处下载，URL 走 `platform.exporter.exportByUrl`，本机键走 `exportImageFile`（`GeneratedImagesGallery.tsx:52-71,176-188`）。
 - **编辑**：无像素级编辑能力（裁剪/滤镜/局部重绘均未找到）；"编辑"的等价物是改 prompt + 参考图后再次生成。
-- **重试**：`ImageGenerationErrorTips` 面板提供 Retry 按钮（`ImageGenerationErrorTips.tsx:156-166`），错误面按错误码分支：
+- **重试**：`ImageGenerationErrorTips` 面板提供 Retry 按钮（`ImageGenerationErrorTips.tsx:186-196`），错误面按错误码分支：
   - ChatboxAI 数字错误码：license_not_found、expired_license 等引导到设置页
   - 任务字符串错误码：`image_content_moderation_blocked`、`ai_provider_error`、`image_generation_failed`（`:21-41`）
   - 失败 item 的 UUID/TaskId 调试信息可复制
 - **分支**：无显式分支 UI；DAG（parentIds）在数据层保留多父迭代关系，本次未找到基于 DAG 的导航或画布，仅历史列表线性呈现。
-- **复用**：生成结果可直接用作下一轮参考图；历史条目点击后把 prompt 与参考图重新载入输入区；聊天消息里的结果图经 `ImageGenerationResultGallery` 展示，并进入消息资产体系。前两处入口同在 `src/renderer/routes/image-creator/index.tsx:457-577`，消息侧展示见 `components/chat/ImageGenerationResultGallery.tsx`。
+- **复用**：生成结果可直接用作下一轮参考图；历史条目点击后把 prompt 与参考图重新载入输入区；聊天消息里的结果图经 `ImageGenerationResultGallery` 展示，并进入消息资产体系。前两处入口同在 `src/renderer/routes/image-creator/index.tsx:468-588`，消息侧展示见 `components/chat/ImageGenerationResultGallery.tsx`。
 
 ## 6. Agent 回流、插件与外部依赖
 
@@ -149,12 +149,14 @@ Agent 还可读历史：`chatbox image status|history|models`（`images.ts:356-3
 
 ## 7. 权限、资源边界与失败恢复
 
-- **计费与凭据**：ChatboxAI 路径必须持有 licenseKey，取键失败即抛错中断，UI 层在未登录时用 toast 拦截（`imageGenerationActions.ts:34-40`、`index.tsx:373-376`）；OpenAI OAuth 会话被排除出图像模型目录（见第 2 节）。
+- **计费与凭据**：ChatboxAI 路径必须持有 licenseKey，取键失败即抛错中断，UI 层在未登录时用 toast 拦截（`imageGenerationActions.ts:36-43`、`index.tsx:373-376`）；OpenAI OAuth 会话被排除出图像模型目录（见第 2 节）。
 - **输入限额**：工作台一次最多上传 14 张参考图，类型限于 image/*；CLI 侧 prompt 上限 8000 字符，count 取值 1–4，--style 走白名单（`constants.ts:1`、`index.tsx:324-328`、`images.ts:161-170`）。
 - **并发**：全局单生成（见第 3 节）；CLI 侧同一 tool call 参数变更即拒绝（幂等绑定）。
-- **网络重试**：直接绘制调用关闭重试（`maxRetries: 0`）；异步提交与轮询走的 afetch 层则配置两次重试，提交失败会重放 HTTP 请求。两处策略不一致，是否因此重复计费没有运行时证据（源码事实，效果未验证，见 `remote.ts:1163-1188`）。
+- **网络重试**：直接绘制调用关闭重试（`maxRetries: 0`）；异步提交与轮询走的 afetch 层则配置两次重试，提交失败会重放 HTTP 请求。两处策略不一致，是否因此重复计费没有运行时证据（源码事实，效果未验证，见 `remote.ts:1198-1239`）。
 - **失败恢复**：恢复原任务要求已有 taskId，重试重新提交；无任务身份的取消收口为错误；启动清算为服务 API，renderer 接线未找到。已提交身份首次落盘失败时由同进程内存保护保留，详见第 3 节。
 - **文件/进程权限**：本次范围内无文件系统直写（导出经平台 exporter）、无子进程、无沙箱执行；超出本文范围。
+
+Chatbox AI 图片生成在提交任务前校验扣费授权。没有已保存授权时，客户端读取额度、价格及余额来决定是否确认扣费。交互式图像工作台可在本设备保存后续积分扣费授权；Work Mode 的审批卡展示本次请求的扣费状态，审批后将单次授权传给生成动作，授权本身只存在于内存，工具历史仍记录调用结果。已保存授权按许可证派生键读取。第三方渠道沿用各自的直连生成。见 `src/renderer/packages/image-points-billing.tsx:34-60,148-223` 与 `src/renderer/stores/imageGenerationActions.ts:69-96`。
 
 ## 8. 设计取舍、已确认边界与未验证事项
 
@@ -204,8 +206,8 @@ Agent 还可读历史：`chatbox image status|history|models`（`images.ts:356-3
 - 应用服务：`packages/chatbox-core/src/application/image-generation/ImageGenerationService.ts`；renderer 门面与依赖注入：`src/renderer/stores/imageGenerationActions.ts`
 - 记录存储：`src/renderer/stores/imageGenerationStore.ts`（deleteRecord blob GC:128-177）、`src/renderer/storage/ImageGenerationStorage.ts`、`SQLiteImageGenerationStorage.ts`、平台分派 `desktop_platform.ts:363`、`mobile_platform.ts:323`、`web_platform.ts:207`
 - 类型：`src/shared/types/image-generation.ts`；比例族 `src/shared/providers/definitions/image-models.ts`
-- 远程接口：`src/renderer/packages/remote.ts:1106-1219`（submit/poll/轮询循环）
-- 模型执行：`src/shared/providers/definitions/models/chatboxai.ts:304-442`、`gemini.ts:98-145`；目录 `src/renderer/packages/image-model-catalog.ts`、`hooks/useImageModelGroups.ts`
+- 远程接口：`src/renderer/packages/remote.ts:1141-1270`（submit/poll/轮询循环）
+- 模型执行：`src/shared/providers/definitions/models/chatboxai.ts:299-437`、`gemini.ts:98-145`；目录 `src/renderer/packages/image-model-catalog.ts`、`hooks/useImageModelGroups.ts`
 - Agent 链：`src/renderer/packages/chatbox-cli/images.ts`、`image-task-follow-up.ts`、`background-task-result.ts`；聊天恢复 UI `src/renderer/components/message-parts/ToolCallPartUI.tsx:1585-1648`；聊天展示 `components/chat/ImageGenerationResultGallery.tsx`
-- 入口：`Sidebar.tsx:89`、`hooks/useShortcut.tsx:104`、`components/InputBox/InputBox.tsx:1384`
+- 入口：`Sidebar.tsx:89`、`hooks/useShortcut.tsx:104`、`components/InputBox/InputBox.tsx:1385`
 - 测试索引：`packages/chatbox-core/src/application/image-generation/ImageGenerationService.test.ts`、`packages/chatbox-cli/images.test.ts`、`image-task-follow-up.test.ts`、`storage/__tests__/SQLiteImageGenerationStorage.test.ts`、`packages/image-model-catalog.test.ts`、`routes/image-creator/-components/model-selection.test.ts`、`components/chat/ImageGenerationResultGallery.test.ts`、`components/message-parts/ToolCallPartUI.image-recovery.test.tsx`

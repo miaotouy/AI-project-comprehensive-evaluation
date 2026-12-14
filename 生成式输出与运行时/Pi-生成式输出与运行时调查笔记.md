@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：只读源码与版本差异，定向跟踪 codemode 内建装配、QuickJS worker、嵌套工具回注、会话投影及 durable 重放；其余输出机制采用文中来源范围，未运行应用、工具调用或测试
+> 调查方式：只读源码与版本差异，定向跟踪 codemode 内建装配、QuickJS worker、嵌套工具回注、会话投影及 durable 重放；其余输出机制采用文中来源范围，未运行应用、工具调用或测试；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：生成式输出的对象模型、流式协议、文件写入与 diff 机制、代码执行位置、TUI 展示、会话持久化与恢复、模型回流、生命周期与验证体系；明确排除 Chat 上下文装配、Agent 工具调度语义、消息渲染器的普通 Markdown 呈现
+> 调查范围：生成式输出的对象模型、流式协议、文件写入与 diff 机制、代码执行位置、TUI 展示、会话持久化与恢复、模型回流、生命周期与验证体系；明确排除 Chat 上下文装配、Agent 工具调度语义、消息渲染器的普通 Markdown 呈现；p4 终端运行时另见专题
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -60,7 +60,7 @@ start / text_start / text_delta / text_end / thinking_* / toolcall_start / toolc
 
 - 主表面：终端 TUI 单聊视图（消息内嵌）。工具调用/结果以 Box 卡片呈现（tool-execution.ts:66-76），bash 另有带边框组件（components/bash-execution.ts:21-65）。
 - 无消息旁侧栏、无独立标签页/画布/桌面投影。
-- 外部投影：JSON 事件流模式（`--mode json`，print-mode.ts:108-117）、RPC 模式（stdin/stdout JSONL，`modes/rpc/rpc-types.ts`）以及 p2 的 Chord 对象引用（Web/TUI 多投影，`apps/p2/src/hosts/`）。这些是"会话投影"而非"对象投影"。
+- 外部投影：JSON 事件流模式（`--mode json`，print-mode.ts:108-117）、RPC 模式（stdin/stdout JSONL，`modes/rpc/rpc-types.ts`）以及 p2 的 Chord 对象引用（Web/TUI 多投影，`apps/p2/src/hosts/`）。这些接口投影整个会话；独立文件仍以工作区路径寻址。
 - 同一对象的多个同步投影：文件产物只有一个真实来源（磁盘文件）；会话在内存与 JSONL 间为单写者同步，无多实例并发同步。
 
 ## 4. 表现类型、依赖与运行环境
@@ -145,7 +145,15 @@ durable harness 把一次执行拆成“接纳提交”和“按阶段驱动”�
 
 p2 把 worker 持有的会话投影成页面与 TUI 可观察的 Chord 对象引用，Chord 负责跨进程的引用、增量更新与订阅；每个会话一个 worker，崩溃后重启并把失败保留到重试，插件重载时对象与文档仍存活。它形成同一会话的 Web/TUI 多投影；模型工具脚本的 QuickJS 沙箱属于 codemode 链，不能据聊天对象分型概括为全仓无脚本沙箱（`apps/p2/src/hosts/session-workers.ts`、`packages/chord/README.md`、`apps/p2/docs/p2-notes.md`）。
 
-## 14. 关键源码索引
+## 14. p4 的终端对象与执行生命周期
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 将会话的交互式 shell 做成可重开视图的终端对象。会话侧记录终端与其机器、工作目录的关联；Terminals 面板和 Agent 工具通过这条关联接入同一实例。机器提供 kept PTY 时，断开连接只是脱离终端，程序留在机器上；明确关闭终端才结束程序。对象通过终端标识重新附着；这条链对应共享进程投影，模型在消息里输出的普通代码块仍走 Markdown。见 `apps/p4/plugins/terminals/host.ts` 的打开、重连与关闭路径、`packages/env/src/terminal.ts:89-140`。
+
+屏幕输出进入服务端终端状态，并由浏览器视图呈现；Agent 的工具也可以读取屏幕状态。记录中的终端 ID 和实时 PTY 是两类状态：能否恢复输出取决于机器上的终端是否还存活。见 `apps/p4/plugins/terminals/running.ts:147-212`、`apps/p4/plugins/terminals/worker.ts`。机器重启后的进程恢复、历史缓冲上限的实测影响及旧文件编辑工具的新版路径留待专项复核。
+
+## 15. 关键源码索引
 
 - 输出协议与消息类型：`packages/ai/src/types.ts:338-368`（part）、`:523-539`（AssistantMessageEvent）、`:415-430`（AssistantMessage）
 - provider 归一化入口：`packages/ai/src/api/anthropic-messages.ts:590-617`、`openai-responses-shared.ts:462-502`、`pi-messages.ts:211-237`

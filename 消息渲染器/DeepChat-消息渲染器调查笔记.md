@@ -12,6 +12,14 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## 原生事件投影、Markdown 和内联 HTML
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。正文保留旧块协议、兼容标签与性能设置，其余分发入口和测试覆盖尚未逐项复核。
+
+- **消息来源与压缩**：Dim 原生事件先落到桌面投影，再交给结构化消息列表。压缩的开始、成功、失败分别投影成状态行；压缩摘要也走独立提取逻辑。见 `src/main/agent/dim/messageProjection.ts`。
+- **Markdown 及代码展示**：普通 Markdown 仍交给 Markstream 的 NodeRenderer，绑定安全 HTML 策略以及分段渲染／窗口化选项；正文中显式选择 Monaco 的绑定已移除。工作区代码和 trace 等单独的编辑器表面改用 stream-diffs。见 `src/renderer/src/components/markdown/MarkdownRenderer.vue:6-39`、`src/renderer/src/composables/useStreamDiffEditor.ts`。
+- **工具产物**：成功的 HTML 渲染工具结果可由工具块挂载独立视图，和普通 Markdown 的 HTML 策略分开。该卡片按已完成工具结果参与分组，历史 Artifact 仍是独立兼容概念。见 `src/renderer/src/components/message/MessageBlockToolCall.vue:309-321`、`src/renderer/src/components/message/messageActivityGroups.ts`。
+
 ## 结论摘要
 
 DeepChat 的 renderer 以结构化 assistant blocks 为主，Markdown 与历史 Artifact 标记是 block 内的子渲染路径：

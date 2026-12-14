@@ -2,11 +2,11 @@
 
 > 汇总对象：`Jan（https://github.com/janhq/jan）`
 >
-> 汇总更新日期：2026-11-05
+> 汇总更新日期：2026-12-11
 >
-> 依据：14 个类目笔记——Agent工具、Agent角色、Chat、Chat UI、LLM渠道管理、仓库分布、会话与消息管理、外部执行体与应用协作、对话请求与上下文、应用界面基础设施、消息渲染器、独特功能、生成式输出与运行时、检索增强与认知编排；代码快照 `12c59c8b8b0d6831b3f5601799b4e5d3422cf5d9`（分支：`main`）
+> 依据：14 个类目笔记——Agent工具、Agent角色、Chat、Chat UI、LLM渠道管理、仓库分布、会话与消息管理、外部执行体与应用协作、对话请求与上下文、应用界面基础设施、消息渲染器、独特功能、生成式输出与运行时、检索增强与认知编排。调查日期和代码快照分别以各来源笔记为准
 >
-> 汇总方法：阅读各来源笔记并按主题归并；结合旧新源码增量，静态复核扩展安装与执行域、RPC 客户端工具、Cowork 请求与会话、普通 Chat 编辑分支、HTML 预览反馈五条链，保留各自证据边界
+> 汇总方法：按产品工作面归并各专题中有明确入口和行为的能力，保留各自证据边界
 >
 > 汇总范围：覆盖上述 14 类目；`仓库分布`、`应用界面基础设施` 结论单列工程小节；不做跨项目横向比较
 >
@@ -48,10 +48,10 @@ Jan 是本地优先的 AI 桌面客户端：Tauri 桌面 + Web + Android/iOS 多
 - **删除与批量删除**：`deleteThread` 级联清理向量库集合与搜索索引；`deleteAllThreads` 保留收藏与带 project 的线程。[会话与消息管理调查笔记](../会话与消息管理/Jan-会话与消息管理调查笔记.md)
 - **列表、搜索、排序与自动标题**：按 `updated` 降序、Fzf 模糊搜索（懒建索引，排除临时线程）、自动标题按"每 4 条 assistant 消息"节拍触发。【代码确认】[会话与消息管理调查笔记](../会话与消息管理/Jan-会话与消息管理调查笔记.md)
 - **发送队列**：发送时正在流式则入队，`ready` 状态自动发下一条，`error` 或离开线程清队列；`QueuedMessageChip` 显示在输入区顶部，点击可放回编辑。【代码确认】[对话请求与上下文调查笔记](../对话请求与上下文/Jan-对话请求与上下文调查笔记.md)、[Chat UI 调查笔记](<../Chat UI/Jan-ChatUI调查笔记.md>)
-- **现场恢复**：待发送初始消息经 `sessionStorage`（键 `initial-message-<threadId>`）恢复；活跃分支经线程 metadata 的 `activeRootId` 重建；`resume:false` 不恢复未完成回合。【代码确认】[Chat UI 调查笔记](<../Chat UI/Jan-ChatUI调查笔记.md>)
+- **现场恢复**：普通 Chat 从线程元数据和消息树恢复活动分支；当前输入可在同一 WebView 页面会话里刷新恢复。桌面通知覆盖运行收尾及等待工具审批，按前台会话和用户通知设置判断。[Chat UI 调查笔记](<../Chat UI/Jan-ChatUI调查笔记.md>)
 - **缓存一致性**：per-thread 锁串行化同一线程消息写；桌面 create 去重 + modify upsert、SQLite `INSERT OR IGNORE`/`ON CONFLICT DO UPDATE` 双层防重复。【代码确认】[会话与消息管理调查笔记](../会话与消息管理/Jan-会话与消息管理调查笔记.md)
 
-- **Cowork 独立会话**：显示 turns 与模型 UIMessage 历史分别保存到设置后端；`/compact` 只压缩后者，编辑/删除提问同步截断两份历史，不保留兄弟版本，也不回滚已修改文件。子 Agent 结果按 runId 合并，旧版 history 从 turns 迁移。[会话与消息管理调查笔记](../会话与消息管理/Jan-会话与消息管理调查笔记.md)
+- **Chat 与 Cowork 共用线程历史**：Cowork 沿用专用执行状态与页面，迁入模式为 Cowork 的 Thread。标准消息日志承载显示记录与模型历史，侧文件保留其他会话状态。旧会话迁移沿用 id，复制工作区并在最后提交线程头。[会话与消息管理调查笔记](../会话与消息管理/Jan-会话与消息管理调查笔记.md)
 - **Cowork 运行与预算**：不同 session 可并行，同一 session 一次只占一个句柄；100 步、200000 token 均是单次用户请求限额。正常完成续发原 session 队列，错误清队列，停止或预算触限保留；离开路由不自动取消运行。[对话请求与上下文调查笔记](../对话请求与上下文/Jan-对话请求与上下文调查笔记.md)、[Chat UI 调查笔记](<../Chat UI/Jan-ChatUI调查笔记.md>)
 
 ### 生成与创作
@@ -108,14 +108,14 @@ Jan 是本地优先的 AI 桌面客户端：Tauri 桌面 + Web + Android/iOS 多
 `仓库分布` 与 `应用界面基础设施` 两个类目的结论按主题概括如下，不逐条展开：
 
 - **仓库形态与模块量级**：仓库是 Yarn workspaces 管理的多包单体仓库，源码按模块分布如下：
-  - `web-app/src`：约 17.3 万行，前端应用；
-  - `src-tauri`：约 24.4 万行，含插件、utils 与 jan-cli；
+  - `web-app/src`：约 19.4 万行，前端应用；
+  - `src-tauri`：约 27.5 万行，含插件、utils 与 jan-cli；
   - `extensions/*`：6 个独立扩展包，共 15,047 行；
   - `packages/`：extension-api、extension-runtime 与 adk，共 6,661 行；
   - `core`：浏览器宿主，单独发布到 npm。
 
-  全仓共 3,005 个跟踪文件，可识别源码 459,721 行。[仓库分布调查笔记](../仓库分布/Jan-仓库分布调查笔记.md)
-- **语言与运行时分工**：TypeScript 46.3%、Rust 53.2%（主体是并入 `src-tauri/src/core/` 的 Agent 核心与 CLI/TUI，其中 `tui.rs` 单文件约 5.4 万行，服务端代理 proxy.rs 约 3.1 千行）、Swift 0.5%（mlx-server 仅 macOS）、Python 用于 autoqa 与 adk/python 目录；llamacpp 引擎不入库，构建期由 `src-tauri/build-utils/` 预编译并打包进随附 worker。[仓库分布调查笔记](../仓库分布/Jan-仓库分布调查笔记.md)
+  全仓共 3,136 个跟踪文件，可识别源码 525,088 行。[仓库分布调查笔记](../仓库分布/Jan-仓库分布调查笔记.md)
+- **语言与运行时分工**：Rust 占 51.5%，用于 Tauri、原生 Agent、CLI 与插件；TypeScript 占 44.6%，用于前端和扩展；其后的 Python 主要服务 SDK 和自动化测试。llama.cpp 引擎通过构建脚本获取和打包。[仓库分布调查笔记](../仓库分布/Jan-仓库分布调查笔记.md)
 - **文档与测试分布**：文档 217 文件/27,124 行（docs 为 Nextra 文档站）；测试 490 文件/102,904 行（vitest 为主、共置 `__tests__`，含 `e2e/` 的 WebdriverIO 用例，Rust 用内嵌 `tests.rs` 不计入口径）。[仓库分布调查笔记](../仓库分布/Jan-仓库分布调查笔记.md)
 - **跨平台与发布组织**：桌面覆盖 Windows/macOS/Linux，Tauri 提供 iOS/Android 构建入口（`--features mobile`，移动端 SQLite 持久化）；`.github/workflows` 42 个 workflow 覆盖 CI/发布/文档站/npm 发布/autoqa，并有独立的 CLI 构建模板（`template-cli-build-*`）；扁平化打包在 flatpak 目录。[仓库分布调查笔记](../仓库分布/Jan-仓库分布调查笔记.md)
 - **扩展机制与 ServiceHub 契约**：内置包在宿主进程激活，安装及开发来源在 worker 中经 RPC 调用受控 API；两者共享贡献注册与 dispatcher，内部服务权限和运行限额不同。平台服务走 ServiceHub，扩展贡献的服务走 `ServiceKeys` 注册表。仓库内扩展为 6 个包（llamacpp/mlx/assistant/rag/vector-db/download）；线程与消息桥接已并入 core 宿主。[仓库分布调查笔记](../仓库分布/Jan-仓库分布调查笔记.md)、[应用界面基础设施调查笔记](../应用界面基础设施/Jan-应用界面基础设施调查笔记.md)

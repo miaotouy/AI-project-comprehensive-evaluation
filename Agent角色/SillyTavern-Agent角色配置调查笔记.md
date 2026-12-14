@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：只读核对 TavernCardValidator、character-card-parser、characters 端点；未修改被调查仓库源码
 >
@@ -202,8 +202,8 @@ SillyTavern 提供内置 Default Character 作为测试（文件名 `default_cha
 | --- | --- |
 | PNG 角色卡 | 直接拖入或通过 Import 按钮 |
 | JSON 角色卡 | 同上 |
-| CharX 包 | `CharXParser` 处理，资产持久化到 `characters/{name}/` |
-| BYAF | `ByafParser` 处理 |
+| CharX 包 | 解析主卡并按角色目录保存辅助资产；目录名不合法时跳过辅助资产（`src/charx.js:309-321`） |
+| BYAF | 解析角色和图片；角色名清理后非空时才保存备用图标（`src/endpoints/characters.js:855-865`） |
 | AIO Hub YAML/JSON 预设 | 需手工转换（`presetMessages` → `data.description/mes_example`，世界书 → `character_book`） |
 | V1 旧格式 | 自动映射，通过 `character-card-parser.js` 升级到 V2 |
 

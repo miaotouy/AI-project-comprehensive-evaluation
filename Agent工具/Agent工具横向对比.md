@@ -18,29 +18,29 @@
 | --- | --- | --- | --- | --- |
 | AIO Hub | [AIO-Hub-Agent工具调查笔记.md](AIO-Hub-Agent工具调查笔记.md) | 110 | `dev` | `b2b73fc555337cfbc44fc6ff5c165da653f93de1` |
 | AstrBot | [AstrBot-Agent工具调查笔记.md](AstrBot-Agent工具调查笔记.md) | 92 | `master` | `85a038657f539b358ca9174d80ce910ae88a316d` |
-| Chatbox | [Chatbox-Agent工具调查笔记.md](Chatbox-Agent工具调查笔记.md) | 519 | `main` | `d17455c5ca8fd3ff44385c6d4d2118599e4c970f` |
-| Cherry Studio | [Cherry-Studio-Agent工具调查笔记.md](Cherry-Studio-Agent工具调查笔记.md) | 382 | `main` | `e2fd716e569c73c1baa4ac226b6b0607792cdb9d` |
-| DeepChat | [DeepChat-Agent工具调查笔记.md](DeepChat-Agent工具调查笔记.md) | 186 | `dev` | `3db91f876ad903b17215da94cd1a4a6398823dad` |
+| Chatbox | [Chatbox-Agent工具调查笔记.md](Chatbox-Agent工具调查笔记.md) | 549 | `main` | `f88d14be8a72c2b93b2dfcf96b281c7e3e691f2a` |
+| Cherry Studio | [Cherry-Studio-Agent工具调查笔记.md](Cherry-Studio-Agent工具调查笔记.md) | 54 | `main` | `798ddb1f0fcfb852afacf025b6c4af0adb44e3b3` |
+| DeepChat | [DeepChat-Agent工具调查笔记.md](DeepChat-Agent工具调查笔记.md) | 215 | `dev` | `3db91f876ad903b17215da94cd1a4a6398823dad` |
 | DeepSeek Harness | [DeepSeek-Harness-Agent工具调查笔记.md](DeepSeek-Harness-Agent工具调查笔记.md) | 242 | `master` | `8bd073392eef6f54e921a093b95076248eb08cbb` |
-| Dify | [Dify-Agent工具调查笔记.md](Dify-Agent工具调查笔记.md) | 103 | `main` | `e568478f8f2b95efc189b698c2f4386a7dbe1c3e` |
-| Hermes Agent | [Hermes-Agent-Agent工具调查笔记.md](Hermes-Agent-Agent工具调查笔记.md) | 262 | `main` | `71736c9f32597bbca9d89cede5aa136e55946b2f` |
+| Dify | [Dify-Agent工具调查笔记.md](Dify-Agent工具调查笔记.md) | 73 | `main` | `156d880f1406b5d66e5db44e41686bab15a3d9b4` |
+| Hermes Agent | [Hermes-Agent-Agent工具调查笔记.md](Hermes-Agent-Agent工具调查笔记.md) | 55 | `main` | `46f3e49067d81a3f868177cdbefe7e92fb6f2574` |
 | Jan | [Jan-Agent工具调查笔记.md](Jan-Agent工具调查笔记.md) | 202 | `main` | `12c59c8b8b0d6831b3f5601799b4e5d3422cf5d9` |
-| LobeHub | [LobeHub-Agent工具调查笔记.md](LobeHub-Agent工具调查笔记.md) | 557 | `canary` | `67aaf17da1f43f0b5c851794b796a92d3258b86b` |
+| LobeHub | [LobeHub-Agent工具调查笔记.md](LobeHub-Agent工具调查笔记.md) | 709 | `canary` | `512b68c92ff22836e3006eef583dbaffae6a1a02` |
 | Manifold Desktop | [Manifold-Desktop-Agent工具调查笔记.md](Manifold-Desktop-Agent工具调查笔记.md) | 75 | `main` | `3d7448fb2e6053056da6d6c126e08f90b94cda4f` |
 | NextChat | [NextChat-Agent工具调查笔记.md](NextChat-Agent工具调查笔记.md) | 180 | `main` | `1d3dc331512929a4b1d3e82354e72acce33b5c7a` |
-| Open WebUI | [Open-WebUI-Agent工具调查笔记.md](Open-WebUI-Agent工具调查笔记.md) | 198 | `main` | `c38885a1a737da4968f157092f304f3b5481d0bf` |
-| OpenCode | [OpenCode-Agent工具调查笔记.md](OpenCode-Agent工具调查笔记.md) | 144 | `dev` | `7864a941527ad54e415d5875c98e038c5fc25697` |
-| Pi | [Pi-Agent工具调查笔记.md](Pi-Agent工具调查笔记.md) | 146 | `main` | `ff33ef42c4bd762cecd6958e3aabbc8e684ceb05` |
-| Risuai | [Risuai-Agent工具调查笔记.md](Risuai-Agent工具调查笔记.md) | 195 | `main` | `39f1ac1472d0ef6907ee933c4cf25182ee2aec9f` |
-| SillyTavern | [SillyTavern-Agent工具调查笔记.md](SillyTavern-Agent工具调查笔记.md) | 387 | `release` | `06bde939fb1e9c4c8d8641d810f0a916b5bce127` |
-| VCPChat | [VCPChat-Agent工具调查笔记.md](VCPChat-Agent工具调查笔记.md) | 317 | `main` | `ce9882266782ffdd7b958bbf79d8db70480047c0` |
+| Open WebUI | [Open-WebUI-Agent工具调查笔记.md](Open-WebUI-Agent工具调查笔记.md) | 85 | `main` | `f8e9e6cef585b4bb83029d717ac4bef47ddb2a28` |
+| OpenCode | [OpenCode-Agent工具调查笔记.md](OpenCode-Agent工具调查笔记.md) | 48 | `dev` | `5e182e053d58bbaf020ec73af63bce84acbf90c0` |
+| Pi | [Pi-Agent工具调查笔记.md](Pi-Agent工具调查笔记.md) | 155 | `main` | `ff33ef42c4bd762cecd6958e3aabbc8e684ceb05` |
+| Risuai | [Risuai-Agent工具调查笔记.md](Risuai-Agent工具调查笔记.md) | 198 | `main` | `39f1ac1472d0ef6907ee933c4cf25182ee2aec9f` |
+| SillyTavern | [SillyTavern-Agent工具调查笔记.md](SillyTavern-Agent工具调查笔记.md) | 410 | `release` | `82b64a45c34facbc98ff4b9f33c067d3ccab6a17` |
+| VCPChat | [VCPChat-Agent工具调查笔记.md](VCPChat-Agent工具调查笔记.md) | 336 | `main` | `ce9882266782ffdd7b958bbf79d8db70480047c0` |
 | VCPMobile | [VCPMobile-Agent工具调查笔记.md](VCPMobile-Agent工具调查笔记.md) | 73 | `main` | `5fa2eb09e4f4dfab299cbb609a8b904b3485b5a5` |
-| VCPToolBox | [VCPToolBox-Agent工具调查笔记.md](VCPToolBox-Agent工具调查笔记.md) | 471 | `main` | `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf` |
+| VCPToolBox | [VCPToolBox-Agent工具调查笔记.md](VCPToolBox-Agent工具调查笔记.md) | 524 | `main` | `9ccb58e2ba4b47498a0a2124751218e0b06fe812` |
 | OpenClaw | [OpenClaw-Agent工具调查笔记.md](OpenClaw-Agent工具调查笔记.md) | 117 | `main` | `55a554e78a83af031760ef247e26d5be9e24329d` |
 | RikkaHub | [RikkaHub-Agent工具调查笔记.md](RikkaHub-Agent工具调查笔记.md) | 334 | `master` | `903e058b9361bff71d0b79f4ef2d8ac23d6597e6` |
-| Codex | [Codex-Agent工具调查笔记.md](Codex-Agent工具调查笔记.md) | 428 | `main` | `021fccb046508938c4754982efccfb51d6e8356e` |
+| Codex | [Codex-Agent工具调查笔记.md](Codex-Agent工具调查笔记.md) | 428 | `main` | `a68d0012f437afaee6e69b76f502a746cb943a36` |
 | OpenOcta | [OpenOcta-Agent工具调查笔记.md](OpenOcta-Agent工具调查笔记.md) | 265 | `main` | `0c7dac2284211facdfc813166fe648d093153bb6` |
-| Octopus-SI-OS | [Octopus-SI-OS-Agent工具调查笔记.md](Octopus-SI-OS-Agent工具调查笔记.md) | 81 | `main` | `e21d88b6ae536da3f701c9debe73f15807b3fdd6` |
+| Octopus-SI-OS | [Octopus-SI-OS-Agent工具调查笔记.md](Octopus-SI-OS-Agent工具调查笔记.md) | 88 | `main` | `6bcd0e4566b5130486e1be81be248f0ff5eed0be` |
 
 ## 调查方法与比较框架
 
@@ -93,25 +93,25 @@
 | AIO Hub | 后台目录按保存态角色筛选；子 Agent 拥有独立子会话 | 共享 Bun 后台、宿主端口、插件或远端 VCP 节点 | 工具/方法策略、人工、自动、全部通过及可选模型仲裁 | 目录可见性、任务审批、文件/进程领域权限分层；宿主进程继承系统账户权限 |
 | AstrBot | 来源化角色选择、插件准入与内置能力追加 | Python 服务、MCP 与 Local/远端计算环境 | 当前目录与激活状态检查；执行器及计算机后端落实调用者权限 | Local 受限执行要求 OS 隔离；通用逐次人工审批在已查路径中未找到 |
 | Chatbox | renderer 装配工具，core 提供 MCP 准备与领域执行 | 主进程/MCP 子进程/沙箱；移动 Work Mode 经 Capacitor | 高风险命令与越界写入需批准 | Windows 无 OS 级隔离；MCP 名称碰撞显式失败，知识库与文件工具独立命名 |
-| Cherry Studio | MCP server tools + Claude Code 声明式注册表 | Electron 主进程 / MCP 子进程 / SDK 原生二进制 | `default` 模式下 Bash 与写入需批准 | `acceptEdits` 白名单只看首词，`mkdir x; curl…\|sh` 可绕过 |
+| Cherry Studio | Assistant 走 AI SDK 工具注册表；Agent 接入内建 MCP 与各 harness 自带工具 | Electron 主进程协调；Claude Code、Pi Durable 与本机 Agent 分别执行 | 共享命令策略可拒绝或转人工；沙箱能力按运行时和平台选取 | 普通会话落库预算与模型回合预算分别处理 |
 | DeepChat | 带 fingerprint 的 session tool profile（MCP + Agent 工具） | Electron 主进程内 ToolService；MCP server | `default` 经 broker/命令风险审批；可切 `auto_approve`/`full_access` | `full_access` 可放行模型来源调用；各 MCP transport 隔离未运行确认 |
 | DeepSeek Harness | scope 分层注册的 `ToolDefinition`（schema + 强制 output 契约） | 宿主进程内 agent-loop 调度器（exclusive 屏障/parallel 滚动池默认 10）；shell/terminal 经子进程 | 默认自动执行；策略瀑布命中 ask 才经 approval seam 询问，唯一放行结果 `allowed-once`，拒绝/无审批服务即拒绝 | Code Mode `run_code` 保留传输，直接调用在策略管线（pre-execute/审批/guard）之前被终结；ACP answerer 与 MCP 桥未运行核验 |
-| Hermes Agent | `tools/` 导入注册 + 插件/MCP/Skill 汇入同一 registry，全量注入 | Python 主进程；`execute_code` 沙箱子进程；批次按单调用/并发/分段三路执行 | 危险命令需批准（fail-closed），yolo 可跳过 | `execute_code` 沙箱 RPC 旁路直接调 `handle_function_call`，绕过编排层审批链（只受 allow-list 限制） |
+| Hermes Agent | 内建工具、插件、MCP 与托管 Connector；可按会话延迟暴露 | Python 回合持有执行；终端、MCP 与脚本按各自后端运行 | 延迟调用桥按会话目录和参数约束分发，兼容模型直接使用真实工具名 | 分发复用工具审批；隔离依配置的执行后端 |
 | Jan | Web 搜索、RAG 与按路由筛选的 MCP 工具 | AI SDK 循环；MCP 在 Rust/Tauri 侧 | thread/server/global/allow-all 四级；未批准时等待 UI | `Jan Browser MCP` 被工具开关 UI 隐藏，实际模型可达性尚未运行确认 |
-| LobeHub | agent mode 的 builtin + connector + MCP | server runtime / cloud gateway / 用户设备 / 本地 MCP | **多数内建工具零声明即自动执行** | MCP HTTP client 无 SSRF 过滤，token 随请求头外泄 |
+| LobeHub | 内建工具、Connector 与按会话启用的 MCP | server runtime、cloud gateway、用户设备或 MCP 对端 | 内建工具有自动执行路径；第三方运行时的 MCP 桥仅供可自动执行工具 | 用户自定义 MCP 由用户启用或当轮引入 |
 | Manifold Desktop | 全部已连接 MCP 工具 | 当前只展示调用；`CallTool()` 无运行时调用点 | 不适用：执行回环未接通 | 文档声称有多轮执行，但当前实现止于展示 tool call |
 | NextChat | 当前 Mask 的 OpenAPI 与全局 MCP 文本目录 | 浏览器 HTTP；Next.js 服务端 stdio 子进程 | 部署访问码门禁，无逐次审批 | 子进程仅 SDK 默认环境加 server 配置；递归工具调用无统一步数上限 |
-| Open WebUI | 条件工具与授权候选，支持延迟 schema | 服务端、浏览器、Jupyter、远端服务 | 完整访问或逐次询问；持久决议及认领采用事务 | MCP 客户端默认不校 TLS；多执行域隔离取决于部署 |
-| OpenCode | Tool 服务按权限快照出的当轮工具（内建插件、插件 `add/update` 注册、MCP 命名空间）；Code Mode 另给受限解释器目录 | 服务端进程；shell 为普通子进程；MCP stdio 子进程；Code Mode 受限解释器 | 权限 `ask` 需人工批准，`*:allow` 时自动执行 | `ask` 审批无超时兜底，UI 不响应则永久挂起；shell 无沙箱 |
-| Pi | 基础工具与扩展；含 MCP/脚本/工具搜索 | 本地进程、MCP 对端、QuickJS worker | 扩展钩子拦截，无常驻分级审批策略 | MCP 执行复验目录；脚本只收输出，本地基础工具仍按用户权限 |
+| Open WebUI | 条件工具与授权候选；延迟目录支持多种排序后端 | 服务端、浏览器、Jupyter、远端服务；Python 工作区工具可选 Monty | Full access、Ask、Auto；批量分派逐项判断 | 决议与认领持久化；部署决定各执行域的隔离 |
+| OpenCode | 服务端按会话策略装配内建、插件与 MCP 工具；Code Mode 另有目录 | TypeScript Core 持有调用与结算；完整 Code Mode 可在服务端提交脚本 job | 直接调用与脚本工具均由服务端核验权限 | 脚本 job 满足快照和调用条件时可尝试重接；REPL 状态另存 |
+| Pi | CLI 基础工具与扩展；p4 工作区 MCP 服务 | CLI 本机进程及 QuickJS；p4 服务端维护 MCP 连接，worker 通过 Code Mode 调用 | CLI 由扩展钩子拦截；p4 按会话可取得的工作区实例装配 | CLI 本机工具受用户权限约束；p4 的服务归属与会话可用性在工作区范围判定 |
 | Risuai | 每请求全量注入全部已激活 MCP 工具（模块声明的远程 MCP、内置 `internal` 客户端、插件 `registerMCP`、Responses 内置搜索） | 前端 JS 上下文；远程 MCP 桌面经 Tauri Rust 侧 fetch、stdio 为 Tauri 子进程、插件工具在 iframe 沙箱 | 仅 `internal:risuai` 的 13 个写/删工具执行端询问；其余无审批 | 全量注入零过滤 + 除极少数 `internal:risuai` 工具外无任何审批；远程 MCP 无 SSRF 过滤、递归无迭代上限 |
 | SillyTavern | 扩展注册并适配到 provider 的 function tools | 浏览器前端 extension action | 未发现逐次审批 | 扩展 action 与宿主同权，安装即授权 |
-| VCPChat | 上游 `tool_calls` / VCP 文本块 / 自带节点工具 | **自带 `VCPDistributedServer` 子进程**、远端 ToolBox | 审批终端，规则可配得任意宽 | 自带节点在本机执行 `PowerShellExecutor` 等高危插件 |
+| VCPChat | 上游原生调用、VCP 文本块与自带节点工具 | 单聊可声明托管 `vcptools`，执行归 VCP 服务；自带节点可在本机执行分派 | 审批终端与规则控制各自适用的调用 | 客户端接收调用分片与结果，服务端托管和本地节点执行分开 |
 | VCPMobile | 用户显式启用后向主服务注册的 14 项设备工具（4 项一次性 + 10 项流式），启用集合为白名单；本地聊天不注入该目录 | Tauri/Rust 进程与 Android 插件桥，由远端主服务的 `execute_tool` 调度 | 启用是前置授权；执行时仅复核已启用和名称存在，无逐次本机审批 | 持节点 WebSocket Key 的远端请求可调度已启用设备能力；服务端审批语义不在本仓库范围 |
-| VCPToolBox | 插件 manifest 描述 + 上下文占位符 | Node/Python/native 子进程、分布式节点 | 命中规则才审批，超时拒绝 | 审批响应无身份校验，任何持全局 Key 的连接可批准任意请求 |
+| VCPToolBox | 插件清单和上下文占位符；文本块与托管原生工具归入同一链 | 服务端插件进程或分布式节点 | JEV 审查可转人工审批 | 达到工具回合上限时以 `tool-limit` 收束 |
 | OpenClaw | 按运行上下文装配、再经多层策略过滤的一次性工具目录（核心编码/OpenClaw 控制/渠道/插件/MCP，可选 Tool Search） | 主机或 sandbox workspace；Gateway/消息/渠道经本地 Gateway 适配；MCP 走 stdio/SSE/HTTP transport；节点/浏览器/计算机类需客户端能力 | 命中 `requireApproval` 才询问（允许一次/始终允许/拒绝/超时）；未命中自动执行，逐工具默认审批面未逐项核验 | 沙箱/workspace 边界非 OS 级隔离（取决于运行配置与沙箱实现，静态主链确认）；审批 UI、超时实际表现与真实 MCP 连接未运行验证 |
 | RikkaHub | 每轮现算的七来源工具集（记忆、搜索、本地、会话、工作区、Skill、MCP）；按模型 TOOL 能力把原生 tools 字段写入请求 | Android 应用进程内：本地计算直接执行、系统集成经 Android API、工作区经 PRoot 沙箱执行 | 工具自带审批判定，默认仅工作区 shell、`ask_user` 与日历创建需审批，可写安全区外写/编辑强制审批 | 审批由编排层判定，执行端鉴权由各工具自行承担；工作区 shell 默认需审批但可被配置覆盖；非法 MCP 服务名让整次生成失败 |
-| Codex | 每个 step 重建的目录，按暴露级别分层：直接可见、仅工具搜索可发现、仅 Code Mode 可用、隐藏；托管搜索与 MCP 搜索按 step 仲裁择一；MCP 与应用工具按命名空间与模型能力裁剪 | 会话绑定的执行环境（本地或远端）；命令走子进程；MCP 按服务器配置在指定执行环境启动 | 未确认默认档位（审批策略有 UnlessTrusted、OnRequest、Granular、Never 四档）；Granular 再分五类；无注解的 MCP 工具默认按可能有害处理 | 托管工具（web 搜索、图像生成）不进注册表、由模型提供方执行，不受本地审批与沙箱约束 |
+| Codex | 每步重建分层目录；工具搜索首次查询才构建索引，网页搜索按渠道与模型能力选择 | 命令走绑定的本地或远端执行环境；MCP 服务按配置启动 | 审批政策与沙箱独立；MCP 注解参与判断 | 托管工具由模型提供方执行，适用服务端边界 |
 | OpenOcta | toolsearch 中间件按需暴露的工具；候选来自 DeepAgent 内置、`gateway_config`、browser、MCP、`local_agent`、蜂群与知识库检索，联网工具编译期关闭 | Gateway 宿主进程（shell 为当前用户 cmd/sh 子进程）；MCP 服务器进程；外部 CLI Agent 进程 | 否；审批队列需显式开启，且只覆盖 `execute` | 无 OS 沙箱且 `execute` 在进程当前目录运行；命令策略只落实 deny，allow 与 ask 未接入执行路径；`local_agent` 与 MCP 不经审批 |
 
 ## 项目实现概览
@@ -214,7 +214,7 @@ RikkaHub 的工具体系由 `ai` 模块定义协议、`app` 模块组装工具�
 
 ### Codex
 
-Codex 每步重建分层目录，工具并行按声明取读写锁，结果按调用顺序回注；未找到固定循环轮数。审批与沙箱分别裁决，普通 MCP 可由策略、注解或会话记忆提前放行，需要新决定才进入 hook，严格复核跳过这些捷径。子 Agent 继承发起回合的权限上界；V1 等待目标终态并显式关闭，V2 等待调用者输入活动，中断保留身份、空闲卸载释放 runtime，执行容量与身份持久化分别管理。搜索所有者按提供方仲裁，同提供方可共享预留，仲裁本身没有串行化同源搜索（[来源](<Codex-Agent工具调查笔记.md>)）。
+Codex 每步重建分层目录，工具并行按声明取读写锁，结果按调用顺序回注；未找到固定循环轮数。审批与沙箱分别裁决，普通 MCP 可由策略、注解或会话记忆提前放行，需要新决定才进入 hook，严格复核跳过这些捷径。子 Agent 继承发起回合的权限上界；V1 等待目标终态并显式关闭，V2 等待调用者输入活动，中断保留身份、空闲卸载释放 runtime，执行容量与身份持久化分别管理。工具检索按需构建索引；网页搜索按渠道、模型能力与配置选择路径（[来源](<Codex-Agent工具调查笔记.md>)）。
 
 ### OpenOcta
 
@@ -264,8 +264,8 @@ OpenOcta 把工具循环交给 Eino ADK 的 DeepAgent 与 Runner，自身负责�
 | AIO Hub | 自研后台工具运行时；VCP 文本与 OpenAI Chat/Responses、Anthropic、Gemini 原生表示 | 目录、参数校验、审批、执行与本地循环由应用掌握；上游托管另行分工 |
 | AstrBot | 自研 `ToolSet`/runner，Provider adapter 导出三类原生 schema | 目录、协议转换、串行执行和结果回填均由 Python 应用掌握 |
 | Chatbox | Vercel AI SDK v6 `ToolSet`，MCP 使用 `@ai-sdk/mcp` | SDK 吸收 Provider tool-call 差异；审批和具体执行仍由应用工具实现承担 |
-| Cherry Studio | 普通聊天使用 AI SDK `ToolRegistry`；Claude Code Agent 使用 `@anthropic-ai/claude-agent-sdk` | 前一条路径由应用执行 MCP；后一路径的 Bash/Read/Write 由 SDK 原生二进制执行，应用只能拦截 |
-| DeepChat | AI SDK Provider runtime + 自研 `DeepChatLoopEngine`/ToolService | SDK 处理原生流，应用统一 legacy 解析、权限、执行与多轮边界 |
+| Cherry Studio | 普通 Assistant 用 AI SDK；桌面另注册 Claude Code、Pi Durable 与本地 Agent | 宿主与各运行时按工具类型分工；接入共享命令策略的审批可在规则变更后重评 |
+| DeepChat | 内置 Agent 的执行循环进入 Rust Dim 宿主，ACP 保留独立适配 | 产品工具仍由桌面注册与执行，执行前按会话身份复核绑定 |
 | DeepSeek Harness | 自研 ToolRuntime（Cordis 插件框架）+ llm seam 原生 tool-call 块 | 发现、审批、执行与落盘均由宿主进程掌握；无第三方 agent SDK，LLM adapter 只做词表映射 |
 | Hermes Agent | 自研注册表 + 自研 transport adapter（OpenAI 兼容、Anthropic、Bedrock、Codex Responses） | 发现、审批、执行与 RPC 回调全在 Python 主进程，无第三方 agent SDK；沙箱自身提供工具旁路 |
 | Jan | Vercel AI SDK `streamText` + Tauri MCP bridge | SDK 驱动工具循环；MCP 调用越过 JS/Rust 边界到本地进程 |
@@ -320,7 +320,7 @@ AIO 将文本语法接口与本轮工具投递计划分开：前者继续承担 
 
 | 项目 | 步数/迭代上限 | 并发 | 工具超时 | 取消语义 |
 | --- | --- | --- | --- | --- |
-| Dify | 传统 Agent 默认/最高 10/99 次 | 原生 tool call 逐个串行执行 | 具体工具超时依执行域；未统一确认 | 停止请求和 deferred `ask_human` 路径分别处理；外部执行实际中断未运行验证 |
+| Dify | 传统 Agent 有循环限额；Agent v2 可按工具设置单次运行调用额度 | 参数校验通过后扣减工具额度 | 超时依执行域 | 工作流与外部执行的取消路径分别处理 |
 | AIO Hub | 默认 20，可配置 | 同轮可配串/并行，默认串行 | 普通方法默认 30 秒，可由领域覆盖 | 人工审批默认无限等待，可启用超时拒绝；后台持有任务，重启结算遗留非终态，窗口重连通过游标补读 |
 | AstrBot | 普通、cron 与后台唤醒共用流水线步数配置，默认 128 | 同轮串行；后台任务独立运行 | 工具级超时；后台 3600s | abort 信号与执行结果竞争，用户停止可中断 |
 | Chatbox | `maxSteps` 恒为 `MAX_SAFE_INTEGER`，实际限制是应用层 25 次调用确认阈值（可经 `pauseOnToolCallLimit` 设置按会话或全局关闭，`1db662a9`） | — | `user_exec` 120s | — |
@@ -362,7 +362,7 @@ AIO 将文本语法接口与本轮工具投递计划分开：前者继续承担 
 | LobeHub | **未声明即 `never`（自动执行）** | API 级覆盖 manifest 级 | auto-run 模式，`always` 不可绕过 | connector 权限 DB 异常 → **fail-open**（已核实 scoped 到同用户/workspace，风险有缓解） |
 | Manifold Desktop | 不适用：没有执行回环 | 无 | 无 | tool call 只展示后结束 |
 | NextChat | 自动执行 | 无统一粒度 | 无 | 解析/未知工具异常可能直接中断当前链 |
-| Open WebUI | 可选完整访问或逐次询问 | 持久聊天按消息 output 的调用状态保存决议；人工提问只收集答案 | 会话与用户默认审批模式 | 决议及执行认领在事务内结算；重复/已结算返回冲突，临时聊天回调须严格 true 才批准 |
+| Open WebUI | Full access、Ask、Auto | 持久聊天按消息 output 的调用状态保存决议；人工提问只收集答案 | 会话与用户默认审批模式 | 决议及执行认领在事务内结算；重复/已结算返回冲突，临时聊天回调须严格 true 才批准 |
 | OpenCode | `Permission.Ruleset` 三档 allow/ask/deny，按 action/resource 顺序求值，通配或具体工具名 | 工具名 + pattern（`{pattern: action}`），多层规则 merge 合并 | 会话权限列 + Agent 权限规则 + 工具自身策略共同决定；`Unattended` 规则可跳过等待 | `ask` 无超时 → **永久挂起**；shell 另有命令级扫描用于风险判定 |
 | Pi | 默认自动执行（无审批层） | 无策略粒度；`beforeToolCall` 钩子可整体 block | 无 | 钩子缺失或异常时直接放行 |
 | Risuai | 模型工具多自动；internal 写/删工具询问 | 插件宿主 API 另分数据库写与 Provider 权限 | 会话及持久授权按脚本哈希/权限缓存 | 拒绝不执行回调；网络宿主桥只查域名黑名单，不走同一权限请求 |

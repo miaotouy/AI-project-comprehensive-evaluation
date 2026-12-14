@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-09-16
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：直接阅读源码（`index.html` 工作台结构与消息模板、`public/script.js` 的发送/停止/swipe/编辑事件绑定、`keyboard.js`/`a11y.js`、`action-loader.js`、`swipe-picker.js`、`welcome-screen.js`），并以 grep 核对触摸手势与 ARIA 覆盖范围
 >
@@ -52,14 +52,14 @@ SillyTavern 的聊天 UI 是"可变数组 + DOM 操作 + 扩展事件"的组合�
 - **搜索**：弹窗内的搜索框带防抖，输入后触发服务端搜索（`public/script.js:8502-8510`，检索语义见会话与消息管理笔记 5）；欢迎屏本身没有搜索框。
 - **新建聊天**：选择新建聊天后先弹出确认框，其中可勾选同时删除当前聊天，确认后由 `doNewChat` 执行（`public/script.js:10558-10587`，数据语义见会话与消息管理笔记 3）。
 - **重命名/删除**：历史聊天弹窗里每行都带重命名、导出和删除按钮，删除前弹出确认框，操作期间用 loader 提示进度（模板 `#past_chat_template`，`public/script.js:11217-11266`）。
-- **现场恢复**：聊天加载完成后自动把焦点移回输入框；草稿恢复见 3；没有角色时创建的临时聊天存放在 sessionStorage，切换会话时按需恢复。滚动位置、首屏 100 条等渲染层恢复在消息渲染器笔记（`public/script.js:1684, 1693, 7612-7618`；`public/scripts/chats.js:1857-1879`）。
+- **现场恢复**：聊天加载完成后自动把焦点移回输入框；草稿恢复见 3；没有角色时创建的临时聊天存放在 sessionStorage，切换会话时按需恢复。滚动位置、首屏 100 条等渲染层恢复在消息渲染器笔记（`public/script.js:1684, 1693, 7612-7618`；`public/scripts/chats.js:1859-1881`）。
 - **checkpoint/branch 导航**：消息旁的旗标是 checkpoint 入口，点击打开已有 checkpoint，按住 Shift 点击则再建一个；另有建 checkpoint 与建分支两个按钮，回主线用 `/checkpoint-exit`，`/checkpoint-list` 列出全部 checkpoint 消息。界面没有树状导航（`public/scripts/bookmarks.js:312-326, 685-692, 722-734`）。
 
 ## 3. Composer、草稿、附件与快捷输入
 
 - **Composer**：底部输入区由文本输入框、发送按钮、停止按钮和 STScript 的三个执行控制按钮（继续、暂停、停止）组成（`public/index.html:8071-8109`）。发送按钮通过互斥锁串行触发发送，同一时刻只允许一次发送流程（`public/script.js:11099-11102`）。
 - **草稿**：草稿按用户句柄存进 localStorage，所有会话共用一份，键名为 `${handle}_userInput`；输入时防抖写入，启动或恢复聊天时回填。因此切换聊天不会更换草稿内容（`public/scripts/RossAscends-mods.js:450, 452-462, 464-469, 888-890, 906`）。
-- **附件入口**：附件可以从文件选择器、剪贴板粘贴和拖入三个入口进来，三者都汇到同一个附件处理函数做合并与去重；拖放时的悬停效果由样式类控制。Data Bank 弹窗内的拖入会先弹出目标作用域选择器（`public/scripts/chats.js:1510, 2381-2419`；`public/scripts/dragdrop.js:75-102`，数据语义见会话与消息管理笔记 8）。
+- **附件入口**：附件可以从文件选择器、剪贴板粘贴和拖入三个入口进来，三者都汇到同一个附件处理函数做合并与去重；拖放时的悬停效果由样式类控制。Data Bank 弹窗内的拖入会先弹出目标作用域选择器（`public/scripts/chats.js:1512, 2383-2421`；`public/scripts/dragdrop.js:75-102`，数据语义见会话与消息管理笔记 8）。
 - **快捷输入**：输入以 `/` 开头时，整条消息交给 slash command 处理（见对话请求与上下文笔记 1）；Quick Reply 扩展把快捷按钮渲染进输入区，并注册 `makeFirst` 自动化钩子（`extensions/quick-reply/index.js:282, 292`）。
 
 ## 4. 发送前配置
@@ -110,7 +110,7 @@ SillyTavern 的聊天 UI 是"可变数组 + DOM 操作 + 扩展事件"的组合�
 | 草稿文本 | localStorage（按用户句柄，`RossAscends-mods.js:450`） | 跨会话、跨刷新 |
 | 置顶聊天 | accountStorage（`welcome-screen.js:101-138`） | 跨会话 |
 | 最近聊天显示设置（数量/折叠） | accountStorage（`welcome-screen.js:729-735` 附近） | 跨会话 |
-| 无角色临时聊天 | sessionStorage（`chats.js:1857-1879`） | 跨导航，不跨刷新 |
+| 无角色临时聊天 | sessionStorage（`public/scripts/chats.js:1859-1881`） | 跨导航，不跨刷新 |
 | itemized prompts / token 缓存 | IndexedDB（`itemized-prompts.js:15`） | 随聊天删除 |
 | 生成锁/编辑锁 | 模块级 `is_send_press`/`swipeState`/`this_edit_mes_id` + body `data-generating`/`data-swiping` | 刷新即失 |
 | 活跃会话指针 | 角色 `chat` 字段 / 群组 `chat_id`（服务端 JSON） | 持久 |

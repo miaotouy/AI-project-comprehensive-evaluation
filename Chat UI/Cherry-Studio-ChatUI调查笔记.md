@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/CherryHQ/cherry-studio`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`e2fd716e569c73c1baa4ac226b6b0607792cdb9d`（分支：`main`）
+> 代码快照：`798ddb1f0fcfb852afacf025b6c4af0adb44e3b3`（分支：`main`）
 >
-> 调查方式：直接阅读源码（React 组件、适配器与 hook、IPC 命令绑定、主进程桌面服务），界面视觉与键盘行为以"未运行验证"标注
+> 调查方式：基于旧至新快照的变更定向复核，重点核对会话自定义分组、排序与移动、模型现场恢复、消息轨键盘导航；界面视觉和操作效果待运行验证
 >
 > 调查范围：工作台结构、会话导航、Composer 与草稿、发送前配置、生成反馈、消息操作、分支树图导航、搜索、键盘与无障碍、桌面集成；会话数据语义与请求执行分别进入会话与消息管理、对话请求与上下文类目
 >
@@ -14,10 +14,10 @@
 
 ## 结论摘要
 
-- **Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"框架**：共用类型契约而非组件树，两个适配器各自注入可选能力对象，下游组件按存在性判断渲染；入口差异由 `useMessageLeafCapabilities`/`normalInteractionsEnabled` 表达（组件装配见 1.1）。
+- **Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"框架**：两个独立组件树遵循同一类型契约，适配器分别注入可选能力，下游组件按存在性判断渲染；入口差异由 `useMessageLeafCapabilities`/`normalInteractionsEnabled` 表达（组件装配见 1.1）。
 - **会话单位 Topic 是导航单位**：侧栏列表 + 右侧分支面板（React Flow 树图）+ 消息列表 `< i/N >` 兄弟导航三套入口并存；分支面板看到的是"DB 树 + live overlay"合并结果。
-- **搜索是双轨的**：会话内搜索（`MessageListSearch` + `FindBar`）是"已加载数据粗匹配 + 已挂载 DOM 精确 Range + CSS Custom Highlight 高亮"的混合实现，支持虚拟化窗口外的消息定位；跨会话全局搜索（`GlobalSearchPopup`，`app.search` 命令）走主进程 FTS（数据侧见会话与消息管理笔记 5）。
-- **多模型并行**通过 Composer 的"提及模型"多选触发：选中 N 个模型 → 主进程并行 N 个 execution，读侧按兄弟组横向/网格展示（执行语义见对话请求与上下文笔记 8）。
+- **两种搜索入口**：会话内先匹配已加载消息，再在 DOM 中高亮，虚拟列表可滚到数据侧已命中的消息。全局搜索走主进程全文索引，可跨会话定位。入口与高亮机制见第 2.3 节。
+- **多模型并行**通过 Composer 的"提及模型"多选触发：选中 N 个模型 → 主进程并行 N 个 execution，读侧按兄弟组横向/网格展示（执行语义见对话请求与上下文笔记）。
 - **通知与会话状态联动**：持久化会话完成及工具待审批会触发通知，聚焦窗口用 toast，失焦时按助手偏好发系统通知；点击返回对应会话。托盘未读/流式角标与快捷键速查浮层在所查入口中未找到。
 - **无障碍**：Topic/Session 列表有完整的 listbox 语义（roving tabindex + `aria-activedescendant`，有测试覆盖）；消息操作栏按钮现在都有 `aria-label`（取自 action 的翻译 label）；Composer 输入区本体仍没有可访问名称（RichEditor 内核支持可选 `ariaLabel`，但 ComposerSurface 未传入）。
 
@@ -25,7 +25,7 @@
 
 ```text
 进入 Home 或 Agent 入口（同一套会话壳 + composer + 消息列表框架，适配器注入能力）
-  -> Topic 列表选择/新建/重命名/删除（拖拽排序仅助手分组可用）
+  -> Topic 列表选择/新建/重命名/删除，按视图透出分组移动与排序
   -> Composer 组织输入：文本、附件、提及模型、知识库、联网、推理强度、工具面板
   -> 发送 -> 生成反馈（流式 live 层、兄弟组、Topic 行运行指示）
   -> 消息操作：复制/编辑/重新生成/删除/翻译/分支/导出
@@ -58,7 +58,7 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
 
 ### 2.1 Topic 列表与生成运行指示
 
-- Topic 列表数据：`/topics` 无限分页（页大小 200）＋置顶段/普通段两段排序，数据侧见会话与消息管理笔记 5；空状态（`Topics.tsx:1662-1666`）与加载骨架在此只记录存在。
+- Topic 列表数据：`/topics` 无限分页（页大小 200）＋置顶段/普通段两段排序，数据侧见会话与消息管理笔记；空状态（`Topics.tsx:1662-1666`）与加载骨架在此只记录存在。
 - **运行指示器与聊天主链的交点**：Topic 行右侧的运行指示为跨面板组件 `ConversationRowStatus`（`src/renderer/components/chat/resourceList/base/ConversationRowStatus.tsx:20-51`），按消息运行状态显示不同的徽标/图标，并带 `aria-label` + `role="img"`（`:41`）。状态与视觉对应如下：
 
   | 状态 | 视觉 |
@@ -71,13 +71,13 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
   状态由 topic 的流状态派生：本次完成时间与已读时间不一致、且该行不是当前行时才显示绿色小圆点（`Topics.tsx:1727-1735`、`useTopicStreamStatus.ts:48`）。指示器是绝对定位的 overlay，悬停或聚焦时淡出，把位置让给 pin 与 delete 操作（`ConversationRowStatus.tsx:17-18`）。
 - **草稿存在指示**：Topic 行还有一层草稿图标，由 `TopicDraftIndicator` 订阅草稿缓存的按会话存在性查询决定是否出现；当前行与高优先级状态不显示该图标（`Topics.tsx:1890-1912`、`chatDraftCache.ts:50-52`）。
 
-### 2.2 Topic 拖拽排序：仅助手分组可拖
+### 2.2 自定义会话分组与拖拽
 
-- Topic 列表只有在按"助手分组"显示时才允许拖拽，按"时间分组"显示时完全不可拖——时间分组的顺序由时间戳决定，拖拽没有语义，这是有意为之的限制；可拖拽的条目还要求非置顶（`Topics.tsx:821,1167-1170`）。
-- 助手分组可整组拖拽重排，入口为 `handleTopicReorder`：先乐观更新顺序，失败时 toast 提示并回滚重新拉取；置顶组与"无助手"组不能作为拖拽目标（`Topics.tsx:1173-1346`）。
-- Agent 侧 Session 列表拖拽排序**未检索到独立实现**（`SessionItem` 相关代码未见拖拽路径），按"没有实现"记录（检查范围：agents 目录下会话列表组件）。
+普通 Topic 与 Agent Session 都有独立的自定义分组。列表可以在原有按助手、Agent 或其他维度分组时叠加展示自定义组；会话也能用行菜单移入或移出分组。分组标题有自己的创建、重命名、删除及重排入口。两类分组按会话类型分别保存。`src/renderer/pages/home/Tabs/components/topics/Topics.tsx:608-700`；`src/renderer/pages/agents/components/sessions/Sessions.tsx:811-886`。
 
-### 2.3 消息搜索工作流：命令触发 + 数据粗匹配 + DOM 高亮 + 滚动定位
+拖放前先识别落点语义：移动会话、移动组标题及改变组内顺序分别处理。会话拖到自定义组时，列表向主进程提交组身份；有位置锚点的移动可以同时更新顺序。列表模式、排序和目标分组共同决定可用落点。`src/renderer/pages/agents/components/sessions/Sessions.tsx:1250-1328,1521-1556`；`src/main/data/services/TopicService.ts:457-520`。
+
+### 2.3 消息搜索工作流
 
 - **入口**：会话内搜索由 `MessageListSearch` 注册成 `chat.message.search` 命令，默认快捷键为 Ctrl+F（`preferenceSchemas.ts:794`）；打开时把当前选中的文本作为初始搜索词，Esc 关闭搜索（`MessageListSearch.tsx:307-316`）。
 - **搜索栏 `FindBar`**：输入框（带 `aria-label`）、大小写/整词/包含用户三个开关、`i/N` 计数与上/下/关闭按钮依次排列，Enter 与 Shift+Enter 分别前进和后退（`FindBar.tsx:98-211`）。
@@ -86,7 +86,7 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
 - **流式期间的匹配边界**：匹配数据在流式期间被锁存、流结束才重算，live 消息整体排除（`MessageListSearch.tsx:97-102`、`MessageList.tsx:746`）。
 - **高亮**：用浏览器原生 CSS Custom Highlight API 设置 `message-search-matches` 与 `message-search-current` 两个高亮组，样式在 `src/renderer/assets/styles/index.css:227-228` 用 `::highlight()` 伪元素定义（`MessageListSearch.tsx:189-244`）。
 - **跳转**：先处理卡片、网格等内部滚动容器，再让虚拟列表滚动到该消息所在行（`MessageListSearch.tsx:233-234`、`MessageList.tsx:315-319`）。
-- **跨会话全局搜索**：`app.search` 命令打开全局搜索浮层（`AppShell.tsx:80-99`），结果分实体与内容两条接口——实体走 `/search/entities`，内容走 `/search/contents`（FTS）；内容命中会定位到消息并跳转对应 Topic（`useGlobalSearchPanelData.ts:260-319`，数据侧见会话与消息管理笔记 5）。
+- **跨会话全局搜索**：`app.search` 打开全局搜索，分别检索实体和消息内容；选中内容结果会进入对应会话并定位消息。结果适配见 `useGlobalSearchPanelData.ts`。
 
 ### 2.4 现场恢复
 
@@ -125,13 +125,15 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
 - **"指定模型重新生成"只作用于单次操作**：消息栏的重新生成模型选择器按能力过滤候选模型，选中结果不会改动助手的默认配置（`homeMessageListAdapter.tsx:760-787`）。
 - **工具栏**：composer 工具栏支持固定、取消固定、拖拽重排和恢复默认。
 
+重新打开普通 Topic 时，工作台先从当前消息历史取当前路径中最近一条带正文且有可识别模型 ID 的助手回复，并等历史载入后再初始化本会话的选择器；历史模型缺失时回退到运行时当前模型。该恢复作用于打开会话时的单次初始选择。`src/renderer/pages/home/ChatContent.tsx:317-329`；`src/renderer/components/composer/variants/chat/useChatMentionedModels.ts:94-122`。
+
 ### 4.2 多模型提及模式：如何触发"多模型同时回复"（UI 侧）
 
-提及模型的选中态由专用 hook 管理（`src/renderer/components/composer/variants/chat/useChatMentionedModels.ts`）：非多选模式下选中一个模型会同步给单模型选择（`:109-122`，同步点 `:117-119`），多选模式下只更新提及模型数组、不触发单模型切换（`:112-115`）。选中模型以 `mentionedModels.map(m => m.id)` 进入请求 payload，主进程据此解析并并行执行（执行语义见对话请求与上下文笔记 9、8）。
+单选提及会同步模型选择器，多选只更新本次随消息提及的模型列表。发送时按该列表传模型 ID，主进程再解析并行执行。`src/renderer/components/composer/variants/chat/useChatMentionedModels.ts`。
 
 ### 4.3 发送前配置与请求的交界
 
-四类发送前配置的最终去向见对话请求与上下文笔记 9，此处只记录各配置在渲染侧的落点：
+四类发送前配置的最终去向见对话请求与上下文笔记，此处只记录各配置在渲染侧的落点：
 
 | 配置 | 渲染侧落点 |
 | --- | --- |
@@ -144,10 +146,10 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
 
 ## 5. 发送、排队、流式反馈与停止
 
-- **发送入口**：发送按钮把 UI 提交交给 `useChatRuntimeState` 的发送方法，再经 IPC 调用流式打开接口 `ai.stream.open`；发送期间显示发送中状态，打开接口返回 `blocked` 时弹 toast 提示（`ChatComposer.tsx:1361`、`useConversationTurnController.ts:61-68`，执行链见对话请求与上下文笔记 1）。
+- **发送入口**：Composer 将提交交给会话发送逻辑，渲染器通过 `ai.stream.open` 请求主进程。请求期间显示发送状态，未获准时显示对应提示。`useConversationTurnController.ts`。
 - **排队**：流式期间继续输入会进入 follow-up 队列，条目显示在底部小面板 `QueuedFollowupsDock` 中，可 steer、编辑、删除或暂停（按钮均有 `aria-label`）；topic 空闲时队列自动 drain，reserved-branch 条目在流式期间被禁用（`ChatComposer.tsx:1401-1421`、`QueuedFollowupsDock.tsx:97-165`）。
 - **生成反馈**：流式尾部以 live 层渲染，历史层与 live 层的切分由 `useMessageStreamingLayers` 提供的 `streamingLayers` 决定（渲染实现见消息渲染器笔记）；消息区初始加载骨架延迟 160ms 出现以避免闪烁，容器带 `aria-busy`（`MessageListLoading.tsx:4-21`）。
-- **暂停/停止**：Composer 外围有暂停、编辑定位、取消编辑、展开高度等工具按钮，均有 `aria-label`（`ComposerSurface.tsx:2095-2201`）；停止入口沿 `ai.stream.abort` 到 `AbortController`，最终作用到 AI SDK 的 signal（执行链见对话请求与上下文笔记 7）；停止、暂停按钮状态与真实任务状态 `ActiveStream.status` 的对应关系未运行验证。
+- **暂停/停止**：Composer 提供独立按钮及可访问名称。停止按钮经流取消接口触达执行侧取消信号；按钮与实际任务在各运行时的时序待验证。`ComposerSurface.tsx`。
 - **Toast 交点**：Topic 侧导出图片用 `toast.loading({ key, promise, onError })` 再各自 success/error（`Topics.tsx:362` 附近）；复制代码等操作的 toast 反馈属于通用界面盘点，不统计。
 
 ## 6. 消息操作、分支与版本导航
@@ -164,16 +166,16 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
 | 导出（图片/Markdown 含 reasoning/Word/Notion/语雀/Obsidian/Joplin/思源） | `:493-571` |
 | 复制纯文本/图片 | `:576-587` |
 
-**删除可用性**：语义由 `ChatWriteContext.ts:21` 的 `getMessageDeleteAvailability` 与 `useChatWriteActions.ts:210-220` 定义：消息未加载 → 禁用并提示"消息未加载"；生成中（`status='pending'`）→ 禁用并提示"正在生成"（tooltip 文案映射见 `messageDeleteAvailability.ts:6-13`）。数据侧（首轮可删、组删除只删兄弟回复）见会话与消息管理笔记 1.2。
+**删除可用性**：消息尚未加载或正在生成时，操作禁用并给出相应提示。入口见 `useChatWriteActions.ts`，各原因的文案映射见 `messageDeleteAvailability.ts`。
 **可用性判定机制**：几乎所有 action 的 `availability` 都在判断 `!!actions.xxx`——能力是否出现完全由适配器注入的字段决定（6.2），不是 if/else 页面模式分支。
 
 ### 6.2 适配器注入的操作面：共同契约与业务专属能力
 
 - 能力以**可选字段对象**注入：两个 hook 分别组装通用能力（导出、复制、通知等）与按消息的可变能力，`messageListProviderBuilder` 里三个 pick 函数再挑选叶子状态、叶子动作与头部动作，只把实际存在的字段写进 state 与 actions（`useMessageListAdapterCapabilities.ts:30`、`useMessageLeafCapabilities.ts:112`、`messageListProviderBuilder.ts:24-66`）。
 - **Home 适配器**（`homeMessageListAdapter.tsx`）：没有只读标志，注入全套写操作，每个写操作都经 `requireChatWrite('xxx')` 从 `ChatWriteContext` 取真实实现（该 context 由 `ChatContent.tsx:265` 注入）；注入清单见本节末尾源码列表（`homeMessageListAdapter.tsx:839-876`）。
-- **Agent 适配器**提供用户消息“编辑并重发”、兄弟分支切换与“复制为新会话”。编辑入口只对普通交互模式下、非跨会话投递的用户消息显示，并在编辑忙碌时禁用；复制依据 runtime checkpoint 判断可用性，通过 IPC 创建会话后跳转新现场，子会话另有来源返回入口。编辑会保留原分支，持久化和原生历史语义见[会话与消息管理笔记 1.3](../会话与消息管理/Cherry-Studio-会话与消息管理调查笔记.md)。依据：[agentMessageListAdapter.tsx:412–497](../../cherry-studio/src/renderer/pages/agents/messages/agentMessageListAdapter.tsx#L412-L497)。
+- **Agent 适配器**提供用户消息“编辑并重发”、兄弟分支切换与“复制为新会话”。编辑入口只对普通交互模式下、非跨会话投递的用户消息显示，并在编辑忙碌时禁用；复制依据 runtime checkpoint 判断可用性，通过 IPC 创建会话后跳转新现场，子会话另有来源返回入口。编辑会保留原分支，持久化和原生历史语义见[会话与消息管理笔记](../会话与消息管理/Cherry-Studio-会话与消息管理调查笔记.md)。依据：[agentMessageListAdapter.tsx:412–497](../../cherry-studio/src/renderer/pages/agents/messages/agentMessageListAdapter.tsx#L412-L497)。
 - **agent 专属操作**：另多出工作区文件、工具审批与 artifact 面板等入口，分别用于回应工具审批、打开 artifact 文件、打开 agent 工具流，以及在外部应用中打开、按路径打开；相对路径由 `resolveWorkspaceFilePath` 解析到 agent workspace 目录。这些是 agent 运行时才有的概念，Home 侧没有对应实现（`agentMessageListAdapter.tsx:123-137`）。
-- **终态兜底**：agent 侧另有 `withTerminalErrorFallback`（`:48-73`）——消息终态是 `error`/`success` 但没有可见 part 时，补一条 `data-error` part，防止 UI 卡在空白/转圈（执行侧语义见对话请求与上下文笔记 6）。
+- **终态兜底**：Agent 侧在回合已结算、消息却没有可见内容时补一条错误提示，避免列表停留在空白或加载状态。入口为 `withTerminalErrorFallback`。
 - 总结：入口差异来自两份完全独立的 hook，各自组装一份 `MessageListActions` 对象，字段有没有由各自的业务上下文决定；代码里没有 if/else 判断"我是 Home 还是 Agent"的分支。
 
 **本节末尾源码列表**（各适配器注入的写操作集合）：
@@ -203,23 +205,23 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
   2. 叠加 live 态：`mergeTopicMessageFlowLiveTree` 把流式消息并进树
   3. 出图：`buildTopicMessageFlowGraph` 生成节点与边，`layoutTopicMessageFlowGraph` 计算布局
 
-  "DB 树 + live overlay 合并"的数据侧见会话与消息管理笔记 2。
+  "DB 树 + live overlay 合并"的数据侧见会话与消息管理笔记。
 - **图构建**（`topicMessageFlowGraph.ts`）：构建器把树响应中的节点与兄弟组去重合并，并回溯活动路径、给边打状态标签、统计叶子数作为分支数（各函数与定位见本节末尾源码列表）。
 - **布局**（`topicMessageFlowLayout.ts`）：用 dagre 做 `rankdir: 'TB'` 分层，节点固定 220×112、nodesep 56/ranksep 96；兄弟顺序按（深度, 创建时间, id）强制排序；边样式按状态着色——活动路径 `var(--success)` 加粗 + `animated`、非活动分支淡色虚线、兄弟边普通虚线（各常量与定位见本节末尾源码列表）。awaiting-input 空分支叶子是持久化树节点（`data.isAwaitingInput`），正常参与 dagre 布局。
 - **画布**（`TopicMessageFlowCanvas.tsx`）用 React Flow 配置交互：关闭节点连接与拖拽、关闭双击缩放、只挂载可视区域节点，缩放范围 0.08–1.4，空树时渲染空状态。叠加层有右下角按节点角色着色的 `MiniMap`、左下角的 `Controls` 与图例（`TopicMessageFlowCanvas.tsx:208-263`）。
 - **视口管理**：初始视口由 `getRootFocusViewport` 把根节点定位在画布顶部；面板在 dock 与 popout 之间切换（`focusKey` 变化）时重新测量容器并复位视口（`TopicMessageFlowCanvas.tsx:90-206`）。
 - **节点卡**（`TopicMessageFlowNode.tsx`）：显示 role 徽标（user=success 系、assistant=info 系）、模型短名（取最后一段）、两行摘要、状态圆点（pending/success/error/paused）与时间（MM/DD HH:mm）；`isActive` 节点 ring 高亮、非活动分支 `opacity-55`；Handle 仅装饰（各定位见本节末尾源码列表）。
 - **预览卡**：悬停 300ms 后 Popover 打开完整预览卡：按需拉取全量消息，复用主消息区的 `MessageContent` 真实渲染；awaiting-input/上下文边界节点不触发（各定位见本节末尾源码列表）。
-- **点击**：`handleNodeSelect` 按节点类型分三种处理，其中"点到中间节点即切到该分支最新叶子"与 `< i/N >` 的 `setActiveBranch` 同语义（`TopicBranchPanel.tsx:82-114`，数据侧见会话与消息管理笔记 4.2）：
+- **点击**：节点点击按是否在活动路径上决定定位或切换，分支切换与兄弟版本选择共用活跃路径语义。`TopicBranchPanel.tsx`。
   - 点到 awaiting-input 活动节点：不动作
   - 点到活动路径上的节点：仅定位，不切分支
   - 其他节点：拉该分支最新叶子，切换 active 节点并刷新
 - **右键菜单**由 `CommandContextMenu` 承载，菜单项定义在 `getNodeContextMenuItems` 中，共三项（`TopicBranchPanel.tsx:182-294`）：
   - "从这条消息发起新分支"：只对 assistant 节点可见可用，禁用条件只看节点角色
   - "复制分支到新 Topic"：调 `POST /topics/:id/duplicate`，始终可用
-  - awaiting-input 叶子的"删除该分支"：调 `DELETE /messages/:id?awaitingInputOnly=true`（服务端守卫见会话与消息管理笔记 4.3）
-- **分支草稿工作流**：点"从这条消息发起新分支"后，分支动作的 `reserveBranch` 先持久化一个空 user 叶子（`POST /messages/:id/branches`），流式进行中不挪动 active 指针，分支面板立即出现"等待输入"节点；`draft-branch:<anchorId>` 这类前端假节点不再广播（`TopicBranchPanel.tsx:116-136`、`useTopicBranchActions.ts:18-31`，数据侧语义见会话与消息管理笔记 4.3）。
-- **重命名入口**：`Chat.tsx:112-131`（`topic.rename` 命令处理器）弹出 `PromptPopup` 取新名字（数据侧见会话与消息管理笔记 3.2；弹窗库盘点不属于本笔记范围，只记录聊天主链交点）。
+  - awaiting-input 叶子的"删除该分支"：调 `DELETE /messages/:id?awaitingInputOnly=true`（服务端守卫见会话与消息管理笔记）
+- **分支草稿工作流**：从历史消息开新分支会先保存一个空用户叶子，分支面板显示等待输入；当前回复仍在生成时保持原活动路径。`useTopicBranchActions.ts`。
+- **重命名入口**：`topic.rename` 在会话页打开名称输入，确认后更新标题。
 
 **本节末尾源码列表**（分支面板各入口与图构建的定位）：
 
@@ -232,15 +234,15 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
 
 ## 7. 多会话、多模型、群聊与后台生成
 
-- **多模型并行**：Composer 提及模型多选 → 主进程 N 个 execution 并行（执行语义见对话请求与上下文笔记 8）；读侧 `bucketAssistantSiblingsByModel` 按 `siblingsGroupId`/模型分桶后，同组兄弟以横向/网格布局展示，消息列表头部有 `< i/N >` 兄弟导航（`useMessageSiblings`，`SiblingsContext.ts:31-45`；数据分桶见会话与消息管理笔记 4.2；布局渲染见消息渲染器笔记"消息分组"）。
-- **运行标记**：Topic 列表行的 `ConversationRowStatus` 让用户在侧栏看到哪个会话仍在运行、等待审批或已完成未读（2.1）；切换会话/标签页后 Main 进程仍可继续生成（渲染侧 detach 不 abort、release 不拆 reader，见对话请求与上下文笔记 8）。
+- **多模型并行**：Composer 多选模型后，主进程按模型分派执行。读侧将同组回复按模型分桶，通过横向或网格布局和兄弟版本导航展示。`SiblingsContext.ts`。
+- **运行标记**：Topic 列表行的 `ConversationRowStatus` 让用户在侧栏看到哪个会话仍在运行、等待审批或已完成未读（2.1）；切换会话/标签页后 Main 进程仍可继续生成（渲染侧 detach 不 abort、release 不拆 reader，见对话请求与上下文笔记）。
 - 群聊、子 Agent、后台任务面板的界面区分本次未调查（Agent 会话本身存在独立的会话列表与消息壳，但"多路对话返回对应现场"的完整工作流未展开）。
 
 ## 8. Chat UI 状态所有权与同步（含桌面集成）
 
 ### 8.1 UI 状态所有权
 
-- **分支草稿已是持久化行**："从历史节点开新分支"走 `useTopicBranchActions.reserveBranch` 持久化空 user 叶子 + `fill-reserved` 填充（6.3；数据侧语义见会话与消息管理笔记 4.3）。
+- **分支草稿已是持久化行**："从历史节点开新分支"走 `useTopicBranchActions.reserveBranch` 持久化空 user 叶子 + `fill-reserved` 填充（6.3；数据侧语义见会话与消息管理笔记）。
 - **live branch 前端状态广播**：`TopicMessageFlowLiveState` 仍是纯前端结构，只广播流式中消息；分支面板 dock/popout 时视口按 `focusKey` 复位（6.3 画布）。
 - **草稿事实源**：按会话缓存于 cacheService（`chatDraftCache`，24h TTL，3.3）；Topic 行草稿指示订阅同一缓存（2.1）。
 - **运行状态事实源**：主进程共享缓存键 `topic.stream.statuses.<topicId>`（`useTopicStreamStatus.ts:36`），"本窗口已读"读收条是另一个跨窗口共享键（`:37-39`）——运行指示是跨窗口一致的，不是窗口本地状态。
@@ -274,6 +276,8 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
 - **Composer 输入区本体没有可访问名称**：富文本输入框基于 TipTap 的可编辑组件，可编辑根节点没有 `aria-label`——富文本内核支持可选 `ariaLabel`（`useRichEditor.ts:43,381-382`），但 `ComposerSurface` 调用内核 hook 时未传入、编辑器属性只有 class/style（`ComposerSurface.tsx:1432-1440,1739-1785`）；输入区本体依赖浏览器/TipTap 默认的可编辑语义。
 - 输入区外围工具按钮（暂停、编辑定位、取消编辑、展开高度等）都有可访问名称（`ComposerSurface.tsx:2095-2201`）。
 
+消息回合轨道可接受键盘焦点。方向键、Home 和 End 移动焦点，按钮原生激活跳到对应回合；活动位置提供读屏属性。轨道折叠或不可见时退出焦点与读屏树。`src/renderer/components/chat/messages/list/MessageAnchorLine.tsx:250-273,420-482`。
+
 ### 9.2 键盘主链与响应式
 
 - 输入区键盘操作（发送键配置、历史浏览、Tab 遍历变量、Escape）见 3.1；会话列表键盘（listbox）见 9.1；搜索栏键盘（Enter/Shift+Enter/Esc、输入框自动聚焦）见 2.3；分支面板的键盘操作（树图能否用键盘导航）未核实。
@@ -288,31 +292,31 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
 - 全局搜索输入使用 IME 感知的 debounce，输入法组合过程不发中间查询；结果显示会话所有者与 workspace 上下文。相关入口见 `src/renderer/components/GlobalSearch/useImeAwareDebouncedValue.ts`、`GlobalSearchResults.tsx`。
 - 主窗口引入会话标签页：Topic、Agent 会话与文件预览都可以开成标签，新标签插在当前标签右侧，活动标签有独立视觉态；切换标签复用同一路由承载，标签标题随会话改名同步。状态由 `src/renderer/hooks/tab/` 下的 hook 持有，不进入会话数据。
 - 多选操作栏新增导出按钮，与单条消息共用同一套文本导出目标；图片类导出仍只支持单条消息或整个 Topic。分支面板的节点菜单新增"删除分支"，删除范围是所选节点到其叶子的一条路径。
-- 用户可以直接编辑并重发最后一条用户消息，重发走新的分支而不是覆盖原消息；被编辑过的已签名 reasoning 在重放时降级为普通文本。
-- 会话列表支持归档到回收站而不是立即删除，回收站条目可以恢复，超过保留期的条目由后台任务清理。
+- 用户可以直接编辑并重发最后一条用户消息，重发创建新的分支并保留原消息；被编辑过的已签名 reasoning 在重放时降级为普通文本。
+- 删除会话先移入回收站，回收站条目可以恢复，超过保留期的条目由后台任务清理。
 
 上述结论覆盖入口、状态来源和事件连接；焦点顺序、屏幕阅读器与各平台窗口行为属于运行验证范围，本轮未执行。依据：`src/renderer/components/composer/ComposerFloatingCapsule.tsx`、`src/renderer/pages/settings/TasksSettings.tsx`、`src/renderer/components/chat/messages/frame/messageMenuBarActions.tsx`、`src/renderer/components/chat/messages/MultiSelectActionPopup.tsx`、`src/renderer/components/GlobalSearch/`。
 
 ## 11. 设计取舍与已确认边界
 
 - **`ChatComposer.tsx` 单文件体量大**（约 1859 行）：`ChatComposerInner` 一个组件本体加上闭包状态，混杂了草稿缓存、输入历史导航、编辑会话恢复（含"编辑消息时保存旧草稿、取消编辑时还原"的完整状态机）、mentioned models、reasoning effort 的乐观更新+回滚、queued followups 等多套独立状态机，在同一个函数体内用多个 ref 协调（3.3）。
-- **branch draft 的持久化载体**（8.1）：草稿由 `reserveBranch` 持久化为空 user 叶子行，代价是空叶子需要在渲染与删除/填充路径上做派生判断与守卫（数据侧见会话与消息管理笔记 4.3）。
+- **branch draft 的持久化载体**（8.1）：草稿由 `reserveBranch` 持久化为空 user 叶子行，代价是空叶子需要在渲染与删除/填充路径上做派生判断与守卫（数据侧见会话与消息管理笔记）。
 - **适配器模式**：Home 与 Agent 各自提供适合本业务的编辑、分支和执行操作，下游按能力存在性显示按钮。理解一个入口需同时追踪适配器与能力 hook，不能以两侧是否共用消息壳判断读写能力。
-- **搜索的"数据 + DOM"双轨**（2.3）：粗匹配在已加载数据上、精确高亮在已挂载 DOM 上，虚拟化窗口外的消息可定位但无 DOM 高亮；流式行被排除、未加载页搜不到，由分页与数据匹配的组合决定，数据侧影响见会话与消息管理笔记 5。
-- **桌面集成边界**（8.2）：完成与审批通知可返回会话；托盘未读角标和快捷键速查浮层在所查入口中未找到，Session 列表无拖拽排序（2.2）。
-- **类目边界**：本笔记只记录用户工作流与界面状态；树模型与指针语义在会话与消息管理笔记 1/4，流式执行与最终化在对话请求与上下文笔记 5/6，消息壳与 Markdown 渲染在消息渲染器笔记。
+- **搜索的"数据 + DOM"双轨**（2.3）：粗匹配在已加载数据上、精确高亮在已挂载 DOM 上，虚拟化窗口外的消息可定位但无 DOM 高亮；流式行被排除、未加载页搜不到，由分页与数据匹配的组合决定，数据侧影响见会话与消息管理笔记。
+- **桌面集成边界**（8.2）：完成与审批通知可返回会话；托盘未读角标和快捷键速查浮层在所查入口中未找到。
+- **类目边界**：本笔记只记录用户工作流与界面状态；树模型与指针语义在会话与消息管理笔记，流式执行与最终化在对话请求与上下文笔记，消息壳与 Markdown 渲染在消息渲染器笔记。
 
 ## 12. 未验证事项
 
 - 视觉效果、焦点顺序、键盘可用性、响应式行为、系统通知需要运行验证（本笔记结论主要来自静态代码）。
-- 停止/暂停按钮状态与真实任务状态的对应关系、切走 Topic 后任务收口（见对话请求与上下文笔记 7、8）。
+- 停止/暂停按钮状态与真实任务状态的对应关系、切走 Topic 后任务收口（见对话请求与上下文笔记）。
 - 草稿粒度已核实为"按会话缓存、跨导航保留"（3.3）；切换 Topic 保留的滚动位置、分支面板键盘操作仍未核实。
 - 移动端布局、QuickAssistant 悬浮窗与主窗口的状态同步未调查。
 
 ## 13. 关键源码索引
 
 - `src/renderer/pages/home/Chat.tsx`、`ChatContent.tsx`、`ChatMain.tsx`（命令注册、重命名、搜索挂载）
-- `src/renderer/pages/home/Tabs/components/Topics.tsx`（拖拽排序、运行指示、草稿指示、空状态）
+- `src/renderer/pages/home/Tabs/components/topics/Topics.tsx`（拖拽排序、运行指示、草稿指示、空状态）
 - `src/renderer/pages/home/components/TopicBranchPanel.tsx`、`src/renderer/components/chat/flow/{TopicMessageFlowCanvas,TopicMessageFlowNode,topicMessageFlowGraph,topicMessageFlowLayout}.ts(x)`
 - `src/renderer/components/composer/variants/ChatComposer.tsx`、`ComposerSurface.tsx`、`chat/ChatConversationControls.tsx`、`chat/useChatMentionedModels.ts`、`chat/chatDraftCache.ts`
 - `src/renderer/components/chat/messages/list/MessageListSearch.tsx`、`messageSearch.ts`、`messageSearchDom.ts`、`src/renderer/components/FindBar.tsx`、`src/renderer/utils/contentSearch.ts`（会话内搜索）
@@ -324,3 +328,4 @@ Home 和 Agent 两个入口共用同一套"会话壳 + composer + 消息列表"�
 - `src/renderer/hooks/SiblingsContext.ts`（`< i/N >` 兄弟导航）
 - `src/renderer/components/layout/AppShell.tsx`、`src/renderer/pages/home/HomePage.tsx`（标签页、侧栏、最小宽度）
 - `src/main/services/{TrayService,NotificationService,ShortcutService}.ts`（桌面集成）
+- [已调查能力汇总](../已调查能力汇总/Cherry-Studio-已调查能力汇总.md)：按能力查找专项。

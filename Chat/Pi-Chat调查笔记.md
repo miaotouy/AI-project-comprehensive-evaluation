@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/coding-agent/src/core/`、`packages/agent/src/`）
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：只读源码梳理 AgentSession、SessionManager、agent-loop 与交互模式的事件流；未运行交互会话
+> 调查方式：只读源码梳理 AgentSession、SessionManager、agent-loop 与交互模式的事件流；未运行交互会话；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：会话/消息数据模型、生命周期与持久化、发送与流式主链路、上下文构建与压缩、分支与重试、列表检索、Agent/模型/工具绑定、核心 UI 交互；RPC/服务端模式的会话通道只说明调用关系
+> 调查范围：会话/消息数据模型、生命周期与持久化、发送与流式主链路、上下文构建与压缩、分支与重试、列表检索、Agent/模型/工具绑定、核心 UI 交互；RPC/服务端模式的会话通道只说明调用关系；p4 的首发及会话投影见独立小节
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -66,7 +66,8 @@ TUI 输入（interactive-mode.ts）
   - 运行中投递：steer/followUp；
   - 会话管理：删除（trash 优先）、HTML/JSONL 导出与 gist 分享；
   - 检索：列表并发扫描（上限 10）与 fuzzy/re: 搜索、fullscreen transcript 搜索与半页/单行滚动（Chat UI 笔记 §1/§4）。
-- 已确认边界：原历史追加保留；分支内 context_edit 可替换或排除模型投影内容；续写无独立入口；消息级全文检索只在 p2 的搜索插件里（SQLite FTS5），CLI/TUI 路径未接入（见会话与消息管理笔记 §5）；压缩是“重写上下文而非删历史”，旧条目保留可回溯；`custom`/`bashExecution(excludeFromContext)`/`custom_message(display=false)` 各自独立控制“是否进 LLM 上下文”与“是否可见”。
+- 历史采用追加存储，分支内的上下文编辑可以替换或排除模型所见内容。压缩重写请求上下文，旧条目仍可回溯；普通扩展条目、命令输出与扩展可见消息各有独立的可见和上下文规则。
+- 续写通过分支或新消息完成。消息级全文检索见于 p2 的 SQLite FTS5 插件；CLI/TUI 的会话选择沿用列表扫描（见会话与消息管理 §5）。
 
 ## 未验证事项
 
@@ -79,6 +80,16 @@ TUI 输入（interactive-mode.ts）
 默认产品主链仍由 coding-agent 的 JSONL v3 SessionManager 与 AgentSession 驱动。仓库另有 durable 链：`packages/durable` 提供持久 harness（Conversation、Task、Submission），`apps/p2` 是建在 Chord 插件上的应用，Web host 与 TUI host 各一个入口，每个会话一个 fork worker，崩溃后重启并把失败保留到重试，插件覆盖会话、搜索、共享、子代理、终端等（`apps/p2/README.md`、`apps/p2/src/hosts/session-workers.ts`、`packages/durable/README.md`）。
 
 该链把会话事实源扩展到不可变 entry + commit、每 phase 的 checkpoint 与四类存储后端（Memory、JSONL、SQLite、IndexedDB）；它没有替换默认 CLI 的 v3 会话文件，p2 仍自称实验性原型。
+
+## p4 的聊天主链
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 提供由 Chord 插件装配的 Web 聊天工作台，macOS 应用可承载本机 p4；前文的 CLI/TUI 与 JSONL 适用于 coding-agent。p4 首页在用户发送首条消息时，根据当前位置、会话默认值和可用模型创建会话工作区，拿到主对话的发送权限后提交首条消息，提交成功再切换到新会话。会话与输入的创建分两步处理；发送失败时，输入交回草稿。见 `apps/p4/plugins/coding/start-composer.tsx:92-117` 与 `apps/p4/plugins/coding/start-composer.tsx:191-213`。
+
+聊天提交由会话对象用调用者身份生成作者标识，以「发送人＋请求 ID」标记请求，再经会话的 worker 进入 Durable。Durable 打开该会话自己的 SQLite 存储，决定何时推进回合；Transcript 读取会话 feed 的历史与实时视图，负责界面投影。服务端另有 SQLite 存储，用于会话工作区、访问关系等全局信息。见 `apps/p4/plugins/sessions/agent-conversation.ts:101-120`、`apps/p4/plugins/harness/runtime.ts:418-484`；两处存储入口见 [会话与消息管理](../会话与消息管理/Pi-会话与消息管理调查笔记.md)。
+
+p4 连接同一在线会话，各发言人可在输入仍排队时撤回自己的输入；邀请与备份见 [对话导出与分享](../对话导出与分享/Pi-对话导出与分享调查笔记.md)，排队与撤回见 [对话请求与上下文](../对话请求与上下文/Pi-对话请求与上下文调查笔记.md)。本文未验证 p4 的实时重连、并发压测和全文检索覆盖范围。
 
 ## 关键源码索引
 

@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/coding-agent/src/core/` 的 system-prompt、resource-loader、settings-manager）
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：只读源码梳理 system prompt 拼装、资源文件发现规则与设置合并；未运行交互会话
+> 调查方式：只读源码梳理 system prompt 拼装、资源文件发现规则与设置合并；未运行交互会话；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：角色实体与存储、创建与绑定、生效优先级、提示词拼装、模型与生成参数、外部能力授权、资产与变量、导入导出、运行时可见性
+> 调查范围：角色实体与存储、创建与绑定、生效优先级、提示词拼装、模型与生成参数、外部能力授权、资产与变量、导入导出、运行时可见性；p4 专题覆盖工作区默认值与提示词
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -126,7 +126,15 @@ Pi 没有“角色/Persona/Assistant”作为独立持久化对象。角色能�
 
 默认 coding-agent 仍没有独立角色实体。p2 引入的是 Chord 插件与 facet：插件声明它服务的对象类型与对注册表的贡献，Chord 负责激活与热重载，会话 worker 与 Web/TUI host 各自加载相应插件。它是插件服务拓扑与能力装配，不包含 Persona、头像、开场白或角色版本对象（`apps/p2/docs/p2-notes.md`、`packages/chord/README.md`、`apps/p2/src/hosts/session-workers.ts`）。
 
-## 12. 关键源码索引
+## 12. p4 的工作区指令与会话默认值
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 创建新会话时传入选定模型与默认共享状态，用户主动指定的执行位置也一并传入；未指定时由服务端沿用默认位置。项目或会话所在位置可提供默认值；这条创建链与前文 CLI 文件约定分开。当前核对覆盖默认值进入首发及提示词装配，角色资产、变量和导入仍沿用前文。见 `apps/p4/plugins/coding/start-composer.tsx:69-110`。
+
+工作区的可读指令按持有顺序合为一节，近处排在后面；worker 在构造请求时重新读取，空内容省略。项目文件是另一条来源：最近一层生效设置决定哪些位置参与，每份文件按路径作为独立 prompt section；远端路径带机器名。worker 跟踪会话工作位置和文件变化；Settings 列表由服务端查找实际候选文件并返回路径，文件正文由 worker 装配。worker 装配见 `apps/p4/plugins/prompt/worker.ts:29-95`，文件的顺序和键见同目录 `project-context.ts`。Settings 侧的路径查询见 `apps/p4/plugins/prompt/agents-files-found.ts:52-123`。未运行文件变化和远端机器切换场景。
+
+## 13. 关键源码索引
 
 - `packages/coding-agent/src/core/system-prompt.ts:28-162`：最终拼装
 - `packages/coding-agent/src/core/resource-loader.ts:70-89`：上下文文件候选；`118-156`：祖先链收集；`1022-1048`：SYSTEM/APPEND 发现

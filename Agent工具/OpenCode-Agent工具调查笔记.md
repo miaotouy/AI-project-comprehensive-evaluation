@@ -2,165 +2,55 @@
 
 > 调查对象：`https://github.com/anomalyco/opencode`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`7864a941527ad54e415d5875c98e038c5fc25697`（分支：`dev`）
+> 代码快照：`5e182e053d58bbaf020ec73af63bce84acbf90c0`（分支：`dev`）
 >
-> 调查方式：只读源码静态梳理，追踪工具注册、注入、执行与回注全链路；未运行构建与工具调用
+> 调查方式：静态追踪会话请求、工具快照、步骤执行、权限与结算，复查 Code Mode job 和启动恢复
 >
-> 调查范围：工具定义与来源、注册与注入过滤、参数校验、编排循环、审批授权、执行边界、结果回注与截断、MCP、Skill、子 Agent；界面执行细节进入 Chat UI 与生成式输出类目
+> 调查范围：TypeScript 服务主链、两种终端的执行边界、工具注入与回流、Code Mode 的执行和恢复；各第三方工具与远端运行配置逐项验证超出范围
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
 ## 结论摘要
 
-OpenCode 2.x 的工具全部由 Core 的 `Tool` 服务统一管理。插件在 `tool` 域里注册工具，内建工具也按插件形式装配：`packages/core/src/tool/plugin/` 下的每个文件导出一个插件的 `name` 与 `Plugin`，插件侧的新增、更新与移除入口在 `packages/plugin/src/effect/tool.ts`。MCP 工具按命名空间并入同一份目录，Code Mode 再把工具暴露给受限解释器。
+TypeScript Core 仍持有模型—工具循环。TypeScript 和 Rust 终端都可向服务发请求和接收状态；Rust 终端的本地插件宿主与服务工具循环分属不同层。工具有直接调用和经 Code Mode 调用两种入口。实验性的完整 Code Mode 可把脚本纳入 job，并为符合条件的调用留下可恢复的脚本状态；直接工具、脚本 job 和会话级 REPL 各有自己的生命周期。[仓库分布](../仓库分布/OpenCode-仓库分布调查笔记.md)说明两种终端的服务连接关系。
 
-模型侧只看到当轮工具快照：Tool 服务以整工具拒绝规则筛掉目录条目，保留当次定义及执行器；真实授权由各工具的叶子策略调用权限服务，注册表自身不统一审批。结果先归一化为文本/文件，再由 Session runner 做通用截断（2000 行 / 50 KiB，超限落盘）。每个步骤进行一次模型流式调用，runner 从持久历史重建下一步，AI SDK 不持有工具循环（[快照边界](../../opencode/packages/core/src/tool.ts#L250-L320)、[步骤执行](../../opencode/packages/core/src/session/runner/step.ts#L95-L130)）。
+## 从目录到模型，再到执行
 
-## 总体调用链
+**工具的来源。** 内置工具和插件通过服务端工具注册表进入统一目录；MCP 工具由连接适配层把目录、输入 schema 和远端调用包装成注册项（`packages/core/src/tool/mcp.ts`）。
 
-```text
-执行器准备步骤
-  -> Tool.snapshot(permissions)（core/src/tool.ts）：列出工具、转成 ToolDefinition、附带 execute
-       ├─ 内建插件注册（core/src/plugin/internal.ts 汇总 tool/plugin/*）
-       ├─ 外部插件通过 ToolEditor.add 注册
-       └─ MCP 工具并入（core/src/tool/mcp.ts，命名空间 = server 名）
-  -> 请求发往 AI 层（session/model-request.ts）
-  -> 模型返回工具调用
-  -> SessionStep 调 Tool 服务执行（runner/step.ts）
-       -> 工具叶子调用 Permission.assert（按各自策略授权）
-       -> definition/execute/normalizeContent（core/src/tool/runtime.ts）
-       -> ToolOutput.truncate（core/src/tool-output.ts）
-  -> durable 事件 session.tool.called/progress/success/failed（schema/src/session-event.ts）
-  -> 结果回注为 assistant 内容项，进入下一轮
-```
+**技能与子 Agent。** 技能主要作为指令文本发现和加载，模型需要进一步读取时走 `skill` 工具；内容本身属于上下文。子 Agent 工具发起子会话任务或向已有子会话补充工作，使用收窄的权限并通过任务完成通道回传（`packages/core/src/tool/plugin/skill.ts`、`packages/core/src/tool/plugin/subagent.ts`）。
 
-## 1. 工具定义与来源
+**本步注入的目录。** 服务根据会话策略隐藏工具、过滤禁用动作，并划分直接定义与 Code Mode 目录。若策略关闭 `execute`，原先应通过它访问的工具回到直接目录；个别工具也可保留为直接调用。快照公开模型可见定义，并为执行保存本次可达集合。目录缓存绑定注册表版本和可见工具集合，实际执行上下文仍按请求重新绑定（`packages/core/src/tool.ts:619-708`）。
 
-- **工具形状**：工具定义是一份带输入 Schema 的可执行对象，`Tool.Info` 把工具名、输入 Schema、描述与执行器合在一起交给宿主，另允许附加可选配置。输入 Schema 可用 Effect Schema、StandardSchema 或 JSON Schema 编写。执行时宿主传入 `Context`，执行器返回 `Result`，三者包含的字段如下（`packages/schema/src/tool.ts`）：
+**请求、解析与校验。** `session.prompt` 把用户输入交给会话服务；runner 把工具定义附到所选模型的协议请求，收到本地工具事件时才交给工具执行器。Provider 执行的托管工具事件沿流记录，跳过本机工具派发（`packages/server/src/handlers/session.ts:324-347`、`packages/core/src/session/runner/step.ts:145-188`）。
 
-  | 结构 | 字段 |
-  |---|---|
-  | `Tool.Info` | `name`、`input`、`description`、`execute` |
-  | `Tool.Info` 可选项 | `output`、`options` |
-  | `Context` | `sessionID`、`agent`、`messageID`、`id`、`progress` |
-  | `Result` | `output`、`content`、`metadata` |
+**参数和结果校验。** 直接调用和 Code Mode 叶子可使用不同 schema；执行侧在调用前做名称查找、输入解码，结果结算时校验输出。插件钩子可修正名称或参数，但修正后的调用仍受本次可达目录限制（`packages/core/src/tool/runtime.ts:49-96`、`packages/core/src/tool.ts:708-750`）。
 
-- **命名空间**：工具选项里有几项与命名和可见性相关的配置：
+**循环与状态。** 同一步内可为多个本地调用分别启动 fiber。步骤等待实际执行并结算文本、调用、结果和用量；会话 runner 用已记录的历史准备下一步，而前端从事件和消息内容读取状态。达到 Agent 步数配置时，runner 切到总结步骤；取消或流错误走步骤结算，已产出结果的失败重试会从合适的持久边界重新构建请求（`packages/core/src/session/runner/llm.ts:237-381`、`packages/core/src/session/runner/step.ts:333-430`）。
 
-  - `namespace` 给同一来源的工具打上命名空间；
-  - `permission` 指定审批使用的权限动作名；
-  - `codemode` 与 `pinned` 控制是否暴露给 Code Mode。
+## 授权、执行位置与输出边界
 
-  模型最终看到的名称由 runtime 的规整逻辑生成，`normalizedName` 与 `effectiveName` 分别负责名称规整与生效名称（`packages/core/src/tool/runtime.ts`）。
+目录过滤和实际审批是两道判断。服务端权限服务按动作和资源求值，命中询问时挂起调用，等客户端提交许可或拒绝。嵌套调用获得自己的权限状态，关联到外层调用，界面可在同一上下文显示审批（`packages/core/src/permission.ts:343-452`、`packages/core/src/tool.ts:387-408`）。
 
-- **内建工具**（`packages/core/src/tool/plugin/`，由 `core/src/plugin/internal.ts` 装配）：
+Shell 由宿主或配置所选的机器侧进程执行；本次检查的本地执行链以权限规则和审批为界。MCP 实际执行位置随连接配置变化（`packages/core/src/tool/plugin/shell.ts`）。
 
-  | 名称 | 文件 | 说明 |
-  |---|---|---|
-  | `read` | read.ts | 读文件/目录，附 AGENTS 指令与技能发现 |
-  | `write` | write.ts | 整文件写入 |
-  | `edit` | edit.ts | 文本替换编辑 |
-  | `patch` | patch.ts | 补丁式修改 |
-  | `glob` | glob.ts | 路径匹配 |
-  | `grep` | grep.ts | 正则搜索 |
-  | `shell` | shell.ts | 执行命令 |
-  | `webfetch` | webfetch.ts | 抓取网页 |
-  | `websearch` | websearch.ts | 网络搜索 |
-  | `todowrite` | todo.ts | 更新会话 todo |
-  | `question` | question.ts | 向用户提问 |
-  | `skill` | skill.ts | 按名加载技能 |
-  | `subagent` | subagent.ts | 派发子 Agent |
-  | `experimental_image_generate` | image-generate.ts | 生成图片 |
-  | `opencode`/`models` 等 | opencode.ts | 自省与模型查询 |
-  | 资源工具 | mcp-resource.ts | 读取 MCP 资源 |
-  | 定时任务 | schedule.ts | 创建计划任务 |
-  | 产物工具 | artifact.ts | 产出与引用附件 |
+模型收到统一工具内容，常见形态为文本或文件；本地工具结果构造为 tool 消息，托管工具结果按 Provider 格式进入回放。服务可规范化图片，并对成功与失败输出施加长度预算。通用文本默认最多 2,000 行或 50 KiB，截断时通常保留可继续读取的完整输出文件；实际限制可配置。工具完成、失败、中断和进度由服务送入步骤及消息投影，界面以调用 ID 关联（`packages/core/src/tool-output.ts:13-16,83-150`、`packages/core/src/session/runner/publish-stream-event.ts:519-555,580-629`）。
 
-- **插件工具**：外部插件通过 `ToolEditor.add` 注册，或在 `execute.before/after` 钩子里改写输入与结果（`packages/plugin/src/effect/tool.ts`）。
-- **MCP 工具**：`core/src/tool/mcp.ts` 把每个 MCP 工具注册为带命名空间的工具（`name(server, tool)`），调用前以完整名称做权限判定；MCP 服务器断开/重连时工具目录随之变更。
-- **Code Mode**：受限解释器通过宿主工具与扩展全局对象访问外界。模型 execute 入口提供 fetch；它按 webfetch 动作审批、禁止 file URL、逐跳检查重定向拒绝规则，并设 30 秒超时与 20 次重定向上限。独立的 Tool.check 路径不提供 fetch（[fetch.ts](../../opencode/packages/core/src/codemode/fetch.ts#L17-L82)、[Tool.check](../../opencode/packages/core/src/tool.ts#L44-L50)）。
+## Code Mode 脚本、后台与恢复
 
-## 2. 注册、注入与过滤
+- **脚本调用仍走服务工具栈。** 模型得到 `execute` 及其说明，脚本经宿主调用当前请求可达的工具。当模型误把只在 Code Mode 中提供的工具当成顶层调用时，若该请求提供了 `execute`，服务可按 Code Mode 的输入和执行语义派发这个调用。可直接提供的工具也可由脚本按本次供给检查后调用。嵌套调用继续经过工具校验、权限与结果处理（`packages/core/src/tool.ts:643-676,708-774`）。
+- **长耗时分为命令与脚本两层。** 普通前台 shell 达到适用等待时限时可转后台；Code Mode 的命令设有超时时，超时可停止命令并向脚本报告错误；命令超时开关控制默认值和上限。开启 `full_codemode` 时，脚本本身由 job 管理，可后台执行，并向同一会话送达结论。命令超时与脚本超时各自结算（`packages/core/src/tool/plugin/shell.ts:534-551,687-707,741-769`、`packages/core/src/codemode/job.ts:247-345`）。
+- **恢复取决于保存的状态。** 服务保留回合执行声明，启动时恢复或结算中断的回合；重复中断达到上限后转为终结状态（`packages/core/src/session/execution.ts:80-99,173-218`）。完整 Code Mode 下，启动扫描核对脚本 job、原始调用及快照，满足前置条件才尝试重接脚本，其他残留调用走失败或取消结算（`packages/core/src/session/execution/restart.ts:425-483,596-636`）。
 
-- **注册即插件**：内建工具插件与用户插件都注册进 Tool 服务，形成 `Map<id, Tool.Info>` 与预转换的 `ToolDefinition`。
-- **注入快照**：整工具过滤只控制目录可见性；进入执行后由捕获的工具叶子策略授权。重载与释放影响后续快照，已捕获执行器仍可能引用生产方的可变状态。
-- **Agent 级控制**：steps 按逻辑模型调用计数，含文本收束步骤，与工具数量无一一对应。到达上限时请求选择禁用工具，执行回调也拒绝工具调用；新用户输入投递时重置额度（[runner 计数与请求](../../opencode/packages/core/src/session/runner/llm.ts#L200-L271)、[执行兜底](../../opencode/packages/core/src/session/runner/step.ts#L95-L97)）。
-- **MCP 默认 Code Mode**：`plugin/mcp-codemode-defaults.ts` 按 MCP 工具声明决定是否默认进 Code Mode 目录。
+- **持久工具与 REPL。** 工具的持久阶段可保存可序列化的调用数据，便于重接等待；REPL 另受开关控制，状态与 blob 有独立表（`packages/core/src/tool.ts:478-529`、`packages/core/src/codemode/sql.ts`）。
 
-## 3. 参数校验与执行
+脚本执行环境由解释器与已开放的宿主接口界定，文件、网络和进程能力按具体宿主入口及授权生效。功能开关组合、工具同名覆盖、真实 MCP 并发、异常退出恢复和跨平台 shell 超时均未运行验证。
 
-- **校验**：工具执行前，宿主按工具声明的 Schema 解码输入；解码失败时返回带字段说明的工具错误，这段说明会回注给模型，作为下一轮的纠正提示。旧版本遗留的工具别名由输入修复插件在解码前统一改写，例如把 `bash` 映射到 `shell`（`packages/core/src/tool/plugin/tool-input-repair.ts`）。
-- **执行**：runtime 层的 `execute` 承担实际调用，它运行工具实现，把返回值归一化为文本或文件内容，处理图片压缩与超限提示，并把抛出的错误包装成统一结果（`packages/core/src/tool/runtime.ts`）。
-- **进度**：工具在执行过程中可通过 `Context.progress` 上报元数据，这类更新以 `session.tool.progress` 事件广播，客户端据此显示实时状态。
+## 关键源码索引
 
-## 4. 编排循环与工具回合
-
-- **循环位置**：runner 的 llm 层驱动逻辑步骤循环，每一步显式调用一次 llm.stream，流中工具以独立 fiber 执行；下一步从已持久化历史重建请求，不维护内存工具循环（[step.ts](../../opencode/packages/core/src/session/runner/step.ts#L108-L155)、[llm.ts](../../opencode/packages/core/src/session/runner/llm.ts#L212-L220)）。
-- **上限**：达到 Agent `steps` 上限后注入 `runner/max-steps.ts` 的固定提示，要求只输出文本并总结进度。
-- **并行**：同一响应里的多个工具调用可并行执行，事件按调用 id 分别广播。
-- **中断**：中断时进行中的工具与步骤标记 aborted（`Tool execution interrupted`/`Step interrupted`）。
-
-## 5. 审批与授权
-
-- **规则集**：权限以 `Permission.Ruleset` 表示，每条规则记录动作、资源与处理效果三件事。动作可以写成通配符，也可以写成具体工具名；效果分三档：
-
-  - allow：放行；
-  - ask：转入审批，等待客户端答复；
-  - deny：拒绝执行。
-
-  整套规则按列表顺序求值，多层规则由 merge 合并（`packages/core/src/permission.ts`）。
-
-- **默认规则**：`Agent.Info.default` 整体放行，只有读取 env 文件这一项例外：`*.env` 与 `*.env.*` 需要询问，`*.env.example` 直接放行（`packages/schema/src/agent.ts`）。
-- **审批阻塞**：命中需要询问的规则时，服务端挂起这次调用并等待客户端回复。无人值守模式只对原本判为 ask 的调用追加规则重新求值：所有目标资源都改判为 allow 才放行，否则按拒绝处理，原本就是 deny 的调用直接拒绝（[permission.ts](../../opencode/packages/core/src/permission.ts#L184-L209)）。
-- **应用范围**：一次工具调用是否放行，由会话权限列、Agent 权限规则与工具自身策略共同决定。shell 另有一层命令级扫描，解析命令方言与结构来做风险判定（`packages/core/src/shell/scan.ts`）。
-
-## 6. 执行边界
-
-- **进程内执行**：除 shell 外，工具都运行在服务端进程内，直接访问工作区文件与网络（受权限规则约束）。
-- **shell**：由子进程执行命令，权限在调用前判定；本次未找到额外的命令沙箱层。
-- **Code Mode**：受控语法限制直接文件、进程与包访问；网络由宿主 fetch 扩展提供并独立授权，工具调用仍执行各叶子的策略。未实现语法返回诊断。
-- **图片**：工具输出中的图片会按尺寸限制压缩，超出范围时降级为文本提示（`core/src/tool.ts` 的 `normalizeImages`）。
-
-## 7. 结果回注与截断
-
-- **归一化**：结果转成 `text` 或 `file` 内容项；文本超过 2000 行或 50 KiB 时截断并写入 `tool-output` 目录，返回提示让模型改用其他工具分段读取（`core/src/tool-output.ts:13-16`）。
-- **落库**：结果与工具状态通过 durable 事件投影进消息内容，客户端时间线依此渲染工具卡片。
-- **清理**：`tool-output-cleanup` 节点负责清理过期输出文件。
-
-## 8. MCP、Skill 与子 Agent
-
-- **MCP**：MCP 支持 stdio 与 HTTP/SSE 两类传输，远端服务器上的工具以服务器名作命名空间并入工具目录，资源读取交给 `mcp-resource` 工具完成。服务器连接状态变化时，工具目录随之热重载。
-- **Skill**：系统提示会列出当前可用的技能，模型通过 `skill` 工具按名称加载对应文本，`read` 工具在读取文件时也会发现技能文件；技能的内容经提示与加载进入上下文，不向工具目录新增条目（`packages/core/src/skill.ts`、`packages/core/src/skill/discovery.ts`）。
-- **子 Agent**：`subagent` 工具负责派生工作，它新建子会话，或向已存在的子 Agent 追加任务。子会话拿到收窄后的权限；任务完成或失败都通过子 Agent 任务与完成回传通道送回父会话，结果为空或子会话报错时按失败结果返回（`packages/core/src/tool/plugin/subagent.ts`、`packages/core/src/session/subagent-job.ts`、`packages/core/src/session/subagent-completion.ts`）。
-
-## 9. 设计取舍与已确认边界
-
-- **插件化注册**让内建工具与第三方工具走同一套 `add/update` 接口，代价是工具可见性依赖插件装配顺序与激活状态（`Plugin.awaitActivation`）。
-- **快照式注入**把"模型看到的工具"和"实际能执行的工具"分离，权限变化需要重新快照。
-- **结果截断 + 落盘**控制上下文成本，但让模型需要二次读取；截断阈值可通过配置插件调整。
-- **Code Mode** 的外部能力由宿主提供，受限语法与执行额度构成实现边界；解释器实现本身仍属于信任面，静态调查不足以给出绝对逃逸安全保证。
-- **边界**：工具审批的 UI 表现、工具卡片的渲染属于 Chat UI/消息渲染；工具能力清单的横向比较在 Agent 工具横向对比文档。
-
-## 10. 未验证事项
-
-1. 未运行真实工具调用：shell 命令扫描、图片压缩、Code Mode 执行的边界行为未实测。
-2. MCP 服务器热重连、命名空间冲突与工具目录变更未在真实服务器上验证。
-3. 审批 Deferred 在客户端断线、多窗口并发下的行为未实测。
-4. 截断阈值（2000 行 / 50 KiB）与超限落盘的实际触发效果未实测。
-5. 子 Agent 的权限收窄与结果回传在深嵌套场景未验证。
-
-## 11. 关键源码索引
-
-- `packages/schema/src/tool.ts`：Tool.Info/Context/Result/Content
-- `packages/core/src/tool.ts`：Tool 服务、快照与权限过滤
-- `packages/core/src/tool/runtime.ts`：定义转换、执行、内容归一
-- `packages/core/src/tool/plugin/`：内建工具插件
-- `packages/core/src/plugin/internal.ts`：内建插件装配
-- `packages/plugin/src/effect/tool.ts`：插件侧工具编辑与钩子
-- `packages/core/src/permission.ts`：规则求值与审批
-- `packages/core/src/tool-output.ts`：截断与落盘
-- `packages/core/src/tool/mcp.ts`、`packages/core/src/mcp/`：MCP 接入
-- `packages/codemode/README.md`、`packages/core/src/codemode/`：Code Mode
-- `packages/core/src/session/runner/step.ts`、`max-steps.ts`：工具回合与步数上限
+- `packages/core/src/tool.ts`、`packages/core/src/tool/runtime.ts`：工具快照、调用、校验与持久阶段。
+- `packages/core/src/session/runner/step.ts`：每步模型流、工具并发和结算。
+- `packages/core/src/codemode/job.ts`、`packages/core/src/session/execution/restart.ts`：脚本 job 与启动恢复。
+- [仓库分布](../仓库分布/OpenCode-仓库分布调查笔记.md) · [LLM 渠道管理](../LLM渠道管理/OpenCode-LLM渠道管理调查笔记.md) · [已调查能力汇总](../已调查能力汇总/OpenCode-已调查能力汇总.md)

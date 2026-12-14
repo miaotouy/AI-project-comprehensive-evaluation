@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`06bde939fb1e9c4c8d8641d810f0a916b5bce127`（分支：`release`）
+> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
 >
 > 调查方式：直接阅读源码（前端 JS 脚本、服务端端点 `src/endpoints/chats.js`/`groups.js`/`characters.js`、IndexedDB/localStorage 客户端存储），针对全部必查问题逐一核对当前 HEAD 的可执行路径
 >
@@ -133,7 +133,7 @@ swipe 相关的四个字段：
 - **重命名**：服务端用"复制成新文件再删旧文件"实现（`src/endpoints/chats.js:546-577`）；前端改名后同步更新群组的聊天列表或角色的聊天指针，并刷新置顶条目（`public/script.js:10598`、`public/scripts/welcome-screen.js:947`）。
 - **删除**：单聊与群聊分别处理。单聊入口 `delChat` 调用删除接口（`public/script.js:1336`、`src/endpoints/chats.js:579-602`）；群聊由 `deleteGroupChatByName` 删文件并从群组的聊天列表移除，若删的是当前聊天就切到列表最后一个，列表为空则按时间戳造一个新名字（`public/scripts/group-chats.js:2241-2268`）。删除后派发对应的删除事件，IndexedDB 中的 itemized prompt 缓存一并清除（`public/scripts/itemized-prompts.js:352-357`）。
 - **归档**：本次未找到聊天文件层面的归档对象。欢迎屏的置顶只是最近聊天列表的排序偏好，由 `PinnedChatsManager` 存在 accountStorage 里，不写进消息文件（`public/scripts/welcome-screen.js:83-202`）。
-- **恢复**：聊天文件损坏时服务端只丢弃解析失败的行，空文件按新聊天处理；崩溃恢复没有专门机制（见未验证事项）。"无角色临时聊天"在切换时用 sessionStorage 保存与恢复，只跨导航，不跨会话（`public/scripts/chats.js:1857-1879`，调用点 `public/script.js:1684,1693`）。
+- **恢复**：聊天文件损坏时服务端只丢弃解析失败的行，空文件按新聊天处理；崩溃恢复没有专门机制（见未验证事项）。"无角色临时聊天"在切换时用 sessionStorage 保存与恢复，只跨导航，不跨会话（`public/scripts/chats.js:1859-1881`，调用点 `public/script.js:1684,1693`）。
 
 ## 4. 编辑、重试、续写、回退与分支语义
 
@@ -169,7 +169,7 @@ swipe 相关的四个字段：
 ## 5. 列表、分页、搜索与定位
 
 - **最近聊天列表**：接口扫描角色聊天目录、群聊文件和根目录三处，按修改时间排序并让置顶项优先，再逐个文件读出文件大小、消息数、最后消息和预览（`src/endpoints/chats.js:393-505,979-1077`）。读取由 `getChatInfo` 用 readline 流式完成，只看首行元数据与最后一条消息，不整读文件；末行无法解析或缺字段时返回降级预览，消息数按已读条数估算、预览置空，该聊天仍保留在列表里，扫描中途文件被删除则跳过。欢迎屏消费这个列表，并用 `collapsedDisplayed` 控制初始折叠条数（`public/scripts/welcome-screen.js:763-817`）。
-- **单个角色的聊天列表**：`/api/characters/chats`（`src/endpoints/characters.js:1497-1533`），`simple` 模式只回文件名数组。
+- **单个角色的聊天列表**：`/api/characters/chats`（`src/endpoints/characters.js:1498-1534`），`simple` 模式只回文件名数组。
 - **搜索**：搜索接口只在单个角色的聊天目录或单个群组的聊天列表范围内按查询词过滤（`src/endpoints/chats.js:874-977`）。实现上由 `getChatInfo` 逐行把消息正文累积成一个缓冲，交给 `hasTextMatch` 判断，查询词全部出现在同一缓冲内才算命中；结果附带最后 400 字符的预览。本次未找到跨角色或全局的聊天内容搜索入口。
 - **分页**：消息的读取与保存都不分页，界面上"首屏 100 条 + Show more"只是显示层截断，阈值由 `power_user.chat_truncation` 控制，默认 100（`public/scripts/power-user.js:133`）。渲染细节在消息渲染器笔记。
 - **定位**：搜索命中后跳转目标聊天靠 `displayPastChats` 的 `highlightNames` 参数滚动定位（`public/script.js:8560-8564`）。
@@ -198,7 +198,7 @@ swipe 相关的四个字段：
 - **消息级绑定**：转群聊或群聊生成时，消息会被写入头像字段与群聊生成批次号（`public/script.js:6714-6716`）。
 - **模型/渠道**：消息里保存的是生成当时的模型与接口字段快照，渠道引用不落盘，后续请求也不读取这些字段回放，它们只用于界面展示和 reasoning 签名校验（`public/script.js:6690-6691`、`public/scripts/openai.js:615-621`）。
 - **消息附件**：图片与文件保存附件引用，组装请求时分路处理。文件附件由 `appendFileContent` 读取文本并前置到消息正文（`public/scripts/chats.js:508-527`）；图片走媒体附件路径，例如 OpenAI 请求在支持图片内联时调用媒体转换，将图片 URL 加入多模态消息（`public/scripts/openai.js:966-992`）。
-- **Data Bank（知识库）**：附件管理器分全局、角色、聊天三个作用域，分别挂在扩展设置、角色附件表和聊天元数据上（`public/scripts/chats.js:77-81,1488-1804`）。
+- **Data Bank（知识库）**：附件管理器分全局、角色、聊天三个作用域，分别挂在扩展设置、角色附件表和聊天元数据上（`public/scripts/chats.js:77-81,1490-1806`）。
   - **注入路径已核实**：Data Bank 文件由 vectors 扩展的 `ingestDataBankAttachments` 摄取进向量索引，生成时按查询检索，注入为一个独立的扩展 prompt 块，同时记录进 itemized prompt（`extensions/vectors/index.js:53,582-586,644-669`；`public/script.js:5291`）。
   - 它与消息级文件附件是两套并行体系：消息附件随消息文本注入，Data Bank 附件经向量检索注入。
 

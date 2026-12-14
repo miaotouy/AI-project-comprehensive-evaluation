@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/earendil-works/pi`（重点 `packages/ai/`、`packages/coding-agent/src/core/`）
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）
+> 代码快照：`ff33ef42c4bd762cecd6958e3aabbc8e684ceb05`（分支：`main`）；另标快照的小节单独取证，其余小节对应本行
 >
-> 调查方式：只读源码梳理 `packages/ai` 的 Provider/认证/模型目录与 `packages/coding-agent` 的 ModelRuntime 组合层；未运行真实 Provider 请求
+> 调查方式：只读源码梳理 `packages/ai` 的 Provider/认证/模型目录与 `packages/coding-agent` 的 ModelRuntime 组合层；未运行真实 Provider 请求；p4 等专题采用源码增量定向追踪
 >
-> 调查范围：Provider 与 Endpoint 实体、配置生命周期及配置文件/CLI/TUI/Web/桌面端入口、凭据边界、模型目录、协议 Adapter、运行时选路、重试与故障转移、可观测性；Web 端仅检查 p2 插件
+> 调查范围：Provider 与 Endpoint 实体、配置生命周期及配置文件/CLI/TUI/Web/桌面端入口、凭据边界、模型目录、协议 Adapter、运行时选路、重试与故障转移、可观测性；Web 端仅检查 p2 插件；另有 p4 渠道选路与 CLI 本地模型专题
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -219,7 +219,15 @@ CLI/会话层 (AgentSession)
 
 模型和思考级别的即时选择仍写入会话条目；只有在选择器中按 Ctrl+S 才将所选默认值写回设置。模型与思考选择器均支持搜索和 default 标识，避免一次会话中的临时切换意外成为全局默认（`packages/coding-agent/src/modes/interactive/components/model-selector.ts:73-162`、`thinking-selector.ts:37-104`）。
 
-## 12. 关键源码索引
+## 12. p4 的 Provider 实例与 CLI llama.cpp 模板路由
+
+快照：`eefae9281172171e45e052d3bfbb0b089c1009bd`（main）。
+
+p4 的模型渠道是放在工作区的对象，类型决定如何读取账户的模型和如何发请求，实例拥有自己的 Provider ID。服务端按会话 Agent 在该位置可用的渠道列模型；要求模型定义时重新核对它还在该渠道的列表中。worker 再把当前可用且有执行代码的实例注册给 Durable；内建实例按类型加载 pi-ai 的请求实现。见 `apps/p4/plugins/providers/session-models.ts:72-107`、`apps/p4/plugins/providers/worker.ts:20-58`。新版定向复核了选路与目录，未完成全部登录方式、密钥生命周期和失败切换的对照。
+
+CLI 的 llama.cpp 适配器按服务报告的模板能力生成思考档位。模板使用 effort 时，映射进 `chat_template_kwargs`，同时带入开关；模板只使用 `enable_thinking` 时按开关映射。该分支跟随实际模板，不能从同名模型在其他 Provider 上的档位推断。见 `packages/coding-agent/src/extensions/llama/provider.ts:165-207`；未连接模型服务复验。
+
+## 13. 关键源码索引
 
 - `packages/ai/src/types.ts:35-75`：KnownProvider 枚举；`types.ts:794-813`：Model 元数据；`types.ts:695-769`：OpenRouter/Vercel 路由参数
 - `packages/ai/src/models.ts:97-149`：Provider 接口；`models.ts:386-446`：refresh 生命周期；`models.ts:762-862`：createProvider 组合

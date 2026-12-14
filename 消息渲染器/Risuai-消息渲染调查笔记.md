@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/kwaroran/Risuai`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`39f1ac1472d0ef6907ee933c4cf25182ee2aec9f`（分支：`main`）
+> 代码快照：`b50f29ab63d644626fd90c065f037d786da30056`（分支：`main`）
 >
-> 调查方式：只读源码梳理；对 `src/ts/parser/`、`src/ts/process/index.svelte.ts`、`src/lib/ChatScreens/` 逐文件阅读，并用全文检索交叉验证调用点；未安装依赖、未运行应用
+> 调查方式：静态核对消息壳、正文处理和附件分派；按差异复核 Aurora、链接净化、翻译与 Markdown 的 DOM 归属
 >
 > 调查范围：消息数据模型、流式链路、列表窗口化、消息壳层、Markdown 管线、结构化内容（资产 inlay、表情、工具）、HTML/CSS 承载边界、交互反馈、性能策略与扩展机制；明确排除：持久化 schema 与分支数据语义、Composer 与发送控制、导出功能、插件 API 全貌
 >
@@ -115,6 +115,8 @@ Message.data（字符串）
 
 ## 4. 消息壳层与角色分派
 
+Aurora 对用户和角色使用不同消息壳：用户正文在气泡里，角色回复使用独立的头部和正文，均复用既有文本、按钮和生成信息片段。空白消息与 Playground 保留原有分支（`src/lib/ChatScreens/Chat.svelte:1241-1271`）。
+
 消息壳只有一个组件 `Chat.svelte`（1157 行），同时承载用户、角色、评论、首条问候与群聊消息，按角色、评论标记、首条身份与问候语属性分派。`src/lib/ChatScreens/Message.svelte` 是标注"future-proofing 重写"的 27 行 TODO 存根，未被引用。
 
 壳层渲染按主题分四路（`Chat.svelte:1068-1147`）：
@@ -131,6 +133,8 @@ Message.data（字符串）
 正文容器是带 `chattext` class 的 span，内部以 `{#key}` 包住正文组件，键值为重挂载指针；触发器、角色切换等场景自增该指针，指针一变整块正文重挂载。首条消息由聊天屏直接渲染一个独立消息壳，支持问候语分页与 `{{none}}`、`{{blank}}`、空串三种占位文案；评论消息按分支来源数据渲染成分支跳转链接。操作栏集中复制、翻译、编辑、TTS、删除、书签、分支、禁用、禁用以上与 reroll 按钮，桌面端主要按钮直接展示，次要按钮收进弹出菜单（`Chat.svelte:425`）。
 
 ## 5. Markdown、代码与富文本管线
+
+将渲染后的 Markdown 替换回节点时，新节点由原节点的所属文档创建；翻译 HTML 同样在其解析得到的文档内创建替换节点。换行提取也会去掉 Markdown 生成的 `<br>` 后的额外换行，避免把同一处断行重复计入文本（`src/ts/parser/parser.svelte.ts:1866-1892`、`src/ts/translator/translator.ts:396-422`、`src/ts/util.ts:597-616`）。
 
 `ParseMarkdown`（`src/ts/parser/parser.svelte.ts:736-777`）是正文管线的总入口，处理顺序本身是渲染协议：
 
@@ -171,6 +175,8 @@ Chat 的 `displaya` 以 `visualize: true` 调用它，使 `{{file::}}` 这类函
 - 音频：`{{bgm::}}` 输出一个隐藏的 `risu-ctrl="bgm___auto___路径"` 元素，由 `observer.svelte.ts` 的 MutationObserver 轮询接管播放。
 
 ## 7. HTML、CSS 与内容承载边界
+
+净化钩子将已有的链接关系属性统一为 `noopener noreferrer`。这是属性处理分支，适用范围由当前渲染链使用的净化器决定（`src/ts/parser/parser.svelte.ts:74-116`）。
 
 正文 HTML 都要先经 `trimMarkdown` 里的 DOMPurify 清洗，再交给 `{@html}` 输出；历史消息、流式渲染与翻译后重渲染共用这一个清洗点，渲染组件没有绕过它的输出路径。正文组件渲染时还会把模型名编码成零宽字符注入段落标签，但水印开关当前恒返回 false，这段逻辑在本快照中是死代码（`parser.svelte.ts:779-799,860-874`；`globalApi.svelte.ts:2333-2338`）。
 

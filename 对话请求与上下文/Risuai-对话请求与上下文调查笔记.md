@@ -2,11 +2,11 @@
 
 > 调查对象：`https://github.com/kwaroran/Risuai`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`39f1ac1472d0ef6907ee933c4cf25182ee2aec9f`（分支：`main`）
+> 代码快照：`b50f29ab63d644626fd90c065f037d786da30056`（分支：`main`）
 >
-> 调查方式：直接阅读源码（`src/ts/process/index.svelte.ts` 的 `sendChat` 全链、`request/` 各 Provider 的流式实现与工具循环、`memory/` 四个记忆引擎、`globalApi.svelte.ts` 网络层与持久化循环、`src-tauri` 的请求命令），静态追踪调用链与状态分支；未运行应用
+> 调查方式：静态检查发送主链、请求适配和流式回写；按差异复核 Anthropic 增量解码、Lua 监听与流式保存交接
 >
 > 调查范围：一次生成任务的提交入口、任务对象与状态机、历史选择与上下文拼装顺序、token 预算与记忆压缩、Provider 交接与协议适配、流式事件链与节流、完成/异常/半截流收口、停止/重试/续写/重新生成、群聊串行与并发、外部能力注入点、退出恢复与可观测性；消息与会话的 schema、Composer 与按钮工作流、流式文本的 DOM 渲染分别归会话与消息管理、Chat UI、消息渲染器类目
 >
@@ -105,6 +105,8 @@ DefaultChatScreen.svelte sendMain()（144-216；用户消息 push + editinput �
 
 ## 5. 流式事件、缓冲、节流与顺序
 
+Anthropic 的分块读取在按换行拆事件前，以保留解码状态的方式读字节；一个 UTF-8 字符跨网络块时由同一解码器拼接（`src/ts/process/request/anthropic.ts:987-1008`）。
+
 - **OpenAI 流**：请求经 `fetchNative` 发出时带上 openai_streaming 拦截器，拿到原始 SSE 响应体；`getTranStream` 逐行读取 `data: ` 前缀的内容并累积成文本（`request/openAI/requests.ts:972-1136`）。
 - **块契约**：每个输出块是**累计全文**的 `{"0": text}`（多选生成按 choice index 分键，并附带累积的 `__tool_calls`）；`[DONE]` 时一次性 flush。
 - **流内后处理**：reasoning 字段包成 `<Thoughts>`，开启 `extractJson` 时在结束时提取 JSON 字段。
@@ -161,6 +163,8 @@ DefaultChatScreen.svelte sendMain()（144-216；用户消息 push + editinput �
 | 建议 | Suggestion 组件以 `'submodel'` 模式发起非流式建议请求 |
 
 ## 10. 退出恢复、日志与已确认边界
+
+前端的流式回写仍直接改当前会话消息。保存层为当前会话单独建立变更监听，在实验性本地分块模式下可只重编码被标记的会话块，最后仍写回整个存档。它保存已回写的内容，流本身的执行状态仍由生成路径控制（`src/ts/storage/saveChangeTracking.svelte.ts:89-135`；[会话与消息管理](../会话与消息管理/Risuai-会话与消息管理调查笔记.md)第 2 节）。
 
 - **退出**：Web 端的 `beforeunload` 处理只负责阻止离开页面，不中止正在进行的生成；页面隐藏或关闭时没有对应的取消逻辑（`src/preload.ts:16`）。桌面 fetch 层监听调用方 signal，触发时以请求 ID 调用 cancel_streamed_fetch；Rust 侧通过 abort handle 取消单个请求，也提供全部请求取消入口（`src/ts/globalApi.svelte.ts:1841-1867`、`src-tauri/src/main.rs:253-266`）。窗口最终销毁时的网络与进程释放行为尚未运行验证。
 - **持久化**：`saveDb` 监听 `DBState` 变化，任何会话消息改动都经 500ms 防抖触发整库编码（RisuSaveEncoder）写盘，落点是 `database/database.bin` 与其备份，流式写回和半截消息因此会被周期保存。`isStreaming` 是内存字段，切换会话或重启后消失，消息文本本身已经持久化（`src/ts/globalApi.svelte.ts:292-486`）。

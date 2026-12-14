@@ -12,6 +12,12 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## 角色绑定与 Dim profile
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。正文仍保留旧快照的角色字段、目录、界面管理、导入及提示词证据。
+
+桌面角色与原生 profile 分属两层。准备已有原生会话时，适配层先接纳应用侧的 Provider／模型，再把目标交给 `deepchat.agent.ensure`；若分支上的当前模型不同，随后设置该分支的模型。首次创建时也会尝试注册 profile 的模型，解析不到时可省略该字段（`src/main/agent/dim/sessionSettings.ts:54-116`）。
+
 ## 结论摘要
 
 DeepChat 的角色是持久化 Agent descriptor 加上运行时 session policy：

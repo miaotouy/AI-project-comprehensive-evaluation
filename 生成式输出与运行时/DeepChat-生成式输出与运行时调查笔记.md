@@ -12,6 +12,14 @@
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## 内联 HTML 与工作区预览
+
+> 证据：2026-12-11 静态复核 `d19a16a68c795759e8c915503816473b09a76ba4`（分支：`dev`）。本节覆盖以下主链与边界。正文保留旧 Artifact、MCP App、文件工具和工作区的原证据；新版生命周期和跨视图行为仍需专项复查。
+
+**内联 HTML。** Agent 可经显式启用的 `html_render` 工具创建消息内面板，并用后续 section 调用按面板 ID 追加内容。成功工具块把标题、高度与面板标识交给专用视图，渲染走独立宿主 iframe；普通 Markdown 继续用自己的 HTML 安全策略。已完成文档另有原生历史投影路径，和已退役的历史 Artifact 标签分别处理。见 `src/main/tool/agentTools/agentHtmlRenderTool.ts`、`src/renderer/src/components/mcp/HtmlRenderView.vue`、`native/dim-host/src/html_history.rs`。
+
+**工作区视图。** 工作区代码预览和 trace 编辑器由共用的 stream-diffs surface 承接内容装载和释放。项目文件监听、diff 更新和工具写入仍各自拥有生命周期；本节只覆盖编辑器交接。见 `src/renderer/src/components/sidepanel/viewer/WorkspaceCodePane.vue`、`src/renderer/src/composables/useStreamDiffEditor.ts`。
+
 ## 结论摘要
 
 DeepChat 不再把模型输出物化成可执行的内置 Artifact 对象。Agent 改为创建工作区文件并用浏览器工具承载交互式内容；内置 Artifact 的生成、预览与执行运行时已移除，历史消息只保留“标题 + 可复制原文”的静态兼容视图（`docs/architecture/remove-built-in-artifacts/spec.md`）。当前承担生成式输出运行面的机制有四条：

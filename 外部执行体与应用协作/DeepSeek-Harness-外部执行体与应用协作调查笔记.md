@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/deepseek-ai/deepseek-harness`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-11
 >
-> 代码快照：`8bd073392eef6f54e921a093b95076248eb08cbb`（分支：`master`）
+> 代码快照：`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`（分支：`master`）
 >
-> 调查方式：静态源码阅读，覆盖 subagent 服务与六个 provider、MCP 客户端/管理/资源包、ACP 服务器、hooks 双桥与 Claude Code mods 桥、subprocess/terminal/shell、PTC runtime、POSIX SSH provider 家族、forge/liveshare/webhook/plugin-market 等对外协作包；辅以 `docs/subsystems/` 与 `docs/upgrade-guide/`；未运行任何外部 Agent、真实 CLI 或协议往返
+> 调查方式：静态源码阅读；按快照差异复核外部子代理与 ACP 路径，沿连接器、MCP OAuth、IM 和 Liveshare 核对入口与状态；未运行外部 Agent、真实 CLI 或协议往返
 >
-> 调查范围：进程外 subagent provider 的启动/通信/取消与激活模型、MCP 客户端桥、ACP 服务器反向主链、Claude Code/Codex hooks 桥与 mods 兼容层、持久化终端与进程/沙箱执行边界、SSH 远端执行世界、CLI 作为入口，以及 forge/liveshare/webhook 等对外协作面；排除复用宿主 runtime 的进程内 spawn/fork provider 内部细节、普通 LLM Provider、Web 应用、workflow 与 lsp
+> 调查范围：外部子代理、ACP、MCP 与账号授权、hooks、外部进程和 SSH、第三方连接器、IM 托管会话与对外协作入口；模型渠道和本地子代理另记
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -23,6 +23,8 @@ DeepSeek Harness 是 DeepSeek AI 官方的 agent harness，一切能力都是 Co
 
 另有四条**对外协作面**（非 Agent 委派）：forge 读代码托管平台的变更请求、LiveShare 把单个会话共享给外部观看者、webhook 把已认证外部投递变成普通根会话、plugin-market 经市场索引分发插件包。它们都默认不装载，需要显式组合或 profile 选择。
 
+账号型连接器、IM 机器人和外部 Agent 分属三条主链：账号让宿主 Agent 使用第三方服务，机器人把外部消息投递给宿主会话，外部 Agent 自己持有任务的推理与工具循环。
+
 ## 接入角色与系统边界
 
 | 接入角色 | 本仓库对象 | 协议方向与执行位置 |
@@ -34,7 +36,7 @@ DeepSeek Harness 是 DeepSeek AI 官方的 agent harness，一切能力都是 Co
 | 外部协作端 | forge 托管平台、LiveShare 观看端、webhook 投递方 | 宿主按 provider 契约读写；不改变 Agent 循环 |
 
 - 进程内 `spawn`/`fork` provider 创建普通宿主 Agent（独立 preset、深度、可续会话全部支持），与外部执行体分属两侧：前者复用宿主 agent-loop 与 durable 会话，后者各自拥有进程与工具循环且**只执行一次**。
-- SSH 是"宿主进程之外的远端执行域"，但不是外部 Agent：它是 fs/subprocess/sandbox/terminal/PTC 的 provider 实现，属执行边界而非委派主链。
+- SSH 把宿主工具的文件、进程及沙箱操作映射到远端执行域，Agent 循环仍由宿主持有。
 - hooks 命令本身是宿主调度的一次性命令进程，没有自己的 Agent 工具循环，作为"外部工具链协议兼容"样本记录，不单列主链。
 
 ## 完整主链
@@ -70,7 +72,7 @@ DeepSeek Harness 是 DeepSeek AI 官方的 agent harness，一切能力都是 Co
   -> 连接关闭 -> quiesce：逐会话 cancel -> 排水后代 -> dispose 全部 Agent
 ```
 
-服务器只暴露标准 ACP v1 面：创建/恢复/列出/关闭会话、模型与思考等级、MCP 挂载、提交与取消。删除、fork、transcript 重放与附加目录不支持；每次 create 使用配置的默认 provider/model 或由请求监听器提供。
+服务器只暴露标准 ACP v1 面：创建/恢复/列出/关闭会话、模型与思考等级、MCP 挂载、提交与取消。删除、fork、transcript 重放与附加目录不支持；创建会话时使用配置或请求监听器提供的默认模型；挂载文件系统服务时，工作目录先经该服务解析，再写入会话头（`packages/acp/acp/src/session.ts:120-128`）。
 
 **主链 C：MCP 工具桥**：
 
@@ -129,7 +131,7 @@ Claude Code mod（defineMod({ name, version, root, userConfig, register })）
 
 ## 3. MCP：客户端桥、管理器与资源面
 
-- **客户端桥**（`packages/mcp/mcp-client`）：每个插件实例对应一个 MCP 服务器。加载过程会一直阻塞到首次连接与工具发现完成，传输方式可选 stdio 子进程或 streamable-http。源码按连接、换代、超时、探活、传输、凭据、状态与模板等职责分文件实现，工具同步逻辑集中在 `tools.ts`。
+- **客户端桥**（`packages/mcp/mcp-client`）：每个插件实例对应一个 MCP 服务器。传输方式可选 stdio 子进程或 streamable-http。具备认证条件后，连接实例负责握手和首次工具同步；配置了 OAuth 但缺少有效授权的 HTTP 服务器可停在等待授权状态。源码按连接、换代、超时、探活、传输、凭据、状态与模板等职责分文件实现，工具同步逻辑集中在 `tools.ts`。
 - **命名与冲突**：模型可见名 `mcp__<serverName>__<rawName>`，受长度与字符集约束并追加身份哈希；调用只发服务器原始名。同名工具冲突按整代回滚，不留半套注册。
 - **重连**：断线后按有界指数退避重连，每代重新同步；消耗完预算则撤销该服务器全部工具并停止重试。
 - **管理器**（`packages/mcp/mcp-manager`）：汇总各服务器状态与配置面，供设置界面与工具使用；凭据经 `credentials.ts` 走凭据 seam，不落明文配置。
@@ -167,17 +169,31 @@ Claude Code mod（defineMod({ name, version, root, userConfig, register })）
   - `forge-github`：GitHub 侧 provider；
   - `forge-session`：把变更请求绑定到会话，经 `ctx.forgeSession` 暴露给工具；
   - `client-ui-forge`：面板界面。
-- **LiveShare**（`packages/experimental/liveshare`）：把单个会话共享给外部观看者。观看者请求由宿主读入并以观看者自己的 Peer 派发，`share-viewer` 主体经 remote-access 策略裁决，并把共享会话的执行限制在授权工作区内；观看者不获得 owner 工具。
+- **Liveshare**：外部查看者使用绑定身份的 Peer 跟随 Host 会话和执行获准操作。同一工作区的多个会话可共用链接；访问档位、工作区授权和插件方法决定读者能做什么。见[对话导出与分享](../对话导出与分享/DeepSeek-Harness-对话导出与分享调查笔记.md#liveshare发布访问与撤销)。
 - **webhook**（`packages/experimental/webhook*`）：provider 适配器负责认证与 JSON 入库，程序化规则决定条件与外部调用，`ctx.webhookRuntime` 管回调生命周期与基于工作区的根会话创建；不保存投递或完成状态，delivery id 只记录不幂等去重。
 - **plugin-market / plugin-inventory**：市场索引与已装插件清单，配合 `plugin_manager` 做安装与启停。
 - **browser-use 与 computer-use**：`packages/browser-use-*`（Playwright/Chrome DevTools MCP/Stagehand native）与 `packages/computer-use-*`（Cua、Cua macOS、Cua driver MCP/native）构成实验性执行面，模型工具在 `packages/experimental/`。
+
+### 账号连接器和管理表面
+
+连接器账号可分 CLI 和 MCP 两种。以飞书为例，连接器注册受管 CLI、账号状态和 skill，CLI 软件到位后才把运行路径交给模型。登录状态和凭据由原 CLI 配置持有，与用户终端共用；插件页触发检查、浏览器连接、注销和取消。见 `packages/connector/feishu/src/index.ts:48-87` 与同包 `account.ts`。
+
+以 Notion 为例，连接器向 MCP Manager 注册 HTTP 服务及 OAuth 凭据键，向插件页注册账号来源。MCP Manager 暴露连接、正在授权、需要重连等状态；回调和授权尝试由 Host 管理，授权结果保存在凭据域。退出登录时清理对应授权，取消以尝试 ID 为边界。连接后，远端方法经 MCP 客户端同步为模型可用的工具，使用该授权所对应的外部账号。见 `packages/connector/notion/src/index.ts:50-65`、`packages/mcp/mcp-manager/src/index.ts:318-374` 与 `packages/mcp/mcp-client/src/oauth.ts`。
+
+连接器管理面由独立组合包提供。除聚合连接器入口，还能管理写在 profile 中的自定义 MCP 服务器。Host 在保存或删除行时协调配置、凭据与授权；连接器注册的专用账号入口仍保留。见 `packages/experimental/client-ui-connectors/src/index.ts:119-225,308-347`。
+
+### IM 机器人和外部消息投递
+
+IM 机器人是独立的平台应用身份，和飞书等用户账号型连接器分别保存凭据。平台 provider 注册后，已启用的机器人根据自身选项启动，变更选项或凭据会重启对应运行。每个来源分别设置聊天、发送者、可写绑定与可选派发会话；飞书和 QQ 有各自的机器人 provider。见 `packages/experimental/im-connector/src/index.ts:85-117,181-226,525-535`。
+
+IM Host 经 Satori 接收消息，先按来源规则接纳，再持久化并分派；未被其他监听器处理且符合来源派发规则的消息进入对应宿主会话。交付意图单独持久化，恢复时以稳定消息 ID 查找是否已到达会话 inbox，再完成记录。发回 IM 的会话内容要求该会话或托管祖先对目标聊天室持有可写绑定；发送器用操作回执管理平台确认和未知结果。本次未联调平台送达、授权、断线恢复与取消。见 `packages/experimental/im/src/index.ts:118-175` 与同目录 `sessions.ts`、`send.ts:562-584`。
 
 ## 7. 设计取舍与已确认边界
 
 - **一次性外部执行 vs 可续本地子 Agent**：外部 Agent 只回传最终文本、不接受后续消息，换取对任意 CLI/协议的兼容；需要多轮追问时只能用本地 spawn/fork。
 - **激活模型取代前后台二选一**：委派不再区分"前台结果"与"后台 job"，统一返回激活句柄加完成通知，并保留 `delivery: 'caller'` 供程序化调用等待；代价是结果消费方必须处理异步通知。
 - **协议兼容层用宿主沙箱执行外部命令**：hooks 与 mods 的命令受会话沙箱与审批约束，不复刻 Claude Code 的 managed settings 层级。
-- **SSH 是传输而非安全边界**：远端文件效应由被选中的远端沙箱 provider 执行；连接丢失时如实报告未确认结果，不重连重放可能已执行的动作。
+- **SSH 与沙箱分工**：远端文件效应由被选中的远端沙箱 provider 执行；连接丢失时如实报告未确认结果，不重连重放可能已执行的动作。
 - **对外协作面默认关闭**：forge、liveshare、webhook、plugin-market 都需要显式组合或 profile 选择，避免默认暴露网络面。
 - **委派能力边界**：仓库不含 E2B 远程沙箱包族，也没有独立的 `subagent-in-process-driver` 包。后台委派沿上述 activation 入口启动并通过通知交付结果，下列旧式参数与 jobs 收集做法均无实现：
   - `backgroundMode`
@@ -208,3 +224,5 @@ Claude Code mod（defineMod({ name, version, root, userConfig, register })）
 - 对外协作：`packages/experimental/forge*/src/*`、`liveshare/src/host/fork-enforcement.ts`、`webhook/src/*`、`packages/boot/plugin-market/src/*`
 - CLI/入口：`packages/boot/cmdline/src/index.ts`、`apps/cli/src/bin.ts`、`apps/cli/reference/README.md`
 - 文档：`docs/subsystems/{subagent,ssh,mcp,approval,claude-code-mods,forge,liveshare,webhook}.md`
+
+返回[已调查能力汇总](../已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md#agent-运行时与外部协作)。
