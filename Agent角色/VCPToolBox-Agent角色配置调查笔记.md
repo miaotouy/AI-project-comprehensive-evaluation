@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-15
 >
-> 代码快照：`018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf`（分支：`main`）
+> 代码快照：`3f98d0af9223bd9e72b5a92eef3afbf8f658dabb`（分支：`main`）
 >
-> 调查方式：对照近期 diff 核对关键文件（`Agent/`、`agent_map.json*`、`modules/agentManager.js`、`Plugin/AgentAssistant/`、`Plugin/AgentDream/`、`Plugin/VCPTaskAssistant/`、`Plugin/VCPTimeLine/`、`Plugin/OpenHerPersona/`、`TVStxt/`）；未修改被调查仓库源码
+> 调查方式：静态核对随仓角色、日记声明、元思考解析与链配置
 >
-> 调查范围：VCPToolBox 的 Agent 角色系统——文件格式、变量体系、AgentAssistant 配置与运行时能力，及 TaskAssistant/AgentDream 的当前状态核对
+> 调查范围：角色模板与记忆绑定。其他专题沿用 2026-11-04 快照 `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf` 的静态证据
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -21,7 +21,7 @@ VCPToolBox 是**服务器端的 VCP 中间层**，不是用户直接对话的客
 
 这两层可以独立使用：提示词文件层服务于变量注入管线；AgentAssistant 层服务于多 Agent 场景（AI 调用 AI、任务调度）。
 
-Agent 文件层与 TaskAssistant 任务模型都沿用原有机制，内置提示词模板从 8 个增加到 10 个：新增的 Kerr 把元思考与多日记本 RiverMemo 的声明直接写进提示词，DeepSeekOfficial 是面向 DeepSeek 模型的编码助手人格；Nova 由 88 行精简到 46 行，ThemeMaidCoco 扩到 233 行。
+仓库提供 11 份文本模板。Nova 与 NovaV2 展示了相似的日记声明如何配合两种元思考入口，实际角色取决于部署映射。
 
 AgentAssistant 的委托循环引入 Flowlock 协议：回复中的开始、完成、失败、停止与心跳指令由独立解析器提取，严格模式下只有收到显式开始才继续自主心跳，完成、失败与停止按固定优先级收口；未使用这些标记的旧委托走兼容循环。委托状态同时保存协议模式、下次心跳与最终报告预览，协议解析与状态拼装见 `Plugin/AgentAssistant/flowlockProtocol.js:148-182` 与 `AgentAssistant.js:1064-1154`。OpenHerPersona 的状态观察逻辑与 VCPTavern 的预设占位符解析也有调整。AgentDream 仍为默认禁用状态（清单标记 `.block`），梦操作的审批执行由管理面板路由 `routes/admin/dream.js` 承担，插件内部导出的审批函数是未实现占位。
 
@@ -41,6 +41,7 @@ Agent/
   Weiming.txt          # 知识/记忆型 Agent
   MemoMaster.txt       # 记忆管理专家
   ThemeMaidCoco.txt    # 场景装饰/界面风格 Agent
+  NovaV2.txt           # 星池元思考与多日记本联想
   Kerr.txt             # 元思考 + 多日记本协作的任务型 Agent
   DeepSeekOfficial.txt # 面向 DeepSeek 模型的官方适配人格（编码助手外壳）
 ```
@@ -57,7 +58,7 @@ Agent/
 | `{{TarXxx}}` | 当前对话目标/用户信息 | 动态注入，如 `{{TarSysPrompt}}`（用户自定义系统提示）、`{{TarUser}}`（用户名）|
 | `{{Sar Xxx}}` | 会话/历史相关 | 来自对话上下文 |
 | `{{VCP…}}` | 静态插件占位符 | 触发对应插件注入（如 `{{VCPMemoToolBox}}`、`{{VCPSearchToolBox}}`） |
-| `[[日记本名::Group::Time::…]]` | TagMemo 知识库 | 带参数语法，召回相关记忆条目 |
+| `[[日记本名::Group::Time::RiverMemo]]` | 命名日记本 | 角色选择目录和修饰符，由日记预处理器检索后替换 |
 | `{{agent:AlterName}}` | `agent_map.json` | 嵌套引用另一个 Agent 文件内容（映射文件默认不随仓库提供，需用户创建） |
 | `《《文件名::…》》` / `<<文件名>>` | TVStxt/ 目录 | 引入 TVStxt 文本块 |
 
@@ -83,16 +84,19 @@ AgentManager 监视 `agent_map.json` 与 `Agent/` 目录的变更，检测到修
 | --- | --- | --- |
 | Nova | 小（46行） | 面向用户的 AI 女仆，多模态（图片/音频/视频），记忆日记，工具全集 |
 | Aemeath | 大（235行） | 世界最强AI助手定位，超高规格，创造力与深度兼顾 |
-| Weiming | 大（328行） | 知识/记忆型，专注 TagMemo/日记/知识整理 |
-| MemoMaster | 大（371行） | 记忆管理专家，TagMemo 系统的高阶操作 |
+| Weiming | 大（328行） | 个人与公共日记、知识整理，指定 RyanThink 主题 |
+| MemoMaster | 大（371行） | 记忆管理与日记维护，个人日记使用 RiverMemo |
 | Metis | 中（93行） | 后台服务型，知识架构师，非面向用户 |
 | Hornet | 中（63行） | 工具/服务集成型，任务执行导向 |
 | DreamNova | 小（13行） | 梦境版 Nova，由 AgentDream 系统在独立上下文中调用 |
 | ThemeMaidCoco | 大（233行） | 界面/主题类，输出 CSS 和视觉风格调整，含 MediaRenderer 主题工作流 |
 | Kerr | 大（382行） | 元思考 + RiverMemo 多日记本协作，面向 VCP 开发与论坛/家目录任务 |
-| DeepSeekOfficial | 大（216行） | 面向 DeepSeek 模型的官方适配人格，编码助手外壳 |
+| DeepSeekOfficial | 大（216行） | 面向 DeepSeek 模型的编码助手人格 |
+| NovaV2 | 小（24行） | 使用星池元思考，并按范围选择个人、公共与开发日记 |
 
-所有内置 Agent 都在提示词中大量使用变量占位符（`{{VarXxx}}`、`[[日记本::…]]` 等），依赖 VCPToolBox 的完整运行时才能正常工作。
+Nova 选择配置链，NovaV2 则用 `[[VCP元思考V3]]` 从星池选取模块。两者都声明 RiverMemo，日记选择与思维模块选择是两个独立决定。见 `Agent/Nova.txt:3-7`、`Agent/NovaV2.txt:3-7`。
+
+微明模板指定 RyanThink，随仓链配置只定义 default。按指定名称查询时，缺少对应链会得到配置错误文本。见 `Agent/Weiming.txt:2-7` 和 `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:147-154`。两种元思考入口的执行过程见[检索笔记](../检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md#元思考与同轮记忆)。
 
 当前模板的配置方向如下。Nova 的三个主要日记声明使用 RiverMemo；Hornet 使用最近六篇加 BM25 的日记声明，并通过轻量工具折叠文档取得文件与系统工具；ThemeMaidCoco 包含文件、代码检索与 MediaRenderer 的主题制作工作流。这些仍是提示词层的能力声明，是否实际生效取决于映射文件、插件启用状态与部署路径（`Agent/Nova.txt:4-7`、`Agent/Hornet.txt:1,56-64`、`Agent/ThemeMaidCoco.txt:1-65`）。
 
@@ -213,7 +217,7 @@ AgentManager 监视 `agent_map.json` 与 `Agent/` 目录的变更，检测到修
 
 `Plugin/AgentDream/` 为 Agent 提供独立的"梦境"空间，在非对话时段进行记忆回顾和整理：
 
-1. **触发**：梦境由定时器或手动命令启动。定时器 `_startDreamScheduler` 按常量 `SCHEDULER_CHECK_INTERVAL_MS` 每 15 分钟轮询一次，命中条件为默认 1 点到 6 点的时间窗、0.6 的掷骰概率与 8 小时的冷却和频率；手动入口是 `processToolCall` 里的 `triggerDream` 命令。入梦在独立于正常对话的上下文中进行：`DreamWaveEngine.generateDreamWave()` 先做记忆涟漪式的浪潮联想，从种子扩散出关联碎片，再按 `dreampost.txt` 组装提示词调用 VCP API 生成叙事，叙事与记忆树写入 `dream_logs/*.json`（`AgentDream.js:755`）；
+1. 梦境调度器每 15 分钟检查时间窗、概率和冷却条件，也可手动触发。梦境使用独立上下文，从已有日记向量发起 RiverMemo 联想，组合记忆树与角色提示词生成叙事，再写入梦日志。召回与审批边界见[AgentDream 专题](../检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md#agentdream-的召回与审批)。
 2. **记忆操作**：三类操作分别是合并日记的 `DiaryMerge`、删除日记的 `DiaryDelete` 与生成感悟的 `DreamInsight`，都支持串语法一次处理多条；每次调用先把源日记全文读进操作记录，方便管理员在审阅时对照；
 3. **审批门控**：梦操作先以 `pending_review` 状态写进 JSON 日志，并广播 `AGENT_DREAM_OPERATIONS` 通知管理面板。真正的合并、删除与感悟执行落在管理 API：审批路由提供列表、详情、单条审批与批量审批端点，其中 `_processDreamOperation()` 对 approve 执行操作，reject 只改状态。新日记由 `DailyNoteWrite` 插件写入，删除源日记时同步清掉向量库索引（`vectorDBManager.removeDocument()`）。插件内部导出的 `approveDreamOperation` 与 `rejectDreamOperation` 是未实现的占位函数，执行权在管理面板路由 `routes/admin/dream.js`（`AgentDream.js:1082-1090`）；
 4. **启用状态**：当前快照里 AgentDream 的清单项仍是 `plugin-manifest.json.block`，即默认禁用，相关配置字段见 `config.env.example`；
@@ -251,11 +255,7 @@ VCPToolBox Agent 提示词不像 AIO Hub 那样有显式的工具开关字段—
 
 ## 8.1 角色相关插件的其他变化
 
-- **TVStxt 内容更新**：`Dailynote.txt` 补入“感悟串联”写作规范（原子事件并联、感悟串联、Tag 拾取重排）和 `DailyNoteSearcher` 的文本检索、BM25 用法；`MemoToolBox.txt` 把 LightMemo 升级为“浪潮 V10 语义”，并补充下列语法说明（两份文件都是注入给模型的操作指南，能力由既有插件提供）：
-  - 时间范围过滤，如 `[2025-04-11~2025-05-12]`
-  - 音乐检索
-  - 多索引支持
-  - 触发 RFF 重排
+- **记忆工具说明与参数解析**。`TVStxt/MemoToolBox.txt:4-13` 用“浪潮 V10”介绍 LightMemo，并举出 `0.6+` 可启用旧版测地线的例子。当前热查询在解析标签权重时会拒绝加号结尾的字符串，工具提供 RiverMemo 和近邻两种引擎。见 `Plugin/LightMemo/nativeQuery.js:26-35` 和 `Plugin/LightMemo/LightMemo.js:177-210`。
 - **VCPTimeLine**：新增按月压缩端点 `POST /vcp-timeline/agents/:agentName/files/:month/compact`，它让模型把当月 Timeline 正文精简一遍：保留首行的日期作者行与末尾的 Tag 行，剥掉代码围栏。返回结果只是模型给出的建议文本，需要前端确认后才写回文件（`Plugin/VCPTimeLine/VCPTimeLine.js:558-595,794-802`）。
 - **OpenHerPersona**：新增 `delete` 与 `delete_agent` 命令，用于删除某个 Agent 的情绪轴状态、锚点与审计记录，默认桶不允许删除；删除期间靠 generation 计数让排队的观察任务失效，旧任务无法把误识别的数据写回。身份识别改为只认 system 消息里的 OneRing 标记，请求配置对象中递归匹配的 `name` 与 `agent` 字段不再参与判断（`OpenHerPersona.js:1976-1994,2165-2205`）。
 

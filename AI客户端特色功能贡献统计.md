@@ -2,7 +2,7 @@
 
 > 对比对象：`AIO Hub`、`AstrBot`、`Chatbox`、`Cherry Studio`、`Codex`、`DeepChat`、`DeepSeek Harness`、`Hermes Agent`、`Jan`、`LobeHub`、`Manifold Desktop`、`NextChat`、`OpenCode`、`OpenClaw`、`OpenOcta`、`Open WebUI`、`Pi`、`RikkaHub`、`Risuai`、`SillyTavern`、`VCPChat`、`VCPMobile`、`VCPToolBox`、`Octopus-SI-OS`
 >
-> 对比更新日期：2026-12-11
+> 对比更新日期：2026-12-15
 >
 > 依据：各项目独特功能、通用专项与已调查能力汇总中的静态源码证据；具体来源及快照按各单篇记录。功能族按完整产品契约归并，工程、安全和可靠性机制另表记录；外部生态材料只补充已确认主链的可迁移性证据。
 >
@@ -21,7 +21,7 @@
 - **AIO Hub** 的覆盖面最宽。网页蒸馏室、窗口自动化语言、实时字幕 OCR、跨播放器弹幕和对话分享稿工作台构成主贡献；Git 提交台、长文翻译与 Recall 思绪集计辅助贡献。它还在 F18 以 HTML/SVG/JS/Canvas iframe 小应用和 Action Button 计可执行消息的辅助贡献，在 F02/F03 以角色卡导入、独立世界书编辑器及真实条件注入运行时计 ST 兼容辅助贡献。Recall 参考 VCP 的记忆召回路线后形成独立产品面，采用预设法与候选模块组成的检索管线，以 SQLite 为真源并使用 `【recall::…】` 严格占位符协议；它的工程产品化完整，但不再与 VCP 的上位记忆演化能力拆成两个主贡献族。Knowledge 是主动资料库工具；当前后台目录与宏运行时分别约束可调用方法和请求展开。
 - **Hermes Agent、OpenCode、Open WebUI** 分别在持续 Agent 后端、编码会话服务、多人模型工作区三个方向形成宽覆盖。Open WebUI 的 Channels、Notes、Memory、Calendar、Automations 和 Arena/ELO 均形成完整产品链。
 - **VCPChat** 以 Agent 可控 Hi-Fi 播放器、系统级划词助手、双语自动语音链和 Scriptorium 共笔文坊（VDOC/VPPTX 工程 + 文脉 PR 审批）构成主贡献，论坛客户端、RAG Observer 和 3D 物理骰子则扩展 VCP 运行时。Loom v1.4.0 与 VCP Agent WebCore 属于 LoomAPP 数据驱动创作运行时，不重复计数。
-- **VCPToolBox** 的 RAG/记忆系统不能只按一个“高级召回”功能计量。复核后拆为两个主贡献族：TagMemo/RiverMemo 负责生成前自动召回、私人语义传播、拓扑重排与解释；VCP 元思考负责用持久链配置逐簇递归检索，并让前一阶段结果改变后一阶段查询。此外，新版正式确立了 F108 “渠道与前端劫持代理（VCPBridgeServer）” 为主贡献，使其主贡献分提升至 13 分。公开的 [VCP-Disco-Elysium-Mod](https://github.com/biyuqingtan-lab/VCP-Disco-Elysium-Mod) 进一步证明这条链已经形成可迁移的内容资产契约：外部作者可以把“内心会议簇 + 四属性域 + 24 个原子模块”连同语义组配置打包，按 K 值组合成不同认知构型并直接部署 to VCP 的日记/RAG 目录；它是 F102 的生态证据，不作为新增项目或重复主贡献。LightMemo 的 KNN/TagMemo/RiverMemo 同候选域对照属于调优与验证机制，另入机制表；一致性预览/修复作为自动召回族的维护子链，Rust/Rayon 内核和 RAG Observer 分别归原生计算机制与辅助观察表面，不重复抬分。AIO Recall 作为后续独立产品化形态，仍在自动召回族计辅助贡献。多观点 Agent 会议同样是主贡献，Skill 目录索引作为 Skill 生命周期族的辅助贡献；全盘文件检索、Agent 邮箱、金融聚合、仓库文档 MCP 客户端与管理员认证码分别属于常规系统/服务接入、领域工具或支撑机制，不因主链闭合而抬高产品分。
+- **VCPToolBox** 的记忆能力分两项主贡献。RiverMemo V5 把日记片段带入当轮上下文，元思考按链或星池组织思维材料。LightMemo 的检索对照归入调优机制，场图回放归入排序观察。独立的协议代理、多观点会议和技能索引按各自功能族计入。
 - **媒体创作类目已正式建立，但不新增统计分。** AIO Hub、VCPToolBox、Chatbox 的 F48 仍按原口径计入；[媒体创作横向对比](媒体创作/媒体创作横向对比.md)只把三者共同的任务、历史、资产和结果复用契约抽出比较，VCPChat 的 ComfyGen/Loom/Scriptorium 与 Hi-Fi 播放器保留为扩展或相邻边界。
 - **DeepChat、LobeHub、Cherry Studio、AstrBot** 分别覆盖 IM 遥控与 Skill 迁移、任务调度与个人记忆、小程序与全局搜索、Agent Sandbox 与主动式 Agent。LobeHub 的 Goals（目标闭环）与 Project（实体项目）分别为主链确认的主贡献和辅助贡献，DeepChat 的 CLI 本地控制平面归入“外部表面驾驶本地会话”主贡献族。
 - **DeepSeek Harness** 已纳入比较对象。模型在会话中检查、定义、运行、停止和删除自身 Cordis 插件的自引用运行时，以及由会话事件日志持久化并可跨恢复、分叉和压缩一致重放的 plan mode，各形成一个主贡献族；同会话 goal 以事件溯源目标、轮次预算和连续阻塞判定补充目标闭环，session-local schedule 以“日志规则 + 可弃定时投影 + 原会话回合投递”补充定时 Agent 族，均计辅助贡献。进程沙箱、能力缝和子代理委派策略进入机制表，不重复计产品分。
@@ -65,23 +65,23 @@
 
 ## VCP RAG 专项拆解
 
-此前的 F66 把触发方式、检索程序、排序内核、观察面和维护工具都压进“记忆演化”一行，读者无法判断 VCP 究竟改变了哪些产品契约。本次按“谁触发、操作什么事实源、结果如何进入下一轮”重排如下；同一主链内部的算法阶段仍不重复计分。
+按触发者、事实来源和输出用途区分自动注入、代理查询与后台维护。同一次检索的候选生成、排序和轨迹展示合并计量。
 
 | 层次或入口 | 已确认主链 | 用户得到的能力 | 统计归属 |
 |---|---|---|---|
 | RAGDiary 自动注入 | system 消息中的日记占位符进入日记插件预处理，再经作用域检索并替换回最终上下文 | Agent 无须先决定调用搜索工具，相关长期记忆在生成前进入本轮认知环境；实现入口为 `RAGDiaryPlugin` | F66 主贡献 |
-| TagMemo V9 + RiverMemo Topology V3 | 当前上下文降噪、标签传播和候选扩展后，由 Rust/Rayon 完成拓扑重排并生成解释元数据 | 召回顺序受私人日记网络、上下文与相对拓扑共同校准，并保留可观察的排序依据；关键解释字段为 `omega/regime/role/topologyBonus` | F66 的排序与解释子链，不再拆分加分 |
-| VCP 元思考 | `[[VCP元思考:链名::修饰符:k序列]]` → 持久链配置 → 逐语义簇检索 → 阶段结果向量与原查询融合 → 驱动下一阶段 | 用户或 Agent 可以声明一个可复用的递归检索程序，而非只做一次相似度查询 | F102 主贡献；公开第三方模组证明思维簇可以作为可迁移内容资产分发 |
+| RiverMemo V5 与场图回放 | 日记范围内取双曲候选，结合标签观测排序。另发查询可取得粗筛、传播和得分轨迹 | 观察一条记忆为何进入结果 | F66 的排序与解释环节 |
+| VCP 元思考 | 配置链按簇推进，星池入口结合当轮记忆选择模块 | 角色可以复用思维材料和组合规则 | F102 主贡献 |
 | 第三方思维簇资产 | 外部仓库提供内心会议簇、四属性域、24 个原子模块和语义组配置，放入 VCPToolBox 日记目录后由日记插件加载，并通过 K 值选择认知构型 | 思维簇从后端内部文件变成可分享、可安装、可二次编排的 Agent 人格/认知内容包；配置文件为 `semantic_groups.edit.json` | F102 的生态证据；不单独计分，仓库采用 CC BY-NC-SA 4.0 |
-| LightMemo SearchRAG | Agent 工具调用 → 日记或 TDB 冷知识作用域 → KNN/BM25、TagMemo 或 RiverMemo → 可选 Rerank/AIMemo 总结 → 工具结果回注 | Agent 可主动查记忆、限定署名/文件夹/时间，并选择检索构型 | 主链确认；主动 RAG 工具本身较常规，不另计产品分 |
-| LightMemo TagMemoAB | 同一 SQL 权限域、查询向量和候选事实域 → KNN/TagMemo/RiverMemo 三轨 → Top-K 重合率与统一排名 | 维护者能在可比条件下测量不同记忆内核的排序差异 | M18 机制贡献 |
-| 一致性与调优面 | RAG 参数热加载、标签配置 → 一致性 preview token → 明确 apply → 增量重索引；管理台提供 RiverMemo/TagMemo 控制面 | 记忆网络可以先预览再修复，并在不重启主服务的情况下调整检索参数 | F66 的维护子链；不把设置页或 CRUD 单独计分 |
+| LightMemo SearchRAG | 日记与原生冷知识分流，热日记支持 RiverMemo 或近邻查询，可接外部精排 | Agent 主动选择范围与检索方式 | 主动查询入口 |
+| LightMemo 检索实验 | 两组候选各自初排和关系排序，外部评分使用两池并集 | 可区分候选来源与名次变化 | M18 机制贡献 |
+| 一致性与调优 | 标签一致性预览后凭令牌申请执行，服务端核对快照 | 维护者可先查看影响范围 | F66 的维护环节 |
 | AgentDream | 定时/手动触发 → 多层记忆种子与联想 → LLM 梦境叙事 → 合并/删除/感悟操作 → 人工审批写回 | 记忆在非对话时段被主动整理，破坏性变更经过审批 | F08 主贡献；默认禁用 |
 | VCPChat Memo 工作台 | 日记浏览/搜索 → 神经云图与关联选择 → 编辑、合并和发布 | 人类可直接查看和整理 Agent 的记忆网络 | F73 主贡献 |
 | VCPChat RAG Observer | 后端 VCP Info/WS 事件 → 独立透明窗口 → 召回阶段展示与工具批准/拒绝 | 用户持续观察 RAG 与工具信息流 | F93 辅助贡献；依赖外部 VCP 后端 |
 | VCPChat DeepMemo 2.0 | 以可信会话身份查询 VCP-CDS 中央聊天历史，排除当前主题后扩展窗口、可选精排并回注工具结果 | Agent 可主动回看其他会话中的相关对话片段，模型参数不能覆盖可信会话身份；身份字段为 `agentId/topicId` | 主链确认；属于常规会话历史 RAG，不另计特色分 |
 
-边界说明：TDB 冷知识库的 BM25 + 稠密向量 + 图扩散、AIMemo 候选总结、附件/时间/署名过滤都增强了检索链，但仍服务于 SearchRAG 的同一主动查询目标。RiverMemo 的查询降噪、守恒传播、双尺度场、候选曲线和 Ω 泛函是同一排序契约的内部阶段。第三方思维簇仓库是外部内容资产，不是本次 20 个项目比较对象；它用于证明 VCP 的思维簇生态已经出现可公开分发形态，不把外部仓库的内容创作误记为 VCPToolBox 的新增代码或独立分值。若按模块名逐项计分，会重新造成实现复杂度与产品贡献混算。
+热日记与冷知识库分别管理索引。LightMemo 实验中的旧向量基线只参与对照。第三方思维簇模组提供内容可分发的生态证据，归在 F102。详见[VCPToolBox 检索笔记](检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md)。
 
 ## 产品功能统计
 
@@ -135,8 +135,8 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | F63 | 闭环 Agent 学习与后台复习 | Hermes Agent | - | 按轮次或工具迭代 fork 复习记忆和技能并回写主环境 |
 | F64 | Agent 自创建、改进和维护 Skill 的生命周期 | Hermes Agent | VCPToolBox、OpenOcta | Hermes 覆盖 create/patch/归档、用量侧车和 curator；VCPToolBox 的 SkillBridge 提供目录扫描、元数据索引与按需展开，但不含自进化闭环；OpenOcta 可从整段会话生成 SKILL.md 并预览下载，但安装需再走上传/保存，未形成自动评估与回写 |
 | F65 | 跨会话持久记忆与用户建模 | LobeHub、Open WebUI | Hermes Agent、SillyTavern、OpenOcta | 结构化/文件记忆可提取、检索、编辑并进入后续对话；OpenOcta 的 Knowledge Vault 以可编辑 Markdown 文件、全文/向量混合索引、双链图谱和 `memory_search` 提供用户维护的长期资料面，但没有用户建模或自动写入 |
-| F66 | 生成前自动召回与私人语义拓扑重排 | VCPToolBox | AIO Hub | SillyTavern 的 World Info/世界书建立了生成前条件注入范式；VCP 以日记占位符在请求前自动触发召回，再由 TagMemo/RiverMemo 完成上下文降噪、标签传播、候选拓扑读出、排序解释和作用域约束，使记忆成为每轮上下文环境而非仅供 Agent 选择的搜索工具。AIO Recall 参考 VCP 路线，以思绪集、可插拔候选模块、严格占位符、SQLite 真源和监控面形成独立产品化，计辅助贡献 |
-| F102 | 可配置的逐阶段递归检索思考链与可迁移思维簇生态 | VCPToolBox | - | `[[VCP元思考:…]]` DSL 选择持久化链与语义簇，每一阶段检索结果的平均向量会与原查询融合，生成下一阶段查询；链配置、缓存、自动选链参数和 RAG Observer 事件形成独立于单次召回的执行与观察契约。公开第三方 VCP-Disco-Elysium-Mod 将 1 个启动簇、4 个属性域、24 个原子模块和语义组配置打包为可直接放入 `dailynote/` 的内容资产，并用 K 值定义认知构型，说明该契约可被外部作者复用。当前 VCP 快照只有 default 链，文档所称 `thinktheme/*.json` 未实现，运行效果未验证 |
+| F66 | 生成前自动召回与私人语义拓扑重排 | VCPToolBox | AIO Hub | 角色通过日记声明选择范围，RiverMemo V5 结合当前对话和个人标签关系排序后写回提示词。AIO Recall 以思绪集、可插拔候选模块和监控面实现同类自动召回。 |
+| F102 | 元思考与可迁移思维簇 | VCPToolBox | - | 配置链按阶段融合命中向量与原查询，星池可结合日记信号选择模块。[第三方思维簇模组](https://github.com/biyuqingtan-lab/VCP-Disco-Elysium-Mod)展示了内容资产的复用方式。 |
 | F73 | 神经云图与日记记忆工作台 | VCPChat | - | 将记忆网络、搜索、日记和可视化组织为独立用户工作台 |
 | F111 | 远端日记与个人知识工作区 | VCPMobile | - | 手机端围绕远端日记文件形成文本/语义搜索、编辑、基线冲突处理、创建、移动与批量管理闭环；事实源和语义索引仍由外部 VCP 服务持有 |
 | F82 | Agent 私有资产协议与作用域管理 | AIO Hub | - | agent-asset 协议把资产绑定 Agent，并贯通管理、宏注入和渲染 |
@@ -272,7 +272,7 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | M15 | 多引擎共享 OCR 平台与跨工具复用 | AIO Hub | VCPChat | OCR 引擎、Profile 与执行入口被字幕、转写、窗口自动化或桌面感知工作流共同消费 |
 | M16 | 备份/恢复覆盖主数据库并做写方排空 | Cherry Studio | - | 备份 v7 full/slim 双布局均含 `cherrystudio.sqlite`，恢复经 checkpoint + 崩溃安全 promotion 门原子替换，备份前对写方 quiesce（已接通） |
 | M17 | JSONL 原子发布与 torn-tail 修复 | Pi | - | 整文件临时文件 + 原子 rename 发布，fork 与 torn-tail 截断共用同一原子路径，同 cwd+id 并发 create/fork 拒绝 |
-| M18 | 同权限候选域的多检索构型对照 | VCPToolBox | - | LightMemo 让 KNN、TagMemo V9、RiverMemo Topology V3 共用 SQL 作用域、查询向量和候选事实域，输出三组 Top-K 重合率与统一排名；它验证和调优记忆寻址，不另算一种用户记忆能力 |
+| M18 | 多路检索与评分对照 | VCPToolBox | - | LightMemo 的 `memory_ab` 并列展示旧向量和双曲片段两路的初排与 RiverMemo 结果。外部 Rerank 和 JEV 对去重并集评分。比较两个引擎时，候选来源与排序都可能改变。 |
 | M19 | 双层安全模型的插件运行时沙箱 | Risuai | - | v3.0 插件在 CSP 隔离 iframe（sandbox 仅放行 allow-scripts/allow-modals/allow-downloads、`connect-src` 置 `'none'`）内经 postMessage RPC 运行，含 SafeDocument/SafeElement 包装、流桥、AbortSignal 转发与热重载；v2.1 走 AST 静态检查与符号改写。为浏览器端插件扩展提供可复制的权限切分原型 |
 | M20 | 可重放的子 Agent 委派策略与多 Provider 能力缝 | DeepSeek Harness | - | 一个委派契约承接同进程 spawn/fork 与进程外 ACP、Claude Code、Codex、dsh SDK；父沙箱快照、子审批恒拒和 delegation scope 以事件写入子会话，可冷恢复且不能由子 Agent 扩权 |
 | M21 | 外部消息发送者与设备接入的显式准入审批门 | OpenClaw | - | 把渠道 allowlist 与设备接入升级为带请求、一次性码、过期与挂起上限、显式批准/驳回的审批工作流；批准持久化进白名单并驱动下一次准入，默认 fail-closed，为多消息渠道与设备配对提供统一的可审计接入决策（静态主链确认，未运行验证） |

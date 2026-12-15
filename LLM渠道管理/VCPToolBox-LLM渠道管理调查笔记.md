@@ -401,7 +401,7 @@ VCP 实现渠道与前端劫持的核心组件为独立 Service 插件 `VCPBridg
 代理还提供两个连通性探活端点，`GET /v1/models` 与 `GET /v1/:profile/models`，返回由 `defaultModel` 和 `modelMap` 键值集合拼出的 OpenAI 风格模型目录，配置为空时回退一个占位模型，供客户端做健康检查。`chat`、`responses`、`messages`、`beta` 前缀路径不被这两个端点拦截，继续交给下游代理路由；开启 `debugMode` 后另会打印请求路径、原始模型和命中的 profile（`bridgeserver.js:1008-1029`、`:880-887`）。
 
 #### 2. 主服务全链路接管（protocolBridge）
-- **定位**：如果不仅需要劫持提示词，还希望下游 CLI/客户端透明接入 VCP 的 RAG（RiverMemo/TagMemo）、变量系统（Tar/Sar/Var）和全量工具生态，则将客户端 Base URL 指向主服务端口（默认 `6006`）。
+- **主服务入口**。需要同时使用提示词变量、日记检索和工具循环时，客户端将 Base URL 指向主服务端口（默认 6006）。日记声明的解析见[检索增强与认知编排](../检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md)。
 - **串联拓扑**：两者可串联使用（`CLI -> BridgeServer 劫持提示词/映射模型 -> VCP 主服务器走完整 RAG 与工具管线 -> 上游 API`）。
 - 转换结果不进工具解析、OneRing、日记与 AgentAssistant 历史（AgentAssistant 反而会按模型名把 `<think>` 块从对话文本中剥掉，见 Agent 角色笔记 3.5）；
 - 默认关闭；配置了模型名单才生效，留空名单时不转换任何模型。

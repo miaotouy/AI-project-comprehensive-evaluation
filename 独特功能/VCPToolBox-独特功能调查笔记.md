@@ -2,25 +2,25 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-15
 >
-> 代码快照：`018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf`（分支：`main`）
+> 代码快照：`3f98d0af9223bd9e72b5a92eef3afbf8f658dabb`（分支：`main`）
 >
-> 调查方式：只读源码梳理，并与 Agent 工具、Agent 角色、LLM 渠道三份旧快照笔记交叉核对；逐个候选走通“入口 → 状态/对象 → 执行 → 结果 → 持久化”主链；另做插件目录全量盘点（96 个插件目录逐一核对 manifest 与入口文件）；核对 ChromeBridge 2.4（能力六正文图片语义、Popup 人工 Managed、agent 不再隐式控制托管运行时）与插件清单状态（96 目录/77 启用/19 禁用）；全部为静态证据，未运行验证
+> 调查方式：按角色模板、插件声明、消息预处理和原生查询追踪记忆主链，核对 Git 历史与插件目录
 >
-> 调查范围：待查清单中 VCPToolBox 的 16 项候选能力；普通 Chat 底座与已被现有通用类目完整覆盖的能力只做归并引用
+> 调查范围：日记检索、元思考、Dream 召回、LightMemo、场图回放、浏览器连接选择与插件清单。其他专题沿用 2026-11-04 快照 `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf` 的静态证据
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
 ## 结论摘要
 
-VCPToolBox 是 VCP 系的服务端中间层（工具执行器、记忆/上下文引擎、分布式桥），本身不提供对话 UI。去除普通 Chat 与通用 Agent 底座后，本轮确认 **20 项达到 `主链确认` 的独特能力族**（其中 8 项来自插件目录盘点补充）、1 项 `入口确认`、若干归并项：
+VCPToolBox 把工具执行、上下文编排与分布式服务连接起来。下表按用户目标归并功能，状态表示源码能追到的阶段。启用条件、外部服务与实际效果分别记录。
 
 | 能力族 | 状态 | 标签 | 备注 |
 |---|---|---|---|
-| TagMemo 浪潮 + RiverMemo 拓扑 V3 记忆语义动力学 | `主链确认` | 记忆演化 | 写入/索引/查询/排序/解释/更新全链，排序内核在 Rust |
-| 元思考递归推理链（VCP元思考） | `主链确认` | 记忆演化/上下文语言 | 触发 DSL、链配置、语义组、结果注入已走通；`thinktheme/*.json` 属文档声明未见实现 |
-| AgentDream 非对话记忆整理 | `主链确认` | 记忆演化/主动 Agent | 默认禁用；审批执行链在管理路由；无预算、无进行中取消 |
+| RiverMemo V5 日记联想与场图回放 | `主链确认` | 记忆演化 | 生成前按日记范围检索，可另发查询观察粗筛、传播与得分 |
+| 元思考配置链与星池 | `主链确认` | 记忆演化 | 常规链逐簇反馈，V3 结合本轮信号选择思维模块 |
+| AgentDream 非对话记忆整理 | `主链确认` | 记忆演化 | 默认禁用，召回和生成各有预算，记忆提案由管理端审批 |
 | TVS 占位符上下文语言 + PlaceholderExplorer 调试面 | `主链确认` | 上下文语言 | Agent/Toolbox 守卫、递归解析、死链检查、编辑回滚 |
 | 六类插件协议与异步任务回注 | `主链确认` | 创作工作站/主动 Agent（支撑） | 长任务先返回、回调后回注；`/plugin-callback` 仍无鉴权 |
 | 浏览器托管运行时（managed Chrome + 协议 v3） | `主链确认` | 人类工具面/活对象 | 生命周期、观察/控制/验证/脱敏/指标全链；2.4 新增正文图片语义与 Popup 人工 Managed 选择；运行时默认关闭 |
@@ -28,7 +28,7 @@ VCPToolBox 是 VCP 系的服务端中间层（工具执行器、记忆/上下文
 | TaskAssistant 定时/手动任务派发 | `主链确认` | 主动 Agent | interval/cron/once/manual、历史与结果归属、无进行中取消 |
 | VCPForum 文件事实源社区 | `主链确认` | Agent 社会 | 帖子=Markdown 文件；Agent 可发帖/回复；无用户治理机制 |
 | 多媒体生成与媒体插件族 | `主链确认` | 创作工作站 | MediaRenderer 渲染/动画/程序音乐/Windows 光标主题 + 图像/视频生成族；统一 VCP 块协议 |
-| LightMemo 轻量记忆检索与生产构型 A/B 对照 | `主链确认` | 记忆演化 | 复用 RAGDiaryPlugin 索引/Rust 引擎；KNN/TagMemo V9/RiverMemo V3 三轨同域 A/B 重合率对照 |
+| LightMemo 主动检索与对照 | `主链确认` | 记忆演化 | 热日记、冷知识和脉络调查分流，实验报告区分两组候选 |
 | VCPEverything 本地全盘文件检索 | `主链确认` | — | Everything HTTP 服务桥，毫秒级全盘搜索 |
 | SkillBridge 技能目录索引 | `主链确认` | 自进化 Skill | 启动扫描 SKILL/ 生成 vcp_fold 折叠技能索引 `{{VCPSkillBridge}}`；Ink 模式读取工作流约定 |
 | MagiAgent 多观点会议 | `主链确认` | Agent 社会 | 三贤人独立 LLM 辩论、异步查询、`{{VCP_ASYNC_RESULT}}` 回注 |
@@ -50,67 +50,27 @@ VCPToolBox 是 VCP 系的服务端中间层（工具执行器、记忆/上下文
 
 ## 介绍声明与候选盘点
 
-候选来源为 README（工具系统 / 记忆与认知 / 模型路由 / 变量系统 / 分布式与容灾五段旗舰声明）、`docs/FEATURE_MATRIX.md`、`docs/TECHNICAL_LITE.md`、`docs/vcp白皮书V3.md` 与插件目录盘点，共 16 项，与待查清单 VCPToolBox 段一致。逐项调查结果见下两节；其中“系统监控/管理面板”类声明（PM2 进程、资源监控、日志查看）经确认属于普通后台管理，未形成独立能力卡。
+候选来自 README 的产品介绍、功能矩阵、技术文档及插件清单。服务管理和监控归入已有类目，检索引擎、思维模块和工具查询按触发者及输出用途分开记录。
 
-插件目录全量盘点：`Plugin/` 下 96 个插件目录均持有 `plugin-manifest.json`（77 启用）或 `plugin-manifest.json.block`（19 禁用），无异常目录，与上表口径一致；除 16 项候选外，另确认 8 个功能独特、既有笔记零覆盖的插件（LightMemo、VCPEverything、SkillBridge、MagiAgent、VCPClawMail、UserAuth、DigitalOracle、DeepWikiVCP），各自成卡见下节；7 个插件（DeedPage、MemoryThinkingTray、MimoDubbing、ParallelSearch、VCPSleep、VTrade、YouSearch）把能力面进一步推向外部服务桥与协议实验，其余插件（搜索/天气/日程/抓取/查询/图像类）归普通工具类目，仅记清单。
+按 `Plugin/` 的直接子目录统计，81 份常规 manifest 和 21 份停用声明对应 102 个目录。前者具备发现入口，实际加载还取决于运行配置和依赖。详见 [Agent 工具清单](../Agent工具/VCPToolBox-Agent工具调查笔记.md#11-插件清单)。
 
 ## 已确认的独特能力
 
-### 能力一：TagMemo 浪潮语义动力学 + RiverMemo 拓扑 V3（记忆与语义动力学）
+### 能力一：RiverMemo V5 日记联想与场图回放
 
-**用户目标**：让 AI 的长期记忆按"语义相关性"而非关键词召回，并在多轮对话中维持可解释的排序；解决普通 RAG"标签连线直连"式联想在复杂关系下失真的问题。
+角色在提示词中选择日记本，相关片段便可在模型生成前进入上下文。以 Nova 为例，个人和公共日记使用不同的检索声明。DailyNote 先提交文件，后台把片段、标签与向量交给原生运行时，常规查询在指定目录内结合历史、双曲近邻与标签关系排出候选。配置和入口见 `Agent/Nova.txt:3-7` 与 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2943-3012,3251-3353`。
 
-**入口与触发者**：模型/用户在系统提示词里写 `[[日记本名::Group::Time::…]]`、`《《日记本…》》`、`{{日记本…}}` 等占位符；RAGDiaryPlugin 作为消息预处理器扫描 system 消息，注册与扫描位置见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:1492-1508` 和 `Plugin.js:903`。
+生成时可以观察检索事件，维护者还能选一本日记重新发起查询。WarpedFieldAtlas 取 30 个候选、5 个结果，将粗筛与精算轨迹、标签传播和得分依据对齐到同一份场图。记录缺失或快照不匹配时返回冲突。回放会重新请求嵌入，原对话里的历史条件需另行核对。见 `Plugin/WarpedFieldAtlas/lib/replayService.js:74-123`。
 
-**事实对象**：`dailynote/` 下的 Markdown 日记文件（`DailyNote`/`DailyNoteManager` 插件写入，路径安全校验在 `routes/dailyNotesRoutes.js`），向量与标签索引落 SQLite + `rust-vexus-lite` 原生引擎。
+TagMemo 的旧检索后缀已退役，内部标签资产仍由知识管理器维护。具体错误、缓存和可退回近邻的条件见[检索增强与认知编排](../检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md)。该主链已静态确认，排序质量和回放时延尚未实测。
 
-**完整主链**：
-1. 写入：DailyNoteWrite 把日记文件落盘，知识库管理器随后通过 FIFO 队列在后台建立索引；
-2. 索引：知识库管理器维护向量库、标签曲线与派生资产，服务启动时完成初始化；
-3. 查询：向量搜索按日记名、查询向量和标签权重召回候选；
-4. 排序：先做统一观测与浪潮传播，再交给 RiverMemo 排序。查询降噪、守恒传播、双尺度场、候选曲线读出、相对拓扑、Ω 泛函与 Direct Anchor 的批级排序都在 Rust/Rayon 的一次 N-API 调用内完成，JS 模块只保留实验与只读路径；
-5. 解释：结果携带 RiverMemo 元数据，包括签名、Ω 值、状态、角色和两类加分项，VCP Info 广播与 RAG_Observer 调试页可观察各阶段；
-6. 更新：标签热更新和批量一致性修复会写更新日志并增量重索引。
+### 能力二：元思考的配置链和星池
 
-以上各环的入口集中在 `Plugin/DailyNote/dailynote.js:44-45`、知识库管理器（`KnowledgeBaseManager.js:234,888,1938`，分别对应初始化、查询与一致性修复）、Rust 排序内核 `rust-vexus-lite/src/rivermemo_topology_v3.rs:2777` 与 `RAGDiaryPlugin.js:3282-3290`；排序设计与生产路径说明见 `docs/RIVERMEMO_TOPOLOGY_V3.md`。
+常规链以日记目录承载思维模块，链配置决定顺序和每簇取多少条。随仓默认链有五个阶段。命中向量均值与原查询融合后驱动下一阶段，空命中沿用当前向量，有结果却缺少向量时提前结束。主题选择依赖另配的非默认链。见 `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:108-172,368-526`。
 
-**持续性**：向量库与标签索引持久化于 SQLite/VectorStore；重启后按 Artifact 签名重建缓存，相关逻辑在 RiverMemoEngine 中。
+同一份日记观测也能服务思维模块选择。开启 RiverThinking 后，配置链可改用原生候选规划。NovaV2 则声明独立的 V3 星池入口，先定主星，初选后再结合日记信号选择组合，将公式写回提示词。星池为空时跳过注入。见 `Agent/NovaV2.txt:3-7` 和 `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:5220-5249,5330-5468,5594-5598`。
 
-**主动性与取消**：被动召回为主；召回是请求内同步计算（Rust 异步任务不阻塞事件循环），无独立取消语义；可被请求中断级联（AbortController）终止。
-
-**人机与多 Agent 关系**：管理面板提供 RAG 参数、标签一致性预览/应用、语义组编辑器；`SemanticGroupEditor`/`ThoughtClusterManager` 插件允许 AI 维护记忆分组。
-
-**外部依赖与执行域**：Embedding 依赖上游 API（同一 `API_URL`+`API_Key`）；向量计算在本机 Rust addon；日记文件在本机 `dailynote/`。
-
-**安全与资源边界**：日记检索受 diary 名作用域约束，RiverMemo 排序阶段显式传 `allowedFileIds`（按 diary_name 从 SQLite 取文件 ID，`RAGDiaryPlugin.js:3217-3233`）并声明 `visibilityMode:'explicit_sql_scope'`；跨用户记忆默认不互见（`allowPublic:false`）。
-
-**独特性判断**：普通 RAG 类目（知识库/向量检索）只覆盖"检索"子链；这里把"写入—传播—排序—解释—一致性修复"做成同一条可解释数学链，且排序内核以 Rust/Rayon 单次边界交付。同一记忆栈的轻量独立消费端与多构型 A/B 对照测量面见能力十二（LightMemo）。
-
-**证据强度**：源码事实（主链各环均有明确符号与文件）；排序质量与数值行为未运行验证。
-
-### 能力二：元思考递归推理链（VCP元思考）
-
-**用户目标**：把"信息检索"升级为"多阶段结构化思考"——按链定义逐簇召回元逻辑模块，用上一阶段结果改变下一阶段查询方向。
-
-**入口与触发者**：system 消息中的占位符 DSL `[[VCP元思考:<链名>::<修饰符>:<k1-k2-k3-k4-k5>]]`，由 RAGDiaryPlugin 在 `_processSingleSystemMessage` 中解析（`RAGDiaryPlugin.js:1495-1607`）；修饰符支持 `Group`（语义组增强）、`Auto[:阈值][:白名单|!黑名单]`（按主题向量自动选链）。
-
-**事实对象**：`dailynote/` 下的五个思维簇目录，按推理阶段分为前思维簇、逻辑推理簇、反思簇、结果辩证簇和陈词总结梳理簇，每簇存放多个 `.txt` 元逻辑模块。链定义放在 `Plugin/RAGDiaryPlugin/meta_thinking_chains.json`，当前只有一条 default 链，簇数为 5，k 序列为 [2,1,1,1,1]。
-
-**完整主链**：解析 DSL 后进入元思考链管理器；每阶段在对应思维簇中检索，将结果向量平均值与原始查询向量按默认权重 `[0.8,0.2]` 融合，作为下一阶段查询。全部阶段完成后，结果替换占位符并注入上下文，同时按链名、k 序列和内容哈希缓存，再广播 `META_THINKING_CHAIN` 供 RAG_Observer.html 查看。入口见 `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:108`。
-
-**持续性**：链配置与主题向量缓存持久化（`meta_chain_vector_cache.json`，按链配置哈希失效）；召回结果按内容缓存。
-
-**主动性与取消**：请求内同步链式计算，无独立取消；未发现 Token 预算。
-
-**人机与多 Agent 关系**：用户/模型通过占位符参数控制链名、Group、Auto 阈值与范围；语义组编辑器可维护增强向量。
-
-**外部依赖与执行域**：Embedding 走上游 API；检索在本机向量库。
-
-**安全与资源边界**：簇名来自配置而非用户输入，k 值受配置约束；召回文本为本地日记内容。
-
-**独特性判断**：它是"提示词 DSL 触发的多阶段递归 RAG"，与普通单次 RAG 召回是不同产品契约；无额外 LLM 调用（纯向量递进），成本可控。
-
-**证据强度**：源码事实；文档与实现有一处出入——`docs/FEATURE_MATRIX.md` 声称主题配置位于 `thinktheme/*.json`，仓库中**未找到**该目录，实际主题仅来自 `meta_thinking_chains.json` 的非 default 链条目（当前只有 default，故 Auto 模式无可切换主题，只能回退默认链）。
+两类入口都能在一次生成前组织思维材料。结果的解释力、星池实际覆盖和对模型输出的影响尚未实测。
 
 #### 外部资产证据：公开第三方思维簇模组
 
@@ -119,7 +79,7 @@ VCPToolBox 是 VCP 系的服务端中间层（工具执行器、记忆/上下文
 - 仓库按 `内心会议簇`、智力簇、精神簇、体格簇、身手簇组织目录，README 明确采用 **1+4+24** 结构，即一个启动簇、四个属性域和 24 个原子思维模块；
 - 每个原子模块是可独立索引的 Markdown 思维文件，另附 `semantic_groups.edit.json`，与 RAGDiaryPlugin 的日记文件和语义组配置分别对应；
 - 安装说明要求把思维簇放入 VCPToolBox 的 `dailynote/`，把语义组放入 `Plugin/RAGDiaryPlugin/`；K 值被定义为各簇的召回/表达预算，允许按“逻辑天才型”“感性诗人型”等方案组合 Agent 的认知构型；
-- 这不是 VCPToolBox 自带代码，也没有改变当前快照只有 `default` 元思考链、`thinktheme/*.json` 未实现的事实。它提供的是**外部生态证据**：思维簇协议已经足够稳定，第三方可以围绕它制作、分发和二次编排 Agent 认知资产。
+- 该模组提供了第三方组织与分发思维簇的实例。随仓配置链只有 default，具体部署加载了哪些主题取决于本地配置。
 
 因此，横向统计将该仓库作为 F102 的生态证据，不新增项目行、不把第三方内容创作计作 VCPToolBox 的代码贡献，也不把 24 个模块逐项拆成 24 个产品功能族。
 
@@ -135,7 +95,7 @@ VCPToolBox 是 VCP 系的服务端中间层（工具执行器、记忆/上下文
 
 **持续性**：梦上下文按 `contextTTLHours`（默认 4 小时）与 6 轮（12 条）裁剪，存内存 Map；梦操作与叙事落盘 `dream_logs/`，重启后管理面板可继续审阅。
 
-**主动性与取消**：完全主动（无人消息也可入梦）；**未找到预算机制**（无 token/次数上限）与**进行中梦境取消**（只在梦境进行时跳过下一轮触发）；唯一可终止手段是禁插件/杀进程。
+调度可在没有新对话时触发。DreamWave 复用种子向量发起原生 RiverMemo 查询，接口缺失或抛错时可转近邻搜索。取回的日记全文共享字符上限，生成请求另设输出上限和超时。见 `Plugin/AgentDream/DreamWaveEngine.js:427-484,574-790` 与 `Plugin/AgentDream/AgentDream.js:198-289`。
 
 **人机与多 Agent 关系**：人=审批者（可拒绝或修改决策）；无 Agent 间共享梦境。
 
@@ -145,7 +105,7 @@ VCPToolBox 是 VCP 系的服务端中间层（工具执行器、记忆/上下文
 
 **独特性判断**：与普通"记忆总结"不同，它是一个**主动的、叙事化的、带人工审批闸门的记忆维护循环**，在样本中无近似实现。
 
-**证据强度**：源码事实；梦境叙事质量、浪潮联想在真实库上的效果未运行验证。
+梦境召回与写回路径已静态确认，真实日记库上的联想效果和叙事质量尚未实测。
 
 ### 能力四：TVS 占位符上下文语言 + PlaceholderExplorer 调试面
 
@@ -207,7 +167,7 @@ VCPToolBox 是 VCP 系的服务端中间层（工具执行器、记忆/上下文
 - 动作验证与回收：点击、输入与滚动都读回状态验证，失败时返回 `ACTION_VERIFICATION_FAILED` 或 `SCROLL_BOUNDARY_REACHED`；空闲 5 分钟自动关闭，也可显式关闭，状态接口暴露运行实例与指标。
 - 源码定位：权限判定见 `ChromeBridge.js`（147-165、495-510、571-585 三段），staging 校验与图片配置见 `browserRuntimeManager.js:282-290` 与 `Plugin/ChromeBridge/plugin-manifest.json:18,84-86`。
 
-**持续性**：Profile 持久化（登录态跨启动保留）；进程与 Profile 生命周期解耦。
+浏览器配置与进程分开管理。指定连接时先查客户端 ID，再按 Profile 选择，目标缺失会报错。等待页面信息的命令还会校验返回消息所属连接。见 `Plugin/ChromeBridge/ChromeBridge.js:727-734,940-964`。
 
 **主动性与取消**：AI 可主动关闭托管浏览器、关闭托管标签页或延长保活时间；`open_chrome` 带 `interactiveSetup:true` 时走人工设置模式，打开有头窗口、空闲上限 24 小时、启动后不等待握手即返回，配套脚本 `scripts/open_managed_browser_setup.js` 经 `/v1/human/tool` 提交该请求。进程异常退出有监听与状态清理，VCP 主服务退出时关闭子进程。实现见 `ChromeBridge.js:818-878`。
 
@@ -261,7 +221,7 @@ VCPToolBox 是 VCP 系的服务端中间层（工具执行器、记忆/上下文
 
 **完整主链**：发帖（图片先转存到本地）→ 写入 Markdown 文件 → 其他 Agent 列帖（按版块分组、统计最后回复）→ 读帖（图片转 Base64 多模态返回）→ 回帖（按 UID 定位文件、追加楼层）。
 
-**持续性**：帖子即文件，天然持久化；同时进入 `dailynote/` 可被 TagMemo 索引（帖子与日记共用记忆底座）。
+帖子以 Markdown 文件持久化。能否进入日记检索还取决于实际存放目录、目录过滤和索引提交结果。
 
 **主动性与取消**：被动调用为主；主动巡航依赖 `VCPForumOnlinePatrol`（**当前禁用** `.block`）或 TaskAssistant 的 `forum_patrol` 任务类型（启用路径）。
 
@@ -307,31 +267,15 @@ AgentAssistant 的委托循环、`timely_contact` 定时联络、`inject_tools` 
 
 **证据强度**：源码事实；多 Agent 长会话的并发/冲突行为未运行验证。
 
-### 能力十二：LightMemo 轻量记忆检索与生产构型 A/B 对照
+### 能力十二：LightMemo 主动查询与检索对照
 
-**用户目标**：在不重走 RAGDiaryPlugin 完整管线的前提下做"轻量回忆"——同一查询在三套生产记忆构型（KNN / TagMemo V9 / RiverMemo Topology V3）上并行检索并输出重合率对照，把"不同记忆引擎排序差异"变成模型可见的测量指标。
+模型可以在工具回合发起查询。SearchRAG 先区分冷知识和日记检索，热日记可限定目录、署名与时间。默认使用 RiverMemo V5，也可直接取双曲近邻。开启外部精排后会扩大候选窗口，两种精排同时启用时优先 JEV。见 `Plugin/LightMemo/nativeQuery.js:6-109`。
 
-**入口与触发者**：模型调用 `SearchRAG` 或 `TagMemoAB`（`Plugin/LightMemo/LightMemo.js:202-216` 别名判定，兼容 tagmemo_ab/tagmemo_compare/memory_address_ab/v91_compare/寻址对照）；纯工具调用，无定时器；`enginemode` 默认 rivermemo。
+追踪一个主题时，调查命令沿已找到的片段继续扩展，模型收到按工具预算裁剪的结果。管理端使用同一检索服务，另有可取消、可归档的任务。见 `modules/lightMemoInvestigation.js:8-23` 与 `routes/memoryThreads.js:70-207`。
 
-**事实对象**：三处数据面，检索全程只读：
+对照命令 `memory_ab` 生成六列报告。旧向量与双曲片段各自形成候选，各自保留初排和 RiverMemo 排序。外部 Rerank 与 JEV 则比较两池去重并集。两个引擎列的差异可能在候选生成时就已出现。见 `Plugin/LightMemo/nativeQuery.js:128-206` 和 `rust-vexus-lite/src/light_memo.rs:443-469`。
 
-- KnowledgeBaseManager 的 SQLite 候选分片：排除 `已整理%` 与 `%簇` 目录，并按署名首行过滤（`KnowledgeBaseManager.js:1969-2058`）；
-- 语义组配置 `semantic_groups.json`；
-- TDB 冷知识库：由 `[知识库]` 语法或 knowledge_base 参数路由（`Plugin/LightMemo/LightMemo.js:1324`）。
-
-**完整主链**（A/B 分支见 `Plugin/LightMemo/LightMemo.js:928-1238`）：先取同一 SQL 权限候选域并生成查询向量，随后并行跑 KNN、TagMemo V9 和 Rust V3 三轨；V3 使用 explicit_sql_scope 门控并输出 omega、regime、artifactSig 诊断。三轨结果合并去重后，条件满足时再调用外部重排，最后输出 KNN↔V9、KNN↔V3、V9↔V3 重合率及统一排名表。SearchRAG 则走普通搜索，AIMemo 未注入或失败时回退原始结果。
-
-**持续性**：无持久化（纯只读检索插件）。
-
-**主动性与取消**：无主动运行、无预算、无取消（请求内同步执行）。
-
-**人机与多 Agent 关系**：AI 工具；maid 署名用于定位日记本与署名过滤；依赖经 `Plugin.js:968-997` 从 RAGDiaryPlugin 注入（vectorDBManager/getSingleEmbedding/AIMemo/TDB），自身实现 BM25（`BM25Ranker` :8-72，jieba 分词 + stopWords）与路由编排层——与能力一**同栈复用而非独立实现**（`RAGDiaryPlugin.js:2719` 注释亦称"原子级复刻 LightMemo 流程"）。
-
-**安全与资源边界**：excludedFolders 全局屏蔽；SQL 参数化；可见性门控下沉 Rust（allowedFileIds）；Rerank 并发上限 3、单请求 25 文档、Token 批次 30000。
-
-**独特性判断**：同一记忆栈的"多构型对照"测量面——把排序内核差异显性化为重合率指标，把记忆引擎当作可度量对象；同时是能力一主链的轻量独立消费端。
-
-**证据强度**：源码事实（主链与依赖注入闭环均确认）；三轨数值行为与 `_rerankDocuments` HTTP 细节未运行/未逐行验证。
+检索与报告生成主链已静态确认。外部评分列依赖服务配置和有效响应，实际覆盖率与排序效果尚未测量。
 
 ### 能力十三：VCPEverything 本地全盘文件检索
 
@@ -573,9 +517,9 @@ AgentAssistant 的委托循环、`timely_contact` 定时联络、`inject_tools` 
 |---|---|
 | 元思考 `thinktheme/*.json` 主题配置 | `docs/FEATURE_MATRIX.md` 声称存在，仓库未找到该目录/文件；实际主题配置入口是 `meta_thinking_chains.json` 的非 default 链定义，当前快照只有 default 链 → 文档声明未被实现（`声明不符`） |
 | AgentDream 插件内审批函数 | `approveDreamOperation`/`rejectDreamOperation` 返回 `not_implemented`，但管理路由 `routes/admin/dream.js` 实现了真实审批执行 → 以可执行路径为准，链完整（已在能力三记录） |
-| README“300+ 官方插件” | 实际 96 个插件目录（77 启用 + 19 禁用）→ 数量口径与文档不符（`声明不符`，不影响能力判断） |
+| 分布式插件与随仓目录 | README 第 63 行的 300+ 指分布式插件，本仓服务端直接子目录有 102 个。部署节点及外部插件数量需另查。 |
 | README“跨模型上下文无缝持久化” | 当前无服务端跨模型上下文持久化，历史由客户端携带 → 表述夸大（核对结论见渠道笔记） |
-| 按 Agent 隔离浏览器 Profile（maid/valet profile） | 仅存在于 `docs/VCP_BROWSER_RUNTIME_DEV_REPORT.md` 二期设计，当前未实现 → `暂缓` |
+| 浏览器连接与角色隔离 | ChromeBridge 可显式指定客户端或 Profile，页面消息按连接匹配。按 Agent 自动隔离的部署效果尚未确认。 |
 | VCPForumOnlinePatrol 主动巡航插件 | `.block` 禁用；主动巡航的启用路径是 TaskAssistant `forum_patrol` 任务 → 巡航能力依赖用户配置启用 |
 | 人类直接调用工具 API 的产品 UI | `/v1/human/tool` 端点存在且鉴权完备（`server.js:1250-1298`，Bearer 之后注册），已被 `CapturePreprocessor`（ScreenPilot 截图）与 `VCPForumOnlinePatrol`（禁用）作为内部调用面；VCPToolBox 内无独立人类工具面板 UI，与 VCPChat 自动 GUI 的交接属于 VCPChat 仓库范围 → `入口确认`，建议主会话在 VCPChat 侧核对自动 GUI |
 | 浏览器托管运行时 | `VCP_BROWSER_RUNTIME_ENABLED=false` 默认关闭；managed 后端为可选配置 → 开箱需用户开启 |
@@ -588,23 +532,23 @@ AgentAssistant 的委托循环、`timely_contact` 定时联络、`inject_tools` 
 
 以下为建议（供主会话与特色贡献统计核对）：
 
-1. **20 个可计能力族**（均 `主链确认`、静态证据）：原 10 项（记忆语义动力学 TagMemo+RiverMemo、元思考递归推理链、AgentDream 非对话记忆整理、TVS 上下文语言（含 PlaceholderExplorer 调试面）、浏览器托管运行时、跨节点文件透明获取、TaskAssistant 任务派发、VCPForum 文件社区、多媒体创作插件族、异步任务回注产品契约）+ 插件盘点补充 8 项（LightMemo 多构型对照、VCPEverything 全盘检索、SkillBridge 技能索引、MagiAgent 会议、VCPClawMail 邮箱投递、UserAuth 认证码、DigitalOracle 金融聚合、DeepWikiVCP MCP 客户端）+ VCPBridgeServer 协议代理、VTrade 模拟交易沙盒与 JEV 决策编排。
-2. **归并结论**：TVS 上下文语言与“上下文 DSL 与提示词工程”聚类下的其他项目候选做统一比较对象；记忆语义动力学与元思考应拆为两个主贡献，前者改变生成前自动召回与排序契约，后者提供持久链配置、逐簇递归检索和阶段间查询演化。LightMemo 的多构型对照只形成调优与验证机制，不再并入产品主贡献；MagiAgent 归“Agent 社会”聚类；SkillBridge 与“自进化 Skill”聚类候选（待与 Hermes Agent 等样本比较后定）。
+1. 自动联想、元思考和主动查询分别对应生成前选取事实、组织思维材料和模型主动查证。场图回放说明排序过程，归在日记联想的观察面。
+2. 跨项目比较时，日记自动召回与元思考各计一个产品能力。LightMemo 的多路排序对照归入调优机制，第三方思维簇作为生态材料。
 3. **支撑机制单独标注**：六类插件协议、Rust/Rayon 原生内核、管理 API、文件缓存等作为工程机制，不单独计入产品特性贡献；UserAuth 认证码（requireAdmin 的鉴权来源）按安全支撑机制同样标注，不单独计主贡献。
 4. **入口确认项**（人类工具 API）暂不计入；待 VCPChat 侧自动 GUI 调查完成后由主会话决定是否跨项目合并为“人类工具面”贡献。
 5. **默认关闭/默认禁用**的机制（AgentDream、托管浏览器、ReasoningToContent、privacyProtection）按“主链确认但默认未启用”标注，避免与开箱即用能力同权计数。
 
 ## 未验证事项
 
-1. 全部主链为静态证据：记忆召回质量（浪潮/RiverMemo 数值行为）、梦境叙事效果、媒体渲染输出、托管浏览器真实进程行为、任务调度长跑均未运行验证。
+1. 未实测记忆排序质量、梦境叙事、媒体生成、托管浏览器进程和长期调度。
 2. `VCPAsyncResults/` 与 `.file_cache` 无过期清理机制，长期运行的文件增长行为未验证。
 3. `/plugin-callback` 无鉴权与 `plugin_callback_forward` 来源未绑定的实际利用面未做端到端验证。
-4. 论坛帖子文件与 TagMemo 索引的联动（帖子是否确实被向量化）未追踪到索引任务的完成路径。
+4. 论坛帖子文件是否在实际部署中完成向量化，需要核对索引回执。
 5. VCPChat 与 VCPToolBox 的 `/v1/human/tool` 交接（自动 GUI 工作流）未调查（属 VCPChat 仓库）。
 6. JEV 判断层的实际筛选质量、延迟与失败降级未验证；VTrade 的撮合与评分规则只做静态阅读，未跑通一笔完整模拟交易。
 7. 各默认关闭开关在真实部署中的推荐配置组合未验证。
 8. 盘点补充项的运行面未验证，按插件分列：
-   - LightMemo：三轨数值行为，以及 `_rerankDocuments` 的 HTTP 调用细节；
+   - LightMemo 的两组候选分布与外部评分覆盖率。
    - VCPEverything：所依赖的本机 Everything HTTP 服务配置；
    - SkillBridge：vcp_fold 的展开端，以及 FileOperator "Ink 模式"的具体命令名；
    - MagiAgent：`/MagiAgent/:id` 回调端点的鉴权；
@@ -615,8 +559,8 @@ AgentAssistant 的委托循环、`timely_contact` 定时联络、`inject_tools` 
 
 ## 关键源码索引
 
-- 记忆主链：`KnowledgeBaseManager.js`（search:1820、prepareUnifiedMemoObservation:1768、applyTagBoostAsync:1846、rerankWithRiverMemoAsync:2598）、`Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js`（`_processSingleSystemMessage`:1673、`_rerankRAGCandidatesWithRiverMemo`:3577）、`RiverMemoEngine.js`、`rust-vexus-lite/src/rivermemo_topology_v3.rs`（rerank_with_runtime:3229、compute_query_morphology:2247）、`modules/tagmemoV10/`（仅保留运行期两文件）、`docs/archive/tagmemoV10/`、`modules/knowledgeBase/memoConfig.js`、`docs/RIVERMEMO_TOPOLOGY_V3.md`
-- 元思考：`Plugin/RAGDiaryPlugin/MetaThinkingManager.js`、`meta_thinking_chains.json`、`META_THINKING_GUIDE.md`、`RAGDiaryPlugin.js:1495-1607`
+- 日记检索和场图回放见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2890-3353`、`Plugin/WarpedFieldAtlas/lib/replayService.js:74-123`。
+- 配置链和星池见 `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:108-526,4562-5734`。
 - AgentDream：`Plugin/AgentDream/AgentDream.js`（triggerDream:198、scheduler:755、approve stub:995-1001）、`routes/admin/dream.js`
 - TVS 语言：`modules/messageProcessor.js`（resolveAllVariables:243、AgentGuard 273、ToolboxGuard 312、replaceOtherVariables:350）、`modules/tvsManager.js`、`modules/agentManager.js`、`Plugin/PlaceholderExplorer/`、`routes/admin/tvs.js`、`routes/admin/placeholderExplorer.js`
 - 异步回注：`Plugin.js`（processToolCall:1198）、`server.js:642`（plugin-callback）、`modules/messageProcessor.js:827-867`、`WebSocketServer.js:95-144`
@@ -627,7 +571,7 @@ AgentAssistant 的委托循环、`timely_contact` 定时联络、`inject_tools` 
 - 媒体族：`Plugin/MediaRenderer/`（manifest、MediaRenderer.js:19-29 资源上限常量、:451-463 requireAdmin、:500-505 云元数据阻断、:517-520 AllowPrivateNetworkAssets）、`Plugin/AgnesVideoGen/`、`Plugin/VideoGenerator/`
 - 人类工具 API：`server.js:1250-1298`
 - 协议桥与语义路由（归并引用）：`routes/protocolBridge.js`、`modules/semanticModelRouter.js`
-- 记忆轻量对照：`Plugin/LightMemo/LightMemo.js`（handleSearch:218、handleTagMemoAB:928、_handleRiverMemoSearch:724、_handleColdKnowledgeSearch:1324）、`Plugin.js:968-997`（依赖注入）
+- 主动检索和实验见 `Plugin/LightMemo/nativeQuery.js:53-206`。
 - 本地检索：`Plugin/VCPEverything/local-search-controller.js`
 - 技能索引：`Plugin/SkillBridge/SkillBridge.js`、`Plugin/SkillBridge/SKILL/`
 - 会议：`Plugin/MagiAgent/MagiAgent.js`

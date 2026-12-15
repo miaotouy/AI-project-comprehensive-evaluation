@@ -2,19 +2,19 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-15
 >
-> 代码快照：`018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf`（分支：`main`）
+> 代码快照：`3f98d0af9223bd9e72b5a92eef3afbf8f658dabb`（分支：`main`）
 >
-> 调查方式：静态代码审查。用 grep/glob 检索 artifact/canvas/sandbox/iframe/webview/notebook/diff/patch/execution/runtime/preview/markdown/chat/stream 等关键词，通读 server.js、modules/chatCompletionHandler.js、modules/handlers/streamHandler.js 与 nonStreamHandler.js、modules/vcpLoop/toolCallParser.js 与 toolExecutor.js、vcpInfoHandler.js、Plugin.js、modules/toolCallRecordStore.js、modules/finalContextStore.js、Plugin/OneRing/OneRingDB.js、Plugin/RAGDiaryPlugin、Plugin/VCPForum/VCPForum.js、Plugin/GPTImageGen/GPTImageGen.js、Plugin/MediaRenderer、Plugin/AICodeWorker、routes/forumApi.js、routes/protocolBridge.js；对照 docs/Markdown_Output_Guideline.md、docs/FRONTEND_COMPONENTS.md、docs/PLUGIN_ECOSYSTEM.md 等文档与源码交叉核对
+> 调查方式：静态核对托管工具结果、终止事件与检索资产的职责
 >
-> 调查范围：输出协议与对象模型、流式生成链与最终化、投影表面、表现类型与执行运行时、能力桥、持久化与模型回流、生命周期治理、测试覆盖。未启动服务器，未做任何端到端运行验证；第三方聊天前端 VCPChat 本体不在本仓库，不在本次调查范围
+> 调查范围：工具协议和回合上限按本页快照，其他输出类型与运行时采用 018cd7fa 的专题证据
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
 ## 结论摘要
 
-VCPToolBox 是 OpenAI 兼容的 AI 中间层服务端（`/v1/chat/completions`），本身不渲染聊天，也不持有聊天事实源：模型输出以标准 SSE 流直通转发，工具执行结果以文本块形式回注聊天流，界面渲染交给外部前端（官方 VCPChat 为独立仓库，OpenWebUI/SillyTavern 通过 `OpenWebUISub`/`SillyTavernSub` 用户脚本增强）。服务端具备明确的"输出协议"（VCP 纯文本标记）、"工具执行运行时"（stdio 子进程 / in-process / 分布式 WebSocket 节点）和"派生对象持久化"（日记文件、论坛帖子、图片、工具调用记录、OneRing 时间线），但不存在带稳定 ID 的输出对象模型，无 diff/接受/拒绝的协作编辑层。模型生成的 HTML/SVG/JS 可经 MediaRenderer（托管浏览器 + 音频合成子进程）与 AICodeWorker（opencode CLI）进入受控执行环境，属局部 G3；主链路的聊天输出本身停留在 G0-G1（文本 + 落盘文件）。
+VCPToolBox 在服务端转发模型输出、执行工具并组织结果。客户端承担显示和会话导航。文本工具块与托管原生函数都可进入工具循环，面向模型的结果和面向客户端的内容分别构建。
 
 MediaRenderer 的鼠标主题输出进一步说明这一边界：一份模型生成 HTML 经受控浏览器渲染后可变成多尺寸 CUR/ANI、预览 PNG 和带安装脚本的 ZIP，且把原 HTML 与 `theme.json` 一并保存；这些内容仍由文件服务以 URL 托管，调用之间没有主题 ID、版本编辑或协作合并语义，因此不改变 G1 主形态和局部 G3 的分级（`Plugin/MediaRenderer/MediaRenderer.js:1667-2058`、`CursorThemePackager.js:11-685`）。
 
@@ -48,7 +48,7 @@ MediaRenderer 的鼠标主题输出进一步说明这一边界：一份模型生
 
 ## 1. 触发方式、输出协议与对象模型
 
-**触发方式**：全部输出能力均由"模型自由文本中的特殊标记"触发，无独立的"输出创建"API。协议均为纯文本标记（`docs/PLUGIN_ECOSYSTEM.md`、`VCP.md:44-57` 自述为纯文本标记协议）：
+下表记录自由文本里的特殊标记。服务端还可按请求声明托管原生工具，结果以调用 ID 关联。协议分流见[Agent 工具笔记](../Agent工具/VCPToolBox-Agent工具调查笔记.md)。
 
 | 用途 | 标记形式 | 源码定位 |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ MediaRenderer 的鼠标主题输出进一步说明这一边界：一份模型生
 - 工具调用记录：每条记录有 `recordId`，需在 `config/tool-call-records.config.json` 中显式启用后才会落库，默认关闭（`modules/toolCallRecordStore.js:13-36`）。
 - 论坛帖子：文件名内嵌 UID（`Plugin/VCPForum/VCPForum.js:247-294`）。
 - 日记文件：按角色和日期落盘（`Plugin/DailyNote/dailynote.js:14`）。
-- 记忆计算产物：RiverMemo/TagMemo 的 SQLite artifact 表，建表迁移在 `rust-vexus-lite/src/schema.rs`，JS 侧不再保留独立的 schema 管理器。这里的 "artifact" 指记忆计算产物（`artifact_sig`），与生成式输出无关，属术语撞名，本次按记忆系统处理、未展开。
+- **记忆计算产物**。SQLite 保存的检索派生资产用于恢复或匹配查询所需的数据，属于[记忆系统](../检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md#日记写入与索引)。表结构见 `rust-vexus-lite/src/schema.rs`。
 - 聊天记录：per-agent SQLite 的 messages/postTurns 表，默认每 agent 保留 100 条，定位是记忆与上下文系统，用户可见的聊天存档由前端持有（`Plugin/OneRing/OneRingDB.js:23-97`）。
 
 事实源关系：聊天时间线的事实源在前端；服务端持久化的是从聊天流旁路截取的派生物。
@@ -75,7 +75,7 @@ MediaRenderer 的鼠标主题输出进一步说明这一边界：一份模型生
 
 - **流式生成**：上游 SSE 到达后按行解析并原样转发给客户端，同时后台累积全文，供后续工具循环解析使用；输出本身是纯文本流，服务端不做逐 token 的结构化更新（`streamHandler.js:297-343`）。
 - **推理内容转换**：开启可选开关 `ReasoningToContentEnabled` 后，服务端把上游 `reasoning_content` 等字段改写成 `<think>/<thinking>` 块追加到正文，并在流结束时补齐闭合标签（`streamHandler.js:172-240`、`modules/reasoningContentAdapter.js`）。
-- **最终化**：上游返回 `finish_reason: stop` 时，服务端补发自己的 final chunk 与 `data: [DONE]` 结束该流；工具循环达到轮数上限时，改为发送 `finish_reason: 'length'`（`streamHandler.js:445-752`）。
+- **最终化**。达到工具回合上限时，流式处理器发出带 `tool-limit` 的终止事件，非流式处理器在最终 JSON 中写入相同的结束原因。见 `modules/handlers/streamHandler.js:1533` 和 `modules/handlers/nonStreamHandler.js:906-931`。
 - **失败收口**：上游返回非 200 时，服务端仍以 200 状态回写一个 SSE 错误块；连接超时默认 15 分钟，重试次数由 `ApiRetries` 控制（默认 3），90 秒收不到 chunk 即判定流冻结，并向流中注入 `[上游响应超时，流已中断]`（`streamHandler.js:255-282`、`modules/chatCompletionHandler.js:1190-1248`）。
 - **工具循环的更新方式**：采用整体覆盖，工具结果作为新的 user 消息追加后整段重新请求模型，没有 AST 或 patch 级的局部更新（`streamHandler.js:579-713`）。
 - **增量补丁能力**：只有 `Plugin/AICodeWorker` 的 patch 模式会输出 unified diff 供人工审查后落盘，是本次唯一与 diff 相关的实现；主链路没有 diff 应用机制（`Plugin/AICodeWorker/README.md:53-55`）。

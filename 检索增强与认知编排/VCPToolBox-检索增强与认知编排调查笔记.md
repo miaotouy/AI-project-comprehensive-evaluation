@@ -2,251 +2,234 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-15
 >
-> 代码快照：`9ccb58e2ba4b47498a0a2124751218e0b06fe812`（分支：`main`）
+> 代码快照：`3f98d0af9223bd9e72b5a92eef3afbf8f658dabb`（分支：`main`）
 >
-> 调查方式：沿服务装配、冷库启动和查询、管理端检索任务复查源码；其余链路保留旧快照证据
+> 调查方式：静态追踪消息预处理、工具与原生评分，核对 Git 历史。用 Node 和仓库随附的 Rust 模块复算星池标签，另列外部样本与局部验证
 >
-> 调查范围：当前快照覆盖 Vexus 冷库和管理端记忆脉络；其他检索谱系、Dream 和外部部署观察采用下文标记的旧证据
+> 调查范围：日记与冷知识库、召回质量与语料结构、元思考、脉络调查、场图回放、近期事实和梦境写回。客户端展示见对应项目笔记
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
-## 原生冷库与记忆脉络
+## 结论摘要
 
-**冷库保持原有占位符入口，存储实现换成 Vexus 原生 SQLite。** 服务先启动热日记知识管理器，再按冷库开关初始化原生管理器并交给 RAGDiaryPlugin。已有活动代际时直接使用；缺少活动代际且发现旧资产时启动迁移工作进程，迁移发布后接管。原生冷库按知识库各用一个 SQLite 文件，保存可检索片段和向量；运行时监听源文件变动，检索时可按选定库跨文件排序，并按需从源文件展开命中内容。见 `server.js:1339-1358`、`modules/nativeColdKnowledge.js:32-49,173-285`、`modules/coldKnowledgeStore.js:89-97`。
+**命名日记本的常规语义检索走 RiverMemo V5。** 例如 Nova 同时选择个人日记和知识日记，服务在发往模型前把命中片段填回原消息。模型也可在工具回合主动调用 LightMemo，选择 RiverMemo 或纯向量检索。两者共享原生知识运行时，触发时机、搜索范围和返回对象各有区别。
 
-占位符仍分直接召回与门控召回，由预处理器在拼装消息时替换。开关关闭或冷库未就绪时，代码路径另行处理占位符；旧的 TDB 名称仍留在配置和适配层。参见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2372-2415`。旧数据迁移的耗时、代际切换后的召回一致性以及热/冷混合质量尚未测量。
+**TagMemo V9 已退出独立检索。** 2026-10-13 的提交 `c502c26c` 已在日记后缀和 LightMemo 加入退役判断。这个提交也是 11 月 4 日快照 `018cd7fa` 的祖先。代码中还能搜到旧名字，判断用途要看调用位置。
 
-**管理端 API 提供独立的记忆脉络检索任务。** 发起时选择当前索引目录中的范围，提交主查询和可选带权子查询；服务端按管理员身份限定任务读写，并可复用同输入的在途任务或已完成归档。后端复用热记忆索引，先取向量与初始稀疏候选，再由局部门控和 JEV 的纳入、扩展判断决定是否沿候选片段追加检索；搜索范围、候选量和扩展中心都有边界。参见 `server.js:841-863`、`modules/memoryThreadBackend.js:13-56`、`modules/memoryThread.js:71-256`。
+| 入口 | 当前行为 | 定位 |
+|---|---|---|
+| 日记本语义查询 | 缓存未命中并进入检索时，匹配 `::TagMemo` 的修饰串（含加号形式）触发 `TAGMEMO_RETRIEVAL_RETIRED`。普通单本分支把异常转成占位符处的失败文本。通过检查后，即使省略 RiverMemo 后缀，仍启用 RiverMemo。 | `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:1957-1959,2890-2948` |
+| 知识管理器搜索 | 显式要求旧测地线重排或指定旧标签版本会被拒绝。 | `modules/knowledgeBase/searchService.js:48-53` |
+| LightMemo | 旧引擎名触发参数错误。对照命令改用 `memory_ab`，旧别名的拒绝判断与引擎选择分开。 | `Plugin/LightMemo/LightMemo.js:101-113,164-210` |
+| 内部资产 | 知识管理器仍创建 TagMemoEngine，负责标签派生资产和查询观测。RiverMemo 的 Rust 排序文件也沿用 topology_v3 文件名。 | `KnowledgeBaseManager.js:539-595,2140-2161`、`rust-vexus-lite/src/rivermemo_topology_v3.rs:3496` |
 
-任务返回 ID，可查状态、订阅有序进度、请求取消；归档含查询、状态和结果。服务重启时，未结束的归档记录以 `interrupted` 结算。该入口提供可查询的结构化结果，与普通聊天的自动占位符注入分开；运行耗时、结果一致性及管理端界面行为留待验证。见 `routes/memoryThreads.js:70-142,164-207` 与 `modules/memoryThreadArchive.js:45-55`。
+在 Node 中直接调用日记占位符处理器，分别传入 `::TagMemo` 和 `::Group::TagMemo+`，两次都在进入检索前返回上述退役错误。
 
-LightMemo 的调查命令复用同一检索服务，但结果按工具预算投影后返回模型。它从当前索引目录排除配置禁止的文件夹，在执行前检查请求范围，路径见 `Plugin/LightMemo/LightMemo.js:101-113` 和 `modules/lightMemoInvestigation.js:8-23`。
+**元思考有两类入口。** 常规链按配置逐簇检索，上一簇可改变下一簇的查询方向。V3 另从一个思维模块集合（源码称“星池”）选择组合，能利用同轮个人日记信号。两者都把结果写入本轮上下文。管理端的记忆脉络则提供独立任务、进度与归档。
 
-> **证据范围**：以上源码定位对应 `9ccb58e2ba4b47498a0a2124751218e0b06fe812`。下文记录 `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf` 的实现；相同主题以各自快照为准。
+**召回质量要结合语料结构理解。** 随仓 716 篇星池的精确标签没有跨篇复用，适合观察关系证据稀少时的表现。长期日记中，同一对标签可获得多个文件的支持，影响边评分。两套样本的统计与评测口径见[召回质量与规模效应](#召回质量与规模效应)。
 
-## 旧快照结论摘要
+## 日记写入与索引
 
-**源码事实。** VCPToolBox 的长期记忆不是单一向量库。`dailynote/` 中的 Markdown/TXT 日记被切块、嵌入并写入 SQLite 与按日记本划分的 Vexus 索引；文件标签、标签向量、标签顺序和文件-标签关系又构成 TagMemo/RiverMemo 所需的结构事实。RAGDiaryPlugin 只在请求含日记、知识库或元思考占位符时处理消息，把检索结果替换回占位符所在的 system 消息或特定的虚拟 system user 消息。
+### DailyNote 会话记录
 
-**源码事实。** 该快照的检索有两条结构路径。TagMemo 是对 KNN 结果的标签增强和 DTSC 测地读出；RiverMemo 是与 TagMemo 互斥的 Topology V3 路径。默认 RiverMemo 主链已把多日记 ANN、历史查询向量、BM25/文件候选、时间候选、权限作用域、候选融合、正文 hydrate、语义去重和拓扑排序收敛到 `NativeKnowledgeRuntime` 的联合查询；JS 负责构造计划与接收结果。原生 ABI 或资产不可用时是否回退由配置与调用点决定，普通占位符路径允许退回旧的 JS 候选组装加原生拓扑，而显式要求完整原生链的路径可拒绝降级。输出仍是可注入 prompt 的日记片段，并携带 artifact、query、Omega 与原生诊断（`KnowledgeBaseManager.js` 的联合查询段、`RiverMemoEngine.js:220-344`、`rust-vexus-lite/src/knowledge_runtime.rs:782-1408`）。
+模型通过 DailyNote 发起创建或更新，常驻服务在进程内排队，按命令或参数分派给文件操作。创建提交作者、日期和正文，更新定位已有内容。工具成功时可以确认文件操作结果，片段何时可搜还取决于后续摄取。见 `Plugin/DailyNote/plugin-manifest.json` 和 `Plugin/DailyNote/DailyNote.js:1550-1658`。
 
-**源码事实。** 元思考不是 LLM 的逐步推理循环：它顺序检索已索引的“思维簇”，用上一阶段命中向量的均值与原查询向量加权融合，驱动下一阶段检索，并把每阶段文本拼成注入块。AgentDream 则从同一日记和向量索引形成跨时间层级的联想树，调用本地 VCP API 生成梦叙事；模型提出的合并、删除、感悟先落为 `pending_review` 日志，再由管理路由审批后写日记或删除源文件。
+创建时用独占方式写新文件，更新路径先写临时文件再改名。常驻队列在知识管理器提供文件变更接口时把操作交给该接口协调。见 `Plugin/DailyNote/DailyNote.js:750,1145-1164,1605-1607`。
 
-**源码事实。** 会话内的日记写入入口是启用中的 DailyNote 常驻工具服务：它向模型暴露创建和更新两条日记命令，请求按单进程 FIFO 排队执行，文件提交后工具即返回结果，SQLite 与 Rust 索引的更新由 KnowledgeBaseManager 在后台继续。AgentDream 的插件声明处于 .block 禁用态，缺少自己的 config.env 时还会主动休眠，因此当前默认文件状态下，常规对话记录由 DailyNote 承担。相关声明与入口见 `Plugin/DailyNote/plugin-manifest.json:3-21,61-90；Plugin/DailyNote/dailynote.js:41-49,1573-1684；Plugin/AgentDream/plugin-manifest.json.block:1-48；Plugin/AgentDream/AgentDream.js:119-135`。
+文件观察器将新增、变更和删除送到不同批次。摄取按日记根目录下的首层目录确定日记本，读文件时检查稳定性，切块并提取标签，复用向量或请求 Embedding。写入计划把文件、片段、标签和关联交给 Rust 提交，删除另走批量提交。见 `modules/knowledgeBase/fileWatcher.js` 和 `modules/knowledgeBase/ingestionPipeline.js:113-407,588-670,798-840`。
 
-**源码事实。** OneRing 补充的是另一类短期事实源，其账本不参与日记向量检索。顶层 system 提示词含 `[[OneRing::Agent::Frontend]]` 时，预处理器按 Agent 分库维护 user/assistant 消息的时间、来源前端与来源对象；OneRingMemo 随后可把这批近期记录压缩为文本，替换顶层 system 中的 `[[OneRingMemo::Agent]]`。当前提交的 manifest 默认 `ONERING_RECORD_ONLY=true`，默认路径是同步同端 post、补来源尾标并异步写入 AI 最终回复，跨端上下文补齐只在显式关闭该配置后进入。相关实现见 `Plugin/OneRing/OneRing.js:937-958,960-1073,3059-3143；Plugin/OneRing/OneRingMemo.js:190-237；Plugin/OneRing/plugin-manifest.json:37-51`。
-
-**匿名化运行观察。** 在一份外部部署中，会话内主动或指导式 DailyNote 写入是日记的主要来源；这与源码中启用的会话工具和异步索引衔接相符。Dream 的写入比例较低，但除合并、删除或压缩已有日记之外，它还会混入梦境专属的叙事和联想内容。该观察的覆盖范围限于这份部署；其他 VCPToolBox 安装的默认比例、调用频率和内容质量需要各自的运行样本才能确认。
-
-**匿名化目录快照。** 一份外部部署的日记目录同时包含日常/知识资产、公共资料、技术归档、思维簇和按 Agent 命名的梦目录。该快照确认部署中确有独立梦目录与思维簇事实源；各目录的内容质量、每篇来源、索引完成状态与写入比例由目录内容承载，路径名、文件数和体积只反映命名与规模。
-
-**静态推断。** 因此它属于“检索驱动认知编排”及具有会话内主动记录和独立梦境维护的谱系，而非只有相似度召回的知识库 RAG。当前仓库的 `.block` 文件说明 Dream 在此代码快照的默认发现状态为禁用，但匿名化运行观察表明某个外部部署已通过本快照以外的启用/配置状态实际使用该链；二者不能互相替代。算法质量、延迟、跨 Agent 隔离效果和后台维护收益同样未作独立运行测量。
-
-## 谱系定位与系统边界
-
-### 事实对象与来源
-
-**源码事实。** 权威持久化层是项目下 `VectorStore/knowledge_base.sqlite` 与配置的日记根目录，后者默认为 dailynote/。SQLite 按四张表保存索引事实：
-
-| 表 | 保存内容 |
-| --- | --- |
-| files | 相对路径、所属日记本、校验和、修改时间和大小 |
-| chunks | 分块正文及向量 BLOB |
-| tags | 全局唯一标签与向量 |
-| file_tags | 文件标签及其位置 |
-
-模型名与向量维度共同构成模型签名，两者任一处变化都会使相关派生数据无法沿用。建表与迁移已归 Rust schema 模块负责，JS 侧不再持有独立的 schema 管理器，知识库相关代码在 `modules/knowledgeBase/` 下拆成协调、索引仓库、摄取、检索、标签一致性、日记元数据缓存与向量编解码等 11 个模块。数据库初始化段与表结构定义分别见 `KnowledgeBaseManager.js`、`rust-vexus-lite/src/schema.rs`。
-
-**源码事实。** TagMemo 的派生资产以标签共现、标签间相似度、残差等为输入；RiverMemo 另有 `rivermemo_artifacts` 表，保存来源 V9 artifact、模型/配置/数据库/来源代际、压缩 JSON payload、校验和、状态、节点边数和发布时间。当前生产说明明确将完整图、CSR 和 provenance 交给 Rust 的 `VexusIndex.memoRuntime` 持有，而不是由 Node 中的旧 Map 构建。`rust-vexus-lite/src/schema.rs`、`KnowledgeBaseManager.js:336-371`。
-
-**源码事实。** 思维簇是可检索的日记本/索引名，内容取自持久化的日记目录。当前版本的 `meta_thinking_chains.json` 只定义一条 `default` 链，依次为“前思维簇、逻辑推理簇、反思簇、结果辩证簇、陈词总结梳理簇”，K 序列为 2、1、1、1、1。`Plugin/RAGDiaryPlugin/meta_thinking_chains.json:1-16`。
-
-**匿名化运行观察。** 提供的目录快照包含与该 default 链同名的五个目录。这说明在该部署快照时五个阶段都已有可作为日记本索引来源的文件；是否所有文件都已通过 watcher 摄取、每阶段实际命中了哪些条目及其效果，仍需索引状态和运行追踪确认。
-
-**源码事实。** Dream 运行状态由 AgentDream 的 JSON 日志和调度状态文件组成。每个梦日志保存叙事、记忆树和待处理操作；调度状态保存每 Agent 最近成功做梦时间。它们不是 SQLite 事务的一部分。`Plugin/AgentDream/AgentDream.js:319-344, 919-956`。
-
-### 摄取、删除与派生更新
-
-**源码事实。** 启动时文件观察器可全量扫描日记根目录中的 `.md`、`.txt`，跳过配置的文件夹、前后缀及若干系统目录；运行期优先使用 Rust watcher，拿不到则走 chokidar。add/change 进入固定收集窗口，unlink 进入独立删除批次；不稳定文件会延后重试，稳定事件带 generation 时会丢弃同一路径的旧事件。`modules/knowledgeBase/fileWatcher.js`、`modules/knowledgeBase/ingestionPipeline.js`。
-
-**源码事实。** 摄取批次按第一层目录分为日记本，读取时二次 stat 防止把写入中的快照入库；按内容切块、抽取标签，复用可用的旧向量或批量调用外部 Embedding API。随后在 SQLite 事务中更新文件、chunk、tag 和关联，并更新各日记本索引。Embedding 失败位置以空值跳过，因此“文件被监测到”只说明文件已进入索引流程，各分块是否已完成向量化取决于该次 Embedding 调用的结果。`modules/knowledgeBase/ingestionPipeline.js`。
-
-**源码事实。** 全局 Tag 索引可从持久化双槽基线恢复后回放 SQLite 差分；没有兼容基线才从 `tags` 恢复。日记索引按需载入，闲置默认两小时可卸载。RiverMemo 冷启动仅读 SQLite artifact 清单，兼容清单命中时由 Rust 在首个查询懒加载并原子发布；不命中会在 System Ready 后排入原生 bootstrap。`KnowledgeBaseManager.js` 的索引恢复与冷启动段。
-
-**源码事实。** 新标签和热参数变化会影响派生资产。TagMemo 将派生任务串行化，避开 JS 摄取、删除、Rust 写租约和数据库异常状态；重建失败时可保留累计的新标签并在静默窗口后重试。手动“主动全量训练”也只是把全量派生训练排队。`TagMemoEngine.js` 的派生任务串行化与重建重试段。
+这里有三个能分开观察的时刻。文件写完后，数据库才可能收到该批事实，常驻索引随后应用增量。提交回执中的 `indexReady` 为假时，部分索引仍待原生恢复。启动时管理器按向量模型签名恢复标签索引，检查派生资产清单，缺少可用资产时安排启动后的构建。日记索引也有按需恢复入口。见 `KnowledgeBaseManager.js:491-500,577-617,3849`。
 
 ## 请求入口、候选与输出主链
 
-### DailyNote：会话内的主动记录主链
-
-**源码事实。** 已启用的 DailyNote 是一个 direct 型 `hybridservice`，对外声明创建（create）与更新（update）两条调用命令。插件管理器把声明的工具描述生成为 `{{VCPDailyNote}}`，只有 Agent 的系统提示词实际包含该占位符时，模型才会收到这些调用说明。创建要求作者、日期和完整正文，可显式指定目录和标签；更新用至少 15 字符的旧文本定位替换内容。声明与注册见 `Plugin/DailyNote/plugin-manifest.json:3-21,61-90`、`Plugin.js:1060-1087`。
-
-**源码事实。** 调用经 VCP 工具循环进入 `PluginManager.processToolCall`，随后由 DailyNote 的常驻服务串行处理。服务会对缺失或错误的 command 按参数推断 create/update；每个请求先进入本进程 FIFO，再交给 `KnowledgeBaseManager.runExternalFileMutation`。文件系统提交是工具返回的完成边界，索引更新在知识库管理器的后台队列继续进行，因此“模型已得到创建成功结果”只代表文件已写入，新日记要等后台索引完成才可被向量检索。`modules/vcpLoop/toolExecutor.js:371-374`、`Plugin.js:1131-1159,1197-1346`、`Plugin/DailyNote/dailynote.js:1573-1651`。
-
-**源码事实。** DailyNote 写入目录会清理路径成分；更新目录解析还以作者别名限制非公共目录匹配。创建正文若显式以 `[HH:MM]` 或 `[HH:MM:SS]` 开头，文件名采用该时间前缀，正文不再另插运行时刻；未显式给出时继续使用服务器当前时间。服务关闭时停止接收新请求并等待队列排空。创建/更新后的文件监测、切块、标签提取、Embedding 与索引更新由知识库摄取管线接手；其中单个 chunk 的 Embedding 失败可被跳过（`Plugin/DailyNote/dailynote.js:609-730`、`modules/knowledgeBase/fileWatcher.js:20-257`、`modules/knowledgeBase/ingestionPipeline.js`）。
-
-**未运行验证。** 当前快照能确认 DailyNote 是启用的会话工具和默认可用的记录路径；每个 Agent 是否带有 `{{VCPDailyNote}}` 要看各自的提示词内容，其相对 AgentDream 或人工管理面板的实际写入比例属于运行统计范围。
-
-### OneRing：跨端近期事实与摘要注入
-
-**源码事实。** OneRing 是 message preprocessor，位于 RAGDiaryPlugin、VCPTimeLine 和 OpenHerPersona 之后、ContextFoldingV2 之前。它只从 messages 开头连续的 system 前缀寻找最后一个主触发符；孤立的 `[[OneRing::Only]]` 不会启动主链。触发后主符被替换为启动通知，Agent 名作为 SQLite 隔离键，frontend 名仅记录来源；每个 Agent 对应一个 WAL SQLite 文件。`preprocessor_order.json:1-9`、`Plugin/OneRing/plugin-manifest.json:3-15`、`Plugin/OneRing/OneRing.js:18-30,102-119,960-989`、`Plugin/OneRing/OneRingDB.js:10-60`。
-
-**源码事实。** 预处理先从 user 块剥离前置系统通知，过滤心跳、邀请和系统控制文本；AA 通讯头与群聊发言头只用于确定 sender。它为真实 user/assistant 块附加包含 sender、时间和 frontend 的尾标，并以来源尾标、快照或可信客户端时间绑定维持时间线元数据。当前请求中的同端块与上次快照可靠对齐时，内容编辑按既有 dbId 更新而不改原时间；快照不足才使用归一化 Levenshtein 模糊匹配。`Plugin/OneRing/OneRing.js:121-249,395-440`、`Plugin/OneRing/OneRingSnapshot.js:28-43,159-239,389-487`、`Plugin/OneRing/OneRingFuzzy.js:8-54,81-95`。
-
-**源码事实。** 非 Only 且关闭 record-only 后，插件从同一 Agent 的近期账本取不在当前 post 中的 role+归一化 hash，受总 block 余量限制；只有能由可信时间戳证明位置的记录才会前插或插入两个原块之间，无法定位时不强行重排。相邻同 role 的近重复块会在输出前消重。代码虽定义了“按时间范围排除当前 frontend”的数据库查询，但本次追踪的补齐路径读取的是该 Agent 的通用最近记录，因此不能称其为严格的“仅其他前端”补齐。`Plugin/OneRing/OneRing.js:701-824,910-935,1232-1240,1317-1406`、`Plugin/OneRing/OneRingDB.js:185-213`。
-
-**源码事实。** `::Only` 或独立 Only 标记会只同步同端 post 而不补齐；但 manifest 默认的 record-only 也会走这一分支。显式 Only 且异步开关开启时，先返回处理后的上游消息，再用定时任务完成落库，所以请求发出与账本写完之间存在可观察的时序窗口。流式和非流式响应 handler 会在工具循环完成后聚合可见正文，以 fire-and-forget 方式回调写入一条 assistant 记录；空正文将对应 pending turn 标为 aborted，推理字段不写入账本。`Plugin/OneRing/OneRing.js:1027-1073,2129-2240,3059-3143`、`modules/handlers/streamHandler.js:124-139,724-725`、`modules/handlers/nonStreamHandler.js:250-274,574-575`。
-
-**源码事实。** OneRingMemo 与主触发、Only 和主热开关解耦：每次预处理收尾只替换顶层 system 前缀中的最后一个 Memo 占位符。它读取最近 3 天账本，若记录不足则回退最近 30 条；摘要通过本机 chat completions 接口分段、递归生成，默认关闭自动生成，结果以临时文件加 rename 原子写入每 Agent JSON 文件。重启后可读取已写摘要，但生成锁与进度是内存状态，不恢复运行中的任务。`Plugin/OneRing/OneRingMemo.js:7-17,19-23,105-160,190-237,279-378`。
-
 ### 占位符到查询向量
 
-**源码事实。** RAGDiaryPlugin 扫描 system 消息，以及以 `[系统...]` 开头、被认作虚拟 system 的 user 消息，识别日记、知识库、AIMemo 与 `[[VCP元思考...]]` 声明。没有这些声明时直接返回消息，避免普通请求扫描历史或调用 Embedding。命中后从最后一个真实 user 消息和最后一个 assistant 消息生成向量，默认按 0.7/0.3 加权；assistant 文本中的 `[@tag]` 另会转为硬/软 ghost tag。各目标消息并发处理，最后替换其占位符。`Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:1212-1510`。
+以 `Agent/Nova.txt:3-7` 为例，个人日记声明把两个目录放进同一检索范围，公共日记另配 AIMemo。角色模板决定请求里出现什么声明，实际加载取决于部署映射。聊天处理器按顺序执行消息预处理器，插件管理器将消息和请求配置传给插件。见 `modules/chatCompletionHandler.js:1240-1265` 与 `Plugin.js:810-824`。
 
-**源码事实。** 标准日记查询按 `[[...日记本]]` 等声明选择一个或多个日记本。正常路径以当前查询加最多三个历史主题分段并行搜索，历史分段按衰减权重降分；时间修饰符另从日期范围取 chunk，BM25 修饰符从正文或标签路取得稀疏候选。候选池会过滤已在上下文中的日记前缀，并执行 ID、正文及可选语义近重复去重。`Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2813-2954`。
+RAGDiaryPlugin 先处理可直接读文本的情形。语义路径识别 system 消息，也接受通过系统类文本或系统通知判定的 user 消息。它取最近真实用户输入和最近助手文本，清洗后分别向量化。仓库参数中两者权重为 0.7 和 0.3，合成失败时会清理相关占位符。见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:1027-1120,1148-1285` 及 `rag_params.json:33-36`。
 
-**源码事实。** 时间检索保留语义路和时间路的配额，默认按最终 K 的 80/20 切分；新对话可额外附加最多三条最近日记，不占最终 K。语义组会先检测用户文本命中的组并将组向量融合到查询向量。可选外部 reranker 在候选形成后运行，且其单批 token 上限默认 30,000、预取倍率默认 2。`Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2770-2845, 2995-3061`，`plugin-manifest.json:17-42`。
+双方括号声明直接发起检索，双书名号声明先判断相似度，未达到阈值时可替换为空串。聚合声明可一次选多个日记本。AIMemo 可把多个请求归组，普通模式读取整本，增强模式先按后缀筛选再组织总结。见同文件 `1850-1963,2145-2260,2582-2655`。
 
-**源码事实。** 最终结果经过可选时间衰减、外部 rerank、联想共现、父文档展开和最终语义去重；按普通、时间或语义组格式写成 HTML 注释包裹的 `VCP_RAG_BLOCK`，其中正文逐项附 `file:///` 来源路径。Observer 广播最多 20 条清洗后的结果，包含查询、日记本、K、模式开关、BM25、标签统计，以及 RiverMemo 诊断。`Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:3063-3233`，`Plugin/RAGDiaryPlugin/RAGResultFormatter.js:20-173`。
+### RiverMemo 怎样排出结果
 
-### TagMemo：标签增强与 DTSC 读出
+1. **确定范围和预算。** 插件根据本轮动态 K 与倍率计算目标条数，最少一条。为了给重排留下选择空间，进入引擎的候选上限与最后注入条数分开。时间、语义组和历史分段按各自条件参与。见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2948-3012`。
+2. **生成候选。** 默认开启原生联合查询。插件把选中的日记本、查询向量和可选历史向量一起提交，按需附加文件、BM25 和时间候选。走完原生排序后会跳过重复合并。关闭联合查询时仍有分步搜集候选、再交给 RiverMemo 排序的路径。见同文件 `3072-3353,3377-3532`。
+3. **利用标签关系排序。** 知识管理器准备双曲标签观测，Rust 将片段匹配与关系路径结合。以方向计算为例，完整观测下才从核心或词面种子出发，按流量收集到第一跳的边，跳过立即返回的边。查询方向因此可受当前私人标签网络影响。见 `rust-vexus-lite/src/rivermemo_topology_v3.rs:3129` 与 `rust-vexus-lite/src/rivermemo_route_omega.rs:24-38`。
+4. **收缩和注入。** 插件按配置接入外部重排或 JEV，按目标 K 及时间配额取结果。新对话开启时间修饰时可另补最近三条。结果按标准、时间或分组格式生成文本，替换原消息中的声明。见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2418-2432,3366-3374,3549-3719`。
 
-**源码事实。** 普通 KNN 由按日记本的 Vexus 索引执行；请求 `::TagMemo` 时，插件先经 `applyTagBoostAsync` 感应查询标签并得到增强向量。请求 `::TagMemo+` 时，检索会以放大的候选 K 执行 TagMemo DTSC 重排，之后仍收敛到调用方所需 K。单日记本和联合日记本均复用同一原生 QueryObservation；联合搜索先并发取各物理索引，再合并后只作一次读出。`modules/knowledgeBase/searchService.js`。
+原生查询开启与错误回退是两个开关。派生资产失效或标签路由未进入目标双曲路径时，知识管理器可返回双曲近邻结果并附降级诊断。联合读出发生其他错误时，允许回退才转近邻，校验失败、非法向量、SQLite 等错误继续抛出。见 `KnowledgeBaseManager.js:108-115,2960-3066`。
 
-**源码事实。** TagMemo 初始化只建立 EPA 和残差金字塔门面，不在冷启动同步重算大规模派生数据；生产图资产由 Rust memo runtime 所有。当前 Node 代码保留旧 JS 结构和兼容字段，但注释与调用链均表明生产计算不能再将该 Map/CSR 作为输入。`TagMemoEngine.js` 的初始化段。
+候选数和最终正文长度还受两处处理影响。历史补充查询默认保留最近三个分段并按距离衰减。时间补充、关联和展开完成后再做一次输出去重，最终语义阈值的代码回退值为 0.97。见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:3161-3184,3638-3688`。
 
-### RiverMemo：六路候选、拓扑排序与结构证据
+### 缓存与观察
 
-**源码事实。** `::RiverMemo` 使同一声明中的 TagMemo/TagMemo+ 失效。默认开启原生联合查询时，RAGDiaryPlugin 把历史主题向量、文件候选、BM25 与限量时间候选编成 hybrid plan，一次交给知识运行时；成功后不再在 JS 重复执行 BM25、时间路合并或第二次 RiverMemo 排序。若原生联合查询不可用，配置允许时才回到旧的候选组装路径；显式禁用 fallback 的调用会抛错，不伪装成普通 KNN 成功（`Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2968-3224`、`KnowledgeBaseManager.js` 的联合查询段）。
+查询缓存默认最多 200 项、有效期一小时。单本查询把用户与助手内容、日记本范围、修饰串、K 和历史分段限制等交给键生成器。启用共享观测时，带明确 RiverMemo 后缀的查询可绕过结果缓存，以便同轮元思考拿到观测。见 `Plugin/RAGDiaryPlugin/RAGConfigManager.js:20-46` 和 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2890-2948`。
 
-**源码事实。** RiverMemo 的结构候选仍包含原查询、降噪场、局部场、迁移场、BM25 和 Direct Anchor 等来源，但生产主链的候选获取与融合现由原生知识运行时承担。JS 只在兼容回退路径保留旧候选组装；原生结果通过诊断字段报告联合查询、hybrid plan 和各阶段数量，避免跨 N-API 边界搬运整批高维中间对象（`KnowledgeBaseManager.js` 的候选融合段、`RiverMemoEngine.js:220-344,498-518`、`rust-vexus-lite/src/knowledge_runtime.rs:1174-1408`）。
+启用广播时，`RAG_RETRIEVAL_DETAILS` 携带查询、范围、K 和 RiverMemo 诊断，清洗后的结果预览至多 20 条。预览条数、注入条数与候选池大小分别受限。见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:3758-3829`。
 
-**源码事实。** 插件为 RiverMemo 查询执行 SQL `files.diary_name IN (...)`，把所得 file ID 作为 `allowedFileIds`；上下文标为 `explicit_sql_scope`，公共、本人、其他 Agent 公共及 provenance 不明均设为不允许，只有 authorized 标记为允许。Rust 输入亦含此 ID 集合。这个范围构建失败会中止查询。`Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:3271-3324`，`RiverMemoEngine.js:261-313`。
+## 元思考与同轮记忆
 
-**源码事实。** `NativeKnowledgeRuntime` 持有按日记注册的原生索引代际、查询观测和 Memo artifact。联合接口在一个 Rust 任务中完成多索引 ANN、hybrid 候选计划、hydrate、语义去重与 Topology V3 排序；旧接口仍可接收 JS 已准备候选执行拓扑排序。返回条目包含原始/基础分、拓扑和 anchor bonus、命中标签、角色、Omega、河网状态与候选来源；仅在请求 trace 时返回更细证据（`RiverMemoEngine.js:220-344,407-518`、`rust-vexus-lite/src/knowledge_runtime.rs:782-1408`）。
+| 入口 | 选什么 | 上一步怎样影响下一步 |
+|---|---|---|
+| 常规元思考 | 依次进入配置的思维簇 | 用上一阶段结果的平均向量与原查询重新合成查询 |
+| 开启 RiverThinking 的配置链 | 为各阶段准备候选 | 同轮日记观测可交给原生规划器统一选择各阶段结果 |
+| 元思考 V3 | 从星池选主星和补充模块 | 初选结果与个人日记信号共同影响最终组合 |
 
-**源码事实。** Omega 只读查询侧河网，不读候选或数据库。它由活跃边相对种子数、涌现节点相对种子数、边流熵的几何均值组成；不完整观测再乘 0.5，并划分 collapsed、sparse、dense 三种 regime。`modules/tagmemoV10/riverObservability.js:34-130`。
+**配置链。** 仓库的 `Plugin/RAGDiaryPlugin/meta_thinking_chains.json` 只定义 default。五阶段依次为前思维、逻辑推理、反思、结果辩证、陈词总结梳理，首阶段取两条，其余各一条。Auto 用主题向量、名单与阈值选链，主题向量缓存按配置文件哈希识别，构建时跳过 default。因此随仓配置只有默认链可用。链名缺失或簇数与 K 序列长度不符时返回错误文本。见 `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:15-172`。
 
-**源码事实。** RiverMemo 的生产参数已成文收敛到单一契约文件（`modules/knowledgeBase/memoConfig.js`），其中给出标签增强基数、核心标签放大系数等默认值，并在注释里说明退役的实验室开关刻意不保留，避免让人误以为这些开关仍可调节。与此配套，V10 阶段的大批实验分支文件（条件化、候选超集、几何求解、拓扑匹配等 12 个）已迁至 `docs/archive/tagmemoV10/`，`modules/tagmemoV10/` 只留运行期仍在用的不可变序列化与河网观测两个文件，曲线投影器被删除。归档目录中的代码仍可被 require，但不参与生产调用链。
+默认循环先查本阶段的近邻。若有命中，取结果向量，必要时按正文回查，再按原查询 0.8、命中均值 0.2 合成下一次查询。空阶段保留当前方向继续，有文本却取不到向量时提前停止。结果按阶段格式化，缓存命中可重放观察事件。此循环本身靠检索和向量运算推进。见 `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:368-526`。
 
-**源码事实。** 检索与上下文环节还接入了外部决策模型 JEV：按 typesafe 或 openrouter 两套默认端点调用 `jev-latest`，支持多 Key 轮换、超时与有限重试。它在本仓承担四类判断——折叠候选的第二阶段筛选、RiverMemo 语义候选的重排、请求上下文的裁剪、以及三处共用的按阶段打分；插件侧另有 21 个 manifest 用 `jev` 段声明自己的用途与命令选择提示，插件管理器只收集这些声明，不改变运行时行为。JEV 凭据与三类功能开关都在 `config.env.example` 的 JEV 段，默认关闭。
+**共享观测。** `RAG_RIVER_THINKING_ENABLED` 默认关闭。开启后，插件按是否使用语义组协调同轮任务。拿到观测时，管理器扩大各簇候选窗口并交给原生规划器。缺少观测但具备原生候选接口时，可用同一查询向量逐簇取候选。这里的阶段顺序与常规递归共享配置，查询更新方式有别。见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:1343-1437,1681-1728` 及 `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:179-366`。
 
-## 元思考：阶段反馈与注入
+**星池。** `Agent/NovaV2.txt:3-7` 用 `[[VCP元思考V3]]` 搭配日记声明。未指定范围时取希夷星池簇。管理器载入星池向量，用用户意图、前一轮助手方向及标签观测校准主星，再初选组合，尝试连接本轮日记并重选。输出公式替换预留位置，空选时返回空串并跳过广播。执行中有取消检查，事件版本标为 v3.8-pure-tensor。
 
-**源码事实。** `[[VCP元思考:<链>::...]]` 可直接选择链，或用 Auto 对非 default 链的主题向量计算余弦相似度，并受白名单、黑名单和阈值约束。主题向量以配置文件哈希作为磁盘缓存身份；当前只有 default，构建主题向量时还会显式跳过 default，因此当前快照的 Auto 没有其他已配置主题可切换。`Plugin/RAGDiaryPlugin/MetaThinkingManager.js:15-103, 108-145`。
+关键分支见 `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:635-640,4562-4602,4996-5026` 和同文件 `5220-5249,5330-5468,5556-5655`。
 
-**源码事实。** 每阶段在对应簇上检索该阶段 K；命中时取结果自带向量，必要时按文本回查向量，平均后与最初查询向量按 `metaThinkingWeights`（默认 0.8/0.2）融合，作为下一阶段查询。空结果记录 `degraded` 并沿用当前向量；取不到结果向量或阶段异常则中断剩余阶段。它不会追加模型调用，最终把各阶段命中的思维模块格式化为文本并替换占位符。`Plugin/RAGDiaryPlugin/MetaThinkingManager.js:147-332, 359-401`。
 
-**源码事实。** 元思考结果缓存键包含 user/assistant 文本、最终链名、K 序列、是否使用语义组和 Auto 标志；缓存命中仍会重放保存的 VCP Info。未命中时广播 `META_THINKING_CHAIN`，内容包括显示查询、激活语义组、每阶段簇/K/结果数及文本分数。`Plugin/RAGDiaryPlugin/MetaThinkingManager.js:177-201, 303-330`。
+## LightMemo 主动检索与对照
 
-**未运行验证。** 思维簇是否已完成摄取、主题向量缓存是否能在实际文件变动后正确更新、注入块是否总位于最终上游请求，以及其对输出的影响，需在真实服务和具体 prompt 下验证。
+模型发起 `SearchRAG` 时，音乐标记或冷库参数先分流。热日记分支把文件夹、署名、排除目录和时间条件编入搜索范围，向量化一次后调用原生查询。范围筛选决定本次搜索哪些记录，调用者的访问资格还需结合外层服务判断。见 `Plugin/LightMemo/nativeQuery.js:6-108` 和 `rust-vexus-lite/src/light_memo.rs:90-175`。
 
-## AgentDream：独立梦境内容、审批与写回
+普通热查询默认用 RiverMemo V5。选 `knn` 时直接取双曲片段近邻，跳过普通搜索的 BM25。RiverMemo 返回不可用诊断时，普通查询也可取双曲近邻结果。要求精排时先取两倍 K，最多 1000 条，同时请求 JEV 和外部 Rerank 时先选 JEV。见 `rust-vexus-lite/src/light_memo.rs:229-262,316-347,450-460`。
 
-**源码事实。** AgentDream 的 manifest 当前以 `.block` 形式存在，故插件发现不会把它作为启用插件加载。即使部署者手动启用 manifest，缺少插件级 `config.env` 仍会令模块进入休眠；配置齐备时才按 Agent 模型、时间窗、频率、概率和冷却设置每 15 分钟检查。默认时间窗 01:00-06:00、频率八小时、概率 0.6；成功后的时间戳写入磁盘，重启会读取它避免立即重复触发。`Plugin/AgentDream/plugin-manifest.json.block:1-48`、`Plugin/AgentDream/AgentDream.js:119-187, 749-956`。
+角色拿到的提示词与工具实际接受的参数存在时间差。`TVStxt/MemoToolBox.txt:4-13` 仍以“浪潮 V10”介绍 LightMemo，并举出 `0.6+`。热查询解析器会先检查目录、署名或显式全库选择，再拒绝带加号的标签权重。普通 K 默认 5，限制在 1 至 1000 之间。见 `Plugin/LightMemo/nativeQuery.js:26-35`。
 
-**源码事实。** 梦的召回不调用新的 Embedding API：近期、中期、深远三个时间桶从本地日记扫描而来，近期随机取至多三篇种子，中期取至多两篇；每篇依现有首 chunk 向量在所属 Agent 与公共目录的索引中检索。近期多种子重复命中形成 L1 共振桥梁，L1 再下探 L2，所有 L1/L2 向量归一化合成深层查询；最后把各层完整文件正文截到 `DREAM_MAX_RECALL_TOKENS * 1.5` 字符的共享上限。`Plugin/AgentDream/DreamWaveEngine.js:171-323, 390-469, 513-755`。
+**旧命令的实际分派。** 工具入口先匹配特定的退役别名，再判断是否进入实验。这里的拼写会改变行为。见 `Plugin/LightMemo/LightMemo.js:101-124,164-175`。
 
-**源码事实。** DreamWave 的 Agent 边界是目录名和公共日记署名的启发式过滤：专属目录名包含 Agent 就允许，公共目录有不同署名时排除，无署名或读取失败时保留。它调用 KnowledgeBaseManager 搜索时会使用 TagMemo+ 语法并按路径去重。因而这是服务内的筛选约定，不是 RiverMemo 那样的显式 SQL file-ID 授权域。`Plugin/AgentDream/DreamWaveEngine.js:92-165, 400-468`。
+| 传入命令 | 分派结果 |
+|---|---|
+| `tagmemo_ab` | 直接返回退役错误 |
+| `TagMemoAB` | 两个判断均未命中，进入普通搜索 |
+| `memory_ab` | 进入对照实验 |
 
-**源码事实。** 生成的记忆树与 Agent system prompt 一起提交到本机 `/v1/chat/completions`，请求有 Bearer Key、最大输出 token、temperature 和默认 118 秒通信超时。只取 `message.content`，移除 reasoning 内容和 VCP 元思考标记，再写入梦日志并广播开始、关联、叙事或错误事件。叙事本身不直接改变日记；只有后续 Dream 工具提案获审批才会写入日记。`Plugin/AgentDream/AgentDream.js:198-363, 466-637, 688-738`。
+在 Node 中为普通搜索和实验入口分别设置返回标记，实测分派如表。另用原参数解析器确认，旧引擎名和带加号的标签权重返回插件错误。该验证只覆盖分派及参数解析，未向外部服务发起检索。
 
-**匿名化运行观察。** 一份启用 Dream 的外部部署中，产物会在日记联想之外混入梦境专属内容，呈现为独立的梦境叙事，而不是对既有日记作机械合并或摘要。这与源码分离“梦树召回 -> 独立 Agent prompt -> dream narrative -> 待审批操作”的步骤相容，但未运行复现，不能将叙事质量、梦境感或内容来源比例量化为通用结论。
+### 对照实验测量什么
 
-**匿名化目录快照。** 快照中存在多个按 Agent 命名的梦目录。它与外部观察到的低比例 Dream 写入并不矛盾：文件数统计的是保留下来的文件集合，日记写入事件的总量与来源占比需按写入记录单独统计。目录命名属于部署约定；Agent 边界过滤是否无歧义，取决于过滤实现里目录名与署名的具体判据。
+`memory_ab` 限制 K 至多为 100，候选窗口默认 30，至少覆盖 K，上限 100。报告给出六列排序，外部两列取决于配置与有效评分。见 `Plugin/LightMemo/nativeQuery.js:128-206`。
 
-**源码事实。** AgentDream 工具操作只会把 merge、delete、insight 记录为 `pending_review`。管理端批准 merge 时先经 `DailyNote` 创建合并日记再逐一删除源文件；批准 delete 时删除目标文件；批准 insight 时经 `DailyNote` 创建梦感悟。删除后尝试从向量库移除文档，失败被忽略；操作结果和审批时间写回日志。拒绝只更新日志状态。`Plugin/AgentDream/AgentDream.js:466-637`，`routes/admin/dream.js:34-164`。
+| 候选来源 | 报告中的两列 | 可比较的内容 |
+|---|---|---|
+| 旧向量候选 | TDB 向量基线、RiverMemo V3/4 | 同一路候选经过关系排序后，名次怎样变化 |
+| 双曲片段候选 | 双曲 Chunk ANN、RiverMemo V5 | 双曲距离初排与生产读出的差异 |
+| 上述两池按片段 ID 去重后的并集 | 外部 Rerank、JEV | 两类额外评分器对共同输入的选择，JEV 还受选项上限约束 |
 
-**静态推断。** 这提供了“模型建议、人工批准后执行”的写回闭环，但 merge 的新日记创建与后续多个源文件删除并非一个跨文件/SQLite 原子事务。创建成功后部分删除失败会作为逐项结果保留；实际索引删除异常被吞掉。因此故障后可能存在源文件、日志状态和索引暂时不一致的窗口，最终表现需运行验证。
+两个 RiverMemo 列从不同候选池起步，因此列间差异同时含召回与排序因素。旧索引由实验标志启用，普通查询只执行双曲分支。这里的 TDB 是实验基线，与冷知识库的存储后端分属两处。见 `rust-vexus-lite/src/light_memo.rs:229-262,312-354,443-469`。
 
-## 作用域、安全、预算、缓存、观测与恢复
+### 场图回放
 
-### 已确认的治理条件
+WarpedFieldAtlas 收到回放请求后先核对日记本，再为输入文本生成一次新查询。它利用实验接口采集逐项轨迹，只投影 V5，候选取 30、结果取 5，关闭 BM25。服务以模型签名、资产签名和片段信息匹配场图，组合粗筛、精算、标签传播及候选得分依据。缺少完整记录或匹配快照时返回冲突，库副本模式与已有回放在途时也拒绝新请求。见 `Plugin/WarpedFieldAtlas/lib/replayService.js:74-123` 与 `Plugin/WarpedFieldAtlas/WarpedFieldAtlas.js:120-189`。
 
-| 主题 | 当前实现证据与边界 |
-| --- | --- |
-| 会话写回 | DailyNote 的启用态工具经单 FIFO 落盘，KnowledgeBaseManager 后台索引；路径组件会清理，更新目录匹配另有作者别名约束。它是当前代码快照中默认可用的会话记录路径，但具体 Agent 是否取得工具描述取决于其提示词的 `{{VCPDailyNote}}` 占位符。`Plugin/DailyNote/plugin-manifest.json:3-21,61-90`、`Plugin/DailyNote/dailynote.js:1573-1684`、`Plugin.js:1060-1087`。 |
-| RAG 作用域 | 常规 RAG 由占位符解析出的日记本名限定，联合索引只查询指定成员；RiverMemo 再把成员转换为 `allowedFileIds` 传入原生层。普通全局 `search()` 仍存在，会枚举全部 `files.diary_name`，但本次追踪的 RAGDiary placeholder 主链传入了日记本名。`searchService.js:9-83, 359-375`。 |
-| 管理鉴权 | `/admin_api` 在路由前经过管理员 Basic/Cookie 鉴权；未配置管理员凭据时返回 503，认证失败返回 401，并有 IP 尝试限制。Dream 审批端点由这一全局中间件保护。`server.js:658-835`。 |
-| Dream 启用与路径边界 | 当前仓库快照的 Dream manifest 为 `.block`；匿名化运行观察显示某个外部部署已启用该链，并产出独立梦境叙事。部署者启用并配置后，审批路由才成为可达写回面。**静态推断：** `routes/admin/dream.js` 对日志文件名只检查 `.json` 后缀后 `path.join`，并未在该文件内做根目录规范化/前缀检查；操作中的 file URL 也直接转成本地路径再 `unlink`。即使入口受管理员认证保护，若攻击者能控制日志名或待审批日志内容，路径范围主要依赖调用者和日志可信性，不能从此路由确认有目录沙箱。`Plugin/AgentDream/plugin-manifest.json.block:1-48`、`routes/admin/dream.js:11-25, 49-59, 100-124, 211-218`。 |
-| 查询预算 | 动态 K、修饰符倍率、RiverMemo 候选并集上限、时间路配额、外部 rerank token 上限、最终 K/去重均为显式控制点；Dream 有候选数量、深层 top-3、上下文最多六轮及回忆字符上限。具体生效数值取决于未读取的运行时环境与 `rag_params.json`。 |
-| OneRing 近期事实 | 热配置默认最多补充 10 个 user/assistant block；每 Agent 默认只保留最新 100 条消息，设为非正数才不裁剪。OneRingMemo 默认覆盖 3 天、记录不足回退 30 条，输入/输出预算分别为 32,000/2,000 token。消息裁剪不同时清理 postTurns；摘要生成状态和锁不跨进程恢复。`Plugin/OneRing/OneRingConfig.json:1-10`、`Plugin/OneRing/OneRingDB.js:63-97`、`Plugin/OneRing/OneRingMemo.js:7-17,219-237`。 |
-| 缓存 | 插件有 query 与 embedding LRU/TTL 缓存，键是 JSON 参数 SHA-256；日记标签热更新会清 query cache。元思考主题向量有文件哈希磁盘缓存，元思考和 RAG 结果缓存还保存可重放的观察事件。`Plugin/RAGDiaryPlugin/CacheManager.js:6-153`，`MetaThinkingManager.js:34-103`。 |
-| 原生运行时与派生资产 | 日记索引向原生 registry 注册代际，RiverMemo 查询引用同一运行时持有的索引、观测和 artifact。新 artifact 发布后执行生命周期 prune；标签一致性重置会清 TagMemo/RiverMemo artifact 表，防止旧派生资产继续被选中。`KnowledgeBaseManager.js:998-1025,651-678`、`modules/knowledgeBase/tagConsistencyService.js` 的预览/应用流程（startPreviewTask:268、applyPreview:382）。 |
-| 可观测性 | RAG 广播检索详情，RiverMemo 元数据带 artifact/query/Omega/regime/候选统计，元思考广播阶段明细，Dream 广播生命周期事件。RiverMemo 仅在 `includeTrace` 才返回详细拓扑证据，而 RAGDiary 调用固定 `includeTrace: false`，所以正常 RAG Observer 不会取得逐候选拓扑轨迹。`RAGDiaryPlugin.js:3144-3225, 3316-3324`。 |
-| 取消与超时 | Dream 的 HTTP 请求有超时；本次追踪的 RAG、RiverMemo N-API、TagMemo 派生队列和元思考链未找到请求级取消接口。派生任务有最大尝试次数与递增退避，但不是用户取消。`AgentDream.js:283-289`，`TagMemoEngine.js` 的派生任务队列与重试段（`:328-366`）。 |
-| 运行恢复 | 索引、Tag 基线和 RiverMemo artifact 有启动恢复/懒载与兼容性检查；SQLite 健康状态会门控队列和派生任务。Dream 恢复的是调度时间戳和日志，内存中的 dream 对话上下文在 shutdown 时清空。`KnowledgeBaseManager.js` 的索引恢复与冷启动段，`AgentDream.js:106-114, 919-956`。 |
-| OneRing 观察与恢复 | 管理 API 可读写热配置、读取/编辑/生成 Memo，并可通过最终上下文快照查看处理后的上游 body。OneRing 数据库启用 WAL；Memo 文件以原子 rename 保存。未见 messages 裁剪时同步清理 postTurns 或快照的路径，Memo 的生成锁、进度和未完成任务重启后不会恢复。`routes/admin/finalContext.js:79-253`、`Plugin/OneRing/OneRingDB.js:13-60,63-97`、`Plugin/OneRing/OneRingMemo.js:19-23,105-160`。 |
+这解释了[桌面端回放](VCPChat-检索增强与认知编排调查笔记.md)能观察的范围。输入同一问题会重新求解，原聊天还可能包含历史向量、时间条件和外部精排，实际候选顺序需要分别观察。
 
-**未运行验证。** SQLite 损坏、Rust artifact checksum 不匹配、Embedding 部分失败、管理端中途断线、重启落在梦审批中、模型/维度切换、外部 reranker 故障和 RiverMemo native ABI 缺失时的端到端可见结果，均只看到局部错误处理或重试代码，尚未通过运行确认。
+## 原生冷库与记忆脉络
 
-## 与相邻谱系的可比与不可比边界
+**冷知识库。** 服务先启动热日记知识管理器，再按开关初始化 Vexus 原生冷库。各库独立保存 SQLite 文件，已有活动代际时直接使用，检测到待迁移资产时由工作进程迁移，发布成功后切换。运行期监听源文件，可按库检索并从源文件展开命中。见 `server.js:118,1347-1364` 和 `modules/nativeColdKnowledge.js:32-97,173-285`。
 
-VCPToolBox 可以与传统长期记忆/RAG 实现比较以下事实：会话内日记工具写入、文件摄取、chunk/标签索引、关键词与向量候选融合、日记本作用域、结果格式、缓存、引用路径、观察事件和失败处理。
+| 占位符情形 | 进入上下文的内容 |
+|---|---|
+| 直接查询已执行，零命中 | 一段说明没有相关片段的短文本，省去组合查询原文 |
+| 双书名号门控未过，或门控通过但零命中 | 空串 |
+| 冷库处理未启用 | 清空声明 |
+| 处理器捕获检索异常 | 带错误原因的失败文本 |
 
-OneRing 可与发送前的聊天摘要、跨端历史补齐和近期上下文注入比较：其事实对象是按 Agent 隔离的原始消息及可选摘要，查询不是 Embedding 相似度或知识库工具调用。它也不直接调用 RAGDiaryPlugin、VCPTimeLine 或向量索引；当前可直接确认的是预处理顺序、避免解析 RAG 注入块中的触发符，以及 ContextFoldingV2 在哈希和向量化前剥离 OneRing 尾标。`Plugin/OneRing/OneRing.js:26-72`、`preprocessor_order.json:1-9`、`Plugin/ContextFoldingV2/ContextFoldingV2.js:18,240-242,331-350`。
+在 Node 中以空列表模拟检索返回，直接模式只写入无结果提示，门控模式在通过阈值后仍返回空串。分流与结果处理见 `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:2372-2416` 和 `Plugin/RAGDiaryPlugin/TDBPlaceholderProcessor.js:435-492,521-538`。
 
-它不应仅因使用了向量和 rerank 就与知识资产管线按同一成熟度比较。RiverMemo 的产物包含查询场、六路候选覆盖、结构路径与河网可观测性；元思考的中间产物是下一阶段查询方向。DailyNote 则是模型在会话内显式提交的日记变更；匿名化运行观察表明，AgentDream 在启用的外部部署中还产生独立梦境叙事，并在审批后才形成后台维护提案。它们与“当前问题的相关 chunk”是不同的输出契约。
+**记忆脉络。** 管理端按索引目录选范围，提交主查询和可选带权子查询。后端复用热记忆索引，局部筛选后由 JEV 分别判断“是否纳入”和“是否沿此片段继续查”。扩展分支受候选数和中心数约束。LightMemo 的调查命令复用这项服务，先排除禁用文件夹，再按工具预算返回结果。见 `modules/memoryThread.js:71-256` 和 `modules/lightMemoInvestigation.js:8-23`。
 
-反过来，这不说明其在权限、隔离、评测或生产稳定性上优于资料摄取型知识库。当前源码可确认 RiverMemo 的显式文件 ID 范围与管理 API 的认证入口，但不能确认多租户模型、统一文件沙箱、检索质量评测、A/B 实验或真实规模性能；本次检查范围内也未找到这些机制的可执行评估链。
+管理端按管理员身份管理任务，可复用在途或归档结果，凭任务 ID 查询状态、订阅进度和请求取消。重启后未结束的归档记为 `interrupted`。见 `routes/memoryThreads.js:70-142,164-207` 与 `modules/memoryThreadArchive.js:45-55`。
 
-## RAG 演变与当前版本边界
+## 近期事实与主动维护
 
-**历史确认。** Git 记录显示，RAGDiaryPlugin 在 2025-08-24 进入仓库；随后经历多层匹配、数据库重构和结构召回。2025-11-16 首次以“浪潮”命名，之后可见 V3、V6、V7.1、V8、V8.2、V9 及测地线重构节点。2026-07-21 起提交开始以 V10 推进，7 月 23-24 日进入生产管线和 Rust/Vexus 一体化；当前生产文档改用 RiverMemo Topology V3 描述这一后续链。提交标题可确认演进节点，不能单独证明算法质量或完整公式。
+### OneRing 的近期事实
 
-**作者自述。** 本次提供的字幕《【浪潮v9】向统一语义场的山顶攀登而去。》把 V1-V8 回顾为逐层叠加标签、上下文、传播和测地线的经验路径，认为 V9 把原先独立计算的部分统一进一个数学场；V9.1 不再把 Tag 传播路线直接当作测地线，改为在多层语义地图上计算候选路径。视频还报告：V9 相对旧 V8 的中央候选约提升 30%，边缘候选提升更明显；将三项工程修复下放给 V8 后，修复版 V8 与 V9 只差约 0.2%。对应视频时间段为 00:01:01-00:14:43。
+OneRing 只在消息开头连续的 system 前缀中选择最后一个含主触发符的载体，按 Agent 维护近期消息及其前端来源。默认开启仅记录模式。显式 Only 且开启异步处理时，可先返回整理好的消息再安排持久化，因而上游请求可能先于账本写完。见 `Plugin/OneRing/OneRing.js:121-137,972-1047`。
 
-**交叉确认与边界。** 2026-07-14 的 V9.1 正式发布说明记录了相同消融结果，并将测试口径限定为 1,500 组次；它明确认为 V8.3 的结构传播方向有效，主要折损来自状态一致性、噪声和派生资产管理，而不是把全部收益归给单一新方程。视频末尾仍把“统一坐标与运动”作为 V10 展望；当前 RiverMemo 已把 V9 源场与河网继续映射为双尺度场、候选曲线、相对拓扑、Omega 和 Direct Anchor 排序。这里确认的是历史意图与工程实现的连续；物理类比属于工程建模表述，其语言学或认知科学依据需要独立证明。`docs/TAGMEMO_V9_1正式版更新说明_2026-07-14.md:1-147`、`docs/RIVERMEMO_TOPOLOGY_V3.md:93-202`。
+允许补入历史时，热配置默认限制为十个上下文块。保守时间合并用可信时间判断能否插在开头或两个已有块之间，无法确定位置的记录会跳过。见 `Plugin/OneRing/OneRing.js:516-520,715-775`。
 
-当前行为仍以本笔记前文追踪的源码为准：TagMemo 保留 V9.1 传播与 V9.2 曲线读出；RiverMemo 是与 TagMemo 互斥的 Topology V3 查询路径，并复用 V9 查询观测。本快照把 V10 的实验分支整体归档、把生产参数收敛为单一契约文件，可视为这一演进线从试验期转入固定实现的收口动作。视频中的“V9.2”是该历史阶段的曲线读出/工程化表述，不是当前整个 VCPToolBox 产品版本。更完整的产品演变与设计作用见[产品结构与设计基因调查笔记](../产品结构与设计基因/VCPToolBox-产品结构与设计基因调查笔记.md)。
+OneRingMemo 在预处理收尾时单独检查顶层 system 前缀，替换最后一个匹配的摘要占位符。摘要缺失时填空。默认关闭自动生成，生成时读取最近三天的账本，数量不足时改取最近三十条。分段摘要可递归合并，持久化先写临时文件再改名。见 `Plugin/OneRing/OneRingMemo.js:29-32,136-142,211-256,331-431`。
 
-## 与仓库内部文档的对照
+### AgentDream 的召回与审批
 
-内部文档自身说明，文档索引生成于 2026-02-13，且代码快速迭代时应以源码为准；当前代码快照晚于该索引。此次以当前实现路径作为事实依据，将内部文档分为近期专项文档、通用上手文档和历史知识切片三类，三类的时效性与适用范围分别判断。`docs/DOCUMENTATION_INDEX.md:3-5,196-200`。
+仓库提供 `Plugin/AgentDream/plugin-manifest.json.block`，按该文件状态插件默认停用。启用后还需插件配置，调度器按时间窗、频率、概率和上次成功时间选择 Agent。见 `Plugin/AgentDream/AgentDream.js:119-187,749-956`。
 
-| 主题 | 内部文档的当前表述 | 与当前代码快照的对照 |
-| --- | --- | --- |
-| 热记忆、DailyNote 与占位符 | 2026-07-13 的《VCP记忆管理系统》已将 `DailyNoteWrite`、`DailyNoteEdit` 列为历史名称，说明当前使用 `DailyNote create/update`；同时区分热日记、TDB 冷知识库、主动回忆与四类日记占位符，并提醒文件写入到可检索之间存在异步窗口。 | 与本笔记的会话工具、日记本范围、热/冷分层和后台索引链一致。源码进一步确认：工具完成边界是文件提交，而不是向量索引完成；RAGDiaryPlugin 的实际扫描消息形态、查询向量融合及去重细节应以本笔记的源码链为准。`docs/VCP记忆管理系统.md:95-105,232-324,704-734`。 |
-| TagMemo | 2026-07-15 的深度文档将生产传播底座标为 V9.1、曲线读出标为 V9.2，并描述单轨 artifact、请求级 energy field、候选有序 Tag 曲线与三档证据。 | 与当前代码中 V9 观测、派生资产原子发布和 TagMemo/TagMemo+ 两条读出相符。较早的 `MEMORY_SYSTEM.md` 仍写 V3.7，并把部分 V4/V5 内容列为未实现；它不能用于判定当前算法版本或能力。`docs/TagMemo_Wave_Algorithm_Deep_Dive.md:1-40,1258-1304`、`docs/MEMORY_SYSTEM.md:173-176`。 |
-| RiverMemo | 2026-08-04 的 Topology V3 文档明确说明 JS 只准备 V9 观测和双场、一次提交 N-API，Rust/Rayon 完成候选超集、路径、相对拓扑、Omega、Direct Anchor 与排序；它也明确 RiverMemo 不会把未完成的 V9 观测伪装成普通 KNN 回退。 | 与本笔记的六路候选、`allowedFileIds` 授权域、单次 N-API/Rayon 和失败即抛错的结论一致。本笔记额外记录了 RAGDiary 调用固定关闭详细 trace，故普通 Observer 得不到逐候选拓扑轨迹这一实际观察面边界。`docs/RIVERMEMO_TOPOLOGY_V3.md:1-12,136-185,990-1044`。 |
-| 元思考 | 通用记忆文档把元思考描述为思维簇的分阶段检索，并保留指定主题或 Auto 的占位符语法。较早知识切片还将其表述为“递归思维链”或“每阶段输出成为下一阶段输入”。 | 当前实现确实用前一阶段命中向量的均值与原查询融合，作为下一阶段的检索向量；但不追加模型调用，也不证明模型进行了逐步推理。当前配置只有 default 链，Auto 没有其他可选主题。故“递归”在这里可确认的是查询向量反馈，不是 LLM 推理或自我进化。`docs/VCP记忆管理系统.md:399-413`、`knowledge/VCP知识/03_VCP元思考系统.txt:3-21`。 |
-| AgentDream | 当前通用记忆文档正确标为可选启用，要求检查 `.block` manifest 和插件配置；根目录 `AgentDream.md` 则仍引用有效 manifest、`DailyNoteWrite` 与旧命令名，并称梦结束会直接写入完整梦内容。历史知识切片还把它描述为“暂时下线重构”。 | 当前仓库中 manifest 的确为 `.block`，配置缺失时模块休眠。源码确认梦叙事先写日志，merge/delete/insight 仅作为待审批提案；实际审批写回经现行 DailyNote。因而根目录文档与历史切片分别保留了旧流程和旧状态，不能替代当前实现。是否存在部署专门配置的自动梦日志持久化，仍需运行验证。`docs/VCP记忆管理系统.md:845-871`、`AgentDream.md:50-59,141-161`。 |
-| `Agent/` 角色提示词 | Nova、微明、爱弥斯与 DreamNova 模板把元思考和按角色/公共日记本的检索占位符直接写入系统提示词；其中 Nova、微明和 MemoMaster 使用 TagMemo/TagMemo+，Nova、微明还组合 AIMemo。MemoMaster 另规定以 DailyNoteManager、LightMemo 和 DailyNote 对日记做整理、关联与受限写回；Metis 模板用于阅读、编辑和归档思维簇。 | 这说明仓库自带角色模板把“自动注入 + 显式维护工具”作为预期使用方式，但其实际采用的是 TagMemo 链，而非 RiverMemo：本次检查的八个 `Agent/*.txt` 未发现 `RiverMemo`。其中 `RyanThink` 等主题名也不在当前 `meta_thinking_chains.json` 的唯一 default 配置内；是否被运行时配置扩展、是否仍被解析，需要在运行时配置中核对。当前仅有 `agent_map.json.example`，没有实际映射文件，故任一模板是否在此部署加载以实际映射为准。`Agent/Nova.txt:2-8`、`Agent/Weiming.txt:1-7`、`Agent/Aemeath.txt:168-217`、`Agent/DreamNova.txt:1-13`、`Agent/MemoMaster.txt:7-29,120-157,223-266`、`Agent/Metis.txt:41-91`、`agent_map.json.example:1-9`。 |
+DreamWave 从近期和中期日记抽种子，复用已摄取向量，按 Agent 目录和公共日记署名筛选。它调用原生 RiverMemo，接口缺失或抛错时转近邻搜索。正常返回空列表时保留空结果。原生调用内部也可能已经降级，所以只看梦境层的成功日志无法确定实际排序分支。见 `Plugin/AgentDream/DreamWaveEngine.js:92-165,427-484`。
 
-**文档对照结论。** 较新的专项文档可用于解释当前术语和设计意图，尤其是 TagMemo V9 与 RiverMemo Topology V3；涉及实际启用状态、插件名称、默认链配置、写回时机、回退行为、权限作用域和可观测字段时，仓库内文档存在时间差，仍以当前源码快照为准。历史知识切片可说明项目曾使用的概念和名称，但不作为当前功能可达性或效果的证据。
+片段按路径合并，重复命中形成下一层查询。各层日记全文共享字符预算，默认配置值 60000 乘 1.5 后得到 90000 个字符。模型输出上限由角色配置给出，通信超时默认 118 秒。见 `Plugin/AgentDream/DreamWaveEngine.js:10,574-784` 与 `Plugin/AgentDream/AgentDream.js:276-288`。
 
-## 未验证事项
+记忆树和角色提示词交给模型生成独立叙事。合并、删除和感悟提案先记为 `pending_review`。管理端批准后才执行文件操作，合并先建立新日记再逐一删源文件，删除时另尝试移除索引。各步分开执行，部分失败可能留下新旧文件并存的状态。见 `Plugin/AgentDream/AgentDream.js:198-363,590-624` 和 `routes/admin/dream.js:32-164`。
 
-- 未启动服务，未确认 RAGDiaryPlugin 在消息处理总链中的实际注册顺序、占位符替换后的最终请求位置及多占位符并发时的显示行为。
-- 当前仓库只提供 `agent_map.json.example`，未提供实际 Agent 映射或运行时环境；未确认 `Agent/` 中哪些模板被加载，`RyanThink` 等非 default 元思考主题是否由部署配置补充，以及模板中 TagMemo+/AIMemo 修饰符在真实请求中的解析结果。
-- 匿名化外部运行观察显示，会话内主动或指导式写入是日记的主要来源；本次未读取各 Agent 的实际系统提示词或工具调用日志，未独立复核哪些 Agent 带有 `{{VCPDailyNote}}`、具体计数口径，以及文件提交到可检索索引之间的实际时延。
-- 匿名化目录快照确认该部署存在思维簇和梦目录，但未包含文件内容、修改时间、索引状态、调用日志或生成来源；本文不从目录统计反推 DailyNote/Dream 的精确比例，也不据其评估梦叙事或元思考质量。
-- 未建立真实日记库，未确认文件 watcher、chunk 复用、标签派生、Rust artifact bootstrap 和 SQLite 恢复的实际时延、资源占用与异常日志。
-- 未调用 Embedding、外部 reranker 或 Dream 模型，未验证失败重试、超时、部分向量缺失和输出质量。
-- 未启动 OneRing，未验证 chokidar 热加载、WAL 并发、异步 Only 落库与响应 hook 的完成顺序、前端时间戳绑定格式，以及最终上下文快照中的尾标/伪 system user 块显示。
-- 未审计配置合并对 `ONERING_RECORD_ONLY` manifest 默认值的实际注入，也未验证自动 Memo 生成所需的本机 Key、模型和周期配置；不能由静态默认值推断任一部署必然只记录或必然生成摘要。
-- 未验证 Agent 名在上游配置中的约束以及数据库文件名的路径安全；本笔记的确认范围限于 OneRing 使用 Agent 名划分 SQLite 文件，多租户隔离与文件沙箱需另行验证。
-- 未进行认证会话或恶意/异常 dream 日志测试；Dream 路由的路径处理结论仅是静态代码推断，不能替代实际部署配置和访问路径验证。
-- 未验证各 Agent 的目录和署名约定能否满足实际隔离要求，也未验证公共无署名日记的预期归属。
-- 未配置 JEV 凭据，未验证折叠筛选、语义重排、上下文裁剪与打分的实际效果、延迟与失败降级路径；本次只确认调用链与配置项存在。
+### 匿名化运行观察
 
-## 关键源码索引
+一份外部部署中，维护者估计约 98% 的日记来自会话内主动或指导式 DailyNote 写入。Dream 占比较低，产物还包含独立叙事与联想。目录样本里可见个人与公共日记、五个默认思维簇以及按 Agent 命名的梦目录。写入比例来自维护者观察，目录样本只能确认文件组织，逐篇来源与索引完成情况尚待运行记录核实。
 
-- `KnowledgeBaseManager.js` 的索引恢复与冷启动段：SQLite、Tag 索引、Memo artifact 启动恢复与派生任务启动。
-- `modules/knowledgeBase/ingestionPipeline.js`：文件批量摄取、切块、Embedding、标签和事务写入。
-- `Plugin/DailyNote/plugin-manifest.json`、`Plugin/DailyNote/dailynote.js:1573-1691`：会话内 create/update 工具、常驻 FIFO、文件提交和知识库索引协调。
-- `Plugin.js:1060-1087,1131-1159,1197-1346`、`modules/vcpLoop/toolExecutor.js:371-374`：工具描述注入、direct 调用和会话工具循环入口。
-- `modules/knowledgeBase/searchService.js:9-83, 115-220, 368-471`：按日记本 KNN、TagMemo 增强和联合索引检索。
-- `Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:1200-1510, 2602-3375`：占位符入口、候选链、RiverMemo 范围和观察输出。
-- `Plugin/RAGDiaryPlugin/MetaThinkingManager.js:108-332`：多阶段思维簇检索、向量反馈、缓存与广播。
-- `TagMemoEngine.js` 的派生任务串行化与重建重试段：原生派生资产构建、队列、重试与恢复门控。
-- `RiverMemoEngine.js:231-464, 467-545` 与 `rust-vexus-lite/src/rivermemo_topology_v3.rs`：N-API 输入、Rust/Rayon 排序和结果契约。
-- `Plugin/AgentDream/plugin-manifest.json.block`、`Plugin/AgentDream/DreamWaveEngine.js:513-755`、`Plugin/AgentDream/AgentDream.js:119-363, 466-637`、`routes/admin/dream.js:49-164`：禁用态、启用条件、梦的多层召回、提案日志和审批写回。
-- `Plugin/OneRing/OneRing.js:937-1073, 1232-1406, 2992-3143`：主触发、默认 record-only 分支、补齐/时间线边界和异步 AI 回复入库。
-- `Plugin/OneRing/OneRingDB.js:13-97, 118-213` 与 `Plugin/OneRing/OneRingSnapshot.js:159-239,389-487`：按 Agent 账本、保留、turn 状态、同端编辑快照和时间线查询。
-- `Plugin/OneRing/OneRingMemo.js:190-237,279-468` 与 `routes/admin/finalContext.js:79-253`：摘要占位符、递归生成、持久化、管理接口及最终上下文观察面。
-- `modules/jevClient.js:1-120`、`modules/jevFoldFilter.js`、`modules/jevRiverReranker.js`、`modules/jevContextPruner.js`、`modules/jevScorer.js`：外部决策模型的四类接入点与凭据解析。
-- `modules/knowledgeBase/memoConfig.js`、`docs/archive/tagmemoV10/`：RiverMemo 生产契约与已退役实验分支的归档位置。
-- `rust-vexus-lite/src/schema.rs`、`modules/knowledgeBase/`：知识库建表迁移与 JS 侧模块拆分。
+## 召回质量与规模效应
+
+**相同的文档数，可能提供完全不同的跨篇证据。** 新日记可以补入以前没有的事实，也可以在旧事实保持不变时，为一条既有标签关系增加来源。后一个作用取决于标签如何复用、哪些关系与查询有关，以及这些关系能否进入评分。单看篇数或总边数，很难区分这两种变化。
+
+### 716 篇星池的共现结构
+
+项目将 `dailynote/希夷星池簇/` 定位为元思考 V3 的种子星池，见 `docs/META_THINKING_V3.md:14`。为核对外部评测所用语料的结构，取本页快照中该目录全部 716 份受 Git 跟踪的文件，分别统计末行原始标签和原生预处理返回的标签。两次都按完整标签精确匹配，统计范围只限这批文件。
+
+| 统计量 | 原文末行 | Rust 预处理后 |
+|---|---:|---:|
+| 标签出现次数 | 4,297 | 4,003 |
+| 去重后标签数 | 4,297 | 4,003 |
+| 至少与另一篇共享一个标签的文件 | 0 | 0 |
+| 篇内两两配对，按原顺序计一次 | 10,746 | 9,799 |
+| 篇内每对计正反两个方向 | 21,492 | 19,598 |
+| 获得多篇文件支持的有向标签对 | 0 | 0 |
+
+原文中 715 篇各有 6 个标签，另 1 篇有 7 个。按篇内完全有向连接计算，715 × 6 × 5 + 7 × 6 = 21,492。这个数字与材料转述的建库边数相同。**边数相同只能说明计数吻合。** 判断跨篇连通性还需逐篇核对标签身份。按原文精确共现图，每篇内部都有连接，716 篇之间没有共享节点。
+
+原生统计直接调用仓库随附的 Windows x64 模块 `NativeKnowledgeRuntime.prepareText`，使用空黑名单和每篇 50 个标签的上限。包含汉字的标签最长 20 个字符，其余最长 40 个。仅按长度过滤即可逐篇复现此次输出，共少 294 个标签，其中 44 篇只剩一个标签。入口见 `KnowledgeBaseManager.js:1205-1239`，过滤规则见 `rust-vexus-lite/src/text.rs:147-214`。
+
+表中边数由标签列表推算，统计止于预处理。外部测试实际写入的标签、向量和加载的派生资产需要原始建库记录核对。此外，构建来源表时会读取数据库中的文件标签。即使查询只选这一个目录，同库其他目录也可能贡献同名标签。见 `rust-vexus-lite/src/memo_artifact_builder.rs:112-126,842-855`。
+
+### 其他日记怎样影响一条边的评分
+
+原生构建器按文件和标签位置取数，对含 2 至 100 个标签的文件枚举所有不同标签对，分别累计两个方向的贡献。随仓配置给相邻标签的正向权重为 1，反向为 0.35，间隔越大权重越低。只要同一对标签再次同篇出现，即使书写顺序反过来，也可能为原方向提供较弱支持。见 `rag_params.json:212-217` 和 `rust-vexus-lite/src/memo_artifact_builder.rs:549-598`。
+
+排序时，查询边的两个端点要先对齐到候选文件中的两个不同标签位置。对齐既可用相同标签 ID，也可用超过阈值的向量相似度。随后，评分器按**查询边和候选文件 ID**计算来自其他文件的权重比例。见 `rust-vexus-lite/src/rivermemo_topology_v3.rs:1888-1910,1993-2037`。
+
+若该边有正的总贡献，独立贡献系数取 0.15 与「1 减去候选文件贡献占比」中的较大值。以候选日记写有相邻的 A → B 为例，固定其他因素，可以直接算出下列差异。
+
+| 该边的来源 | 独立贡献系数 |
+|---|---:|
+| 只有候选日记贡献 | 0.15 |
+| 另一篇也写 A → B，间距相同 | 0.50 |
+| 另一篇只写 B → A，间距相同 | 约 0.259 |
+| 该边全部来自其他文件 | 1.00 |
+| 缺失该边的来源记录，或总贡献非正 | 1.00（回退值） |
+
+因此，跨篇同名标签为零时，**由本篇独自贡献的边**只能获得下限系数。通过向量相似度对齐的其他查询边仍可得分。仅复用一个标签就能让两篇文档相连，要提高同一条边的外部支持，还需要再次共同出现两个端点。公式见 `rust-vexus-lite/src/rivermemo_topology_v3.rs:488-502`。
+
+系数与端点质量、相对距离和方向相乘，进入边拓扑分。当前实现将同一分值赋给 motif 项，两项在线性组合中的权重合计 0.42。这个比例只作用于边图分。后续还会混合节点分，按查询形态、置信度及剩余加分额度调节，最终名次还受语义分和其他候选影响。见同文件 `2030-2065,2781-2808,3209-3259`。
+
+### 固定旧日记观察新增关联
+
+用户提供的匿名统计来自一个有 1,285 篇有效日记的长期记录集。9,679 次标签出现对应 5,322 种标签，其中 1,011 种跨篇复用，1,275 篇至少与另一篇共享一个标签。原始日记和抽样脚本未随材料提供，以下沿用材料中的观测值。
+
+每轮打乱日记顺序，固定最初的 100 篇作为观察对象。逐步扩充可见语料，统计这 100 篇中至少有一对标签在另一篇以相同顺序出现的比例，取 100 轮均值。第二行先移除全库文档频率超过 5% 的七个标签。
+
+| 固定观察的 100 篇中，具备跨篇同序标签对的比例 | 100 篇 | 300 篇 | 716 篇 | 1,285 篇 |
+|---|---:|---:|---:|---:|
+| 保留全部标签 | 40.87% | 55.10% | 66.69% | 74.30% |
+| 移除七个高频标签 | 9.50% | 23.18% | 38.56% | 49.81% |
+
+同样取 716 篇，星池中任取 100 篇的这一比例都是零，长期记录样本的均值为 66.69%。固定观察对象、只向库中添加文件时，已经找到的配对会一直保留，所以这个指标天然单调。曲线有信息量的部分在于**相同篇数下的覆盖水平，以及去掉高频词后还剩多少关联**。同序配对统计也比原生双向加权规则更窄。
+
+### 召回下降能说明什么
+
+若星池上的某次评测出现召回下降，该结果可以描述跨篇精确共现缺失时的表现。长期日记中，标签复用可能让旧事实获得额外支持，也会引入更多相似候选。两种作用对最终排名的净影响，需要在相关性标注下测量。
+
+区分这两种作用的一种对照，是固定查询、目标旧日记、向量模型和返回条数，在相同规模下分别加入能佐证目标关系的记录和主题相近的干扰记录。先看目标是否进入候选池，再在固定候选池内看重排前后的名次，最后报告完整链路的 Recall@K。这样可以区分候选遗漏与排序下降。LightMemo 的两条 RiverMemo 实验路径各自生成候选，直接比较两列会同时改变这两个环节。
+
+## 版本依据与未验证事项
+
+7 月的 `docs/TagMemo_Wave_Algorithm_Deep_Dive.md` 描述旧检索方案。现行专项文档把 V5 定义为双曲片段候选、双曲标签观测和原生读出的组合，Topology V3 指其中的评分架构。文档还报告了 150 轮随机检索的分区评分变化，未给出上述按标签复用率分组的 Recall@K。见 `docs/RIVERMEMO_TOPOLOGY_V3.md:26,341,608`。
+
+仓库自带的记忆查询、托盘与场图回放测试共 32 项通过。测试覆盖候选分流、梦境空结果、托盘与检索交接及回放记录处理等局部行为。未启动模型服务或重建私有日记索引。冷库迁移前后的结果一致性、模型切换后的重建耗时、请求取消能否中断全部原生计算、不同角色的实际可见范围及各排序策略的质量差异尚未实测。

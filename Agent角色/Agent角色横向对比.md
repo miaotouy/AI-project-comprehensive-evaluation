@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Hermes Agent、Risuai、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-12-11
+> 对比更新日期：2026-12-15
 >
 > 依据：下列单项目角色笔记及其链接的会话、请求与工具专项；调查日期与源码快照分别以各来源元数据为准
 >
@@ -205,7 +205,7 @@ AIO Hub 是运行时引用的混合形态：开始对话前，开场白候选仍
 | SillyTavern | description/personality/scenario/system/示例/post-history 分字段 | 非空 `system_prompt` 覆盖全局；`post_history_instructions` 放历史末尾；其他字段位置可由 Advanced Formatting 调整 | 角色卡不存模型参数；模型与生成参数归 Preset/连接设置 |
 | VCPChat | 单段 `systemPrompt` + `{{AgentName}}` | Agent system prompt 后应用全局 Tavern `system_suffix`；另有 user suffix 和 context depth 注入 | Agent 保存裸 model id、temperature、上下文和输出上限 |
 | VCPMobile | `mobile_system_prompt` + 同步 `system_prompt` | mobile 提示词非空时覆盖同步提示词；有效提示词再与历史和 Tavern 上下文装配 | Agent 保存裸模型 ID、token 限制、stream 与可选 temperature；网关 URL/Key 归全局设置 |
-| VCPToolBox | `.txt` 变量模板或 AgentAssistant `systemPrompt` | 多阶段替换 Var/Tar/Sar/VCP/TagMemo/agent/TVStxt；AgentAssistant `globalSystemPrompt` 追加到所有 Agent | AgentAssistant 每个 Agent 保存 modelId、temperature、maxOutputTokens；文本文件层不拥有模型 |
+| VCPToolBox | 文本模板或 AgentAssistant 角色配置 | 模板可组合变量、插件、命名日记本和元思考声明，AgentAssistant 可追加全局提示 | AgentAssistant 分角色配置模型和生成参数，文本模板负责提供内容 |
 | Hermes Agent | SOUL.md 文本 + `personalities` 单段提示（string 或 dict） | SOUL/默认身份 → 稳定指引 → 项目上下文（.hermes.md>AGENTS.md>CLAUDE.md>.cursorrules）→ 技能/记忆/USER.md/时间行 → 调用时附加 ephemeral（ephemeral 文本由 `resolve_ephemeral_system_prompt_from_config` 解析，`display.personality` 命名人格优先于 `agent.system_prompt`，env 最优先）；一次构建缓存、压缩时重建 | 人格不绑定模型；模型归全局 `model:`/session `/model`/ChannelOverride/Profile；温度与 max_tokens 由 Provider 适配层解析 |
 | Pi | SYSTEM.md（整篇替换）+ APPEND_SYSTEM.md（追加）| 自定义时：SYSTEM → APPEND → `<project_context>`（AGENTS/CLAUDE 链）→ skills 索引 → cwd；默认模板时：开场+工具列表+guidelines+文档指引 → APPEND → context → skills → cwd；`before_agent_start` 扩展可当轮整篇覆盖 | 模型/思考等级是会话级状态（`model_change` 条目），默认值在全局+项目设置；无角色级生成参数 |
 | OpenCode | agent `prompt`（markdown 正文原样）或空 | 两段拼装：`agent.prompt ?? provider 风格提示` → env/AGENTS.md 指令/MCP 指令/skills → user.system（`llm/request.ts:56-66`、`session/prompt.ts:1257-1271`）；AGENTS.md 按全局→项目祖先链加载（`session/instruction.ts:110-153`） | Agent 可绑 `model`/`variant`/`temperature`/`top_p`/`options`；生效 `input.model ?? agent.model ?? session.model ?? provider.defaultModel()`（prompt.ts:646、614-633）；切换 agent 默认继承上一模型 |
@@ -299,7 +299,7 @@ SillyTavern 的角色卡和 AIO Hub 的 Agent 包覆盖面最接近“可分享�
 - SillyTavern 的 `post_history_instructions`、depth prompt、World Info 触发语义和扩展字段；
 - LobeHub/DeepChat 的 memory、subagent、工作目录和编排策略；
 - Open WebUI 的 access grants、基础模型链和平台内知识引用；
-- VCPToolBox 的变量、TagMemo 与插件占位符；
+- VCPToolBox 的变量、命名日记本、元思考与插件占位符。
 - Chatbox、Jan、NextChat 已经写入历史会话的角色快照。
 
 ## 运行时可见性与变更影响

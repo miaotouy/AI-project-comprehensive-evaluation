@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-12-11
+> 对比更新日期：2026-12-15
 >
 > 依据：下表 25 篇单项目笔记及各自代码快照；调查日期与源码版本以各篇元数据为准，证据来自静态源码走读
 >
@@ -35,7 +35,7 @@
 | SillyTavern | [SillyTavern-Agent工具调查笔记.md](SillyTavern-Agent工具调查笔记.md) | 410 | `release` | `82b64a45c34facbc98ff4b9f33c067d3ccab6a17` |
 | VCPChat | [VCPChat-Agent工具调查笔记.md](VCPChat-Agent工具调查笔记.md) | 336 | `main` | `ce9882266782ffdd7b958bbf79d8db70480047c0` |
 | VCPMobile | [VCPMobile-Agent工具调查笔记.md](VCPMobile-Agent工具调查笔记.md) | 73 | `main` | `5fa2eb09e4f4dfab299cbb609a8b904b3485b5a5` |
-| VCPToolBox | [VCPToolBox-Agent工具调查笔记.md](VCPToolBox-Agent工具调查笔记.md) | 524 | `main` | `9ccb58e2ba4b47498a0a2124751218e0b06fe812` |
+| VCPToolBox | [VCPToolBox-Agent工具调查笔记.md](VCPToolBox-Agent工具调查笔记.md) | 534 | `main` | `3f98d0af9223bd9e72b5a92eef3afbf8f658dabb` |
 | OpenClaw | [OpenClaw-Agent工具调查笔记.md](OpenClaw-Agent工具调查笔记.md) | 117 | `main` | `55a554e78a83af031760ef247e26d5be9e24329d` |
 | RikkaHub | [RikkaHub-Agent工具调查笔记.md](RikkaHub-Agent工具调查笔记.md) | 334 | `master` | `903e058b9361bff71d0b79f4ef2d8ac23d6597e6` |
 | Codex | [Codex-Agent工具调查笔记.md](Codex-Agent工具调查笔记.md) | 428 | `main` | `a68d0012f437afaee6e69b76f502a746cb943a36` |
@@ -108,7 +108,7 @@
 | SillyTavern | 扩展注册并适配到 provider 的 function tools | 浏览器前端 extension action | 未发现逐次审批 | 扩展 action 与宿主同权，安装即授权 |
 | VCPChat | 上游原生调用、VCP 文本块与自带节点工具 | 单聊可声明托管 `vcptools`，执行归 VCP 服务；自带节点可在本机执行分派 | 审批终端与规则控制各自适用的调用 | 客户端接收调用分片与结果，服务端托管和本地节点执行分开 |
 | VCPMobile | 用户显式启用后向主服务注册的 14 项设备工具（4 项一次性 + 10 项流式），启用集合为白名单；本地聊天不注入该目录 | Tauri/Rust 进程与 Android 插件桥，由远端主服务的 `execute_tool` 调度 | 启用是前置授权；执行时仅复核已启用和名称存在，无逐次本机审批 | 持节点 WebSocket Key 的远端请求可调度已启用设备能力；服务端审批语义不在本仓库范围 |
-| VCPToolBox | 插件清单和上下文占位符；文本块与托管原生工具归入同一链 | 服务端插件进程或分布式节点 | JEV 审查可转人工审批 | 达到工具回合上限时以 `tool-limit` 收束 |
+| VCPToolBox | 请求内插件目录，支持文本块与托管原生调用 | 本地插件或按请求选择的分布式节点 | JEV 审查可转人工审批 | 达到工具回合上限时以 `tool-limit` 收束 |
 | OpenClaw | 按运行上下文装配、再经多层策略过滤的一次性工具目录（核心编码/OpenClaw 控制/渠道/插件/MCP，可选 Tool Search） | 主机或 sandbox workspace；Gateway/消息/渠道经本地 Gateway 适配；MCP 走 stdio/SSE/HTTP transport；节点/浏览器/计算机类需客户端能力 | 命中 `requireApproval` 才询问（允许一次/始终允许/拒绝/超时）；未命中自动执行，逐工具默认审批面未逐项核验 | 沙箱/workspace 边界非 OS 级隔离（取决于运行配置与沙箱实现，静态主链确认）；审批 UI、超时实际表现与真实 MCP 连接未运行验证 |
 | RikkaHub | 每轮现算的七来源工具集（记忆、搜索、本地、会话、工作区、Skill、MCP）；按模型 TOOL 能力把原生 tools 字段写入请求 | Android 应用进程内：本地计算直接执行、系统集成经 Android API、工作区经 PRoot 沙箱执行 | 工具自带审批判定，默认仅工作区 shell、`ask_user` 与日历创建需审批，可写安全区外写/编辑强制审批 | 审批由编排层判定，执行端鉴权由各工具自行承担；工作区 shell 默认需审批但可被配置覆盖；非法 MCP 服务名让整次生成失败 |
 | Codex | 每步重建分层目录；工具搜索首次查询才构建索引，网页搜索按渠道与模型能力选择 | 命令走绑定的本地或远端执行环境；MCP 服务按配置启动 | 审批政策与沙箱独立；MCP 注解参与判断 | 托管工具由模型提供方执行，适用服务端边界 |

@@ -2,21 +2,21 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-15
 >
-> 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
+> 代码快照：`c7274194560e65b6bb4eb6d01ab0f975c7387c80`（分支：`main`）
 >
-> 调查方式：静态阅读当前 Electron 主进程、预加载桥接、日记 UI、RAG Observer 及其 HTTP、IPC、WebSocket 契约；未启动客户端、未连接 VCP 网关或日志服务
+> 调查方式：静态跟踪日记页搜索与场图窗口的 IPC、请求和响应处理，结合观察器事件绑定
 >
-> 调查范围：VCPChat 客户端拥有的日记事实对象、检索/联想 UI 动作、网关请求与观察事件；不调查远端 VCP 服务的索引、召回、重排、元思考执行或 VCPToolBox 实现
+> 调查范围：日记搜索与场图回放对应本页快照。其余工作台和观察器细节沿用 `ce9882266782ffdd7b958bbf79d8db70480047c0` 的客户端证据
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
 ## 结论摘要
 
-VCPChat 的本体定位是 Electron 聊天客户端，而非独立的检索增强或认知编排引擎。静态代码确认它有三类与本主题相关的客户端能力：维护日记工作台的选择和显示状态；把语义搜索、联想及日记写操作按约定发送给 VCP 网关；从 VCP 日志 WebSocket 消费检索、元思考和记忆事件并展示。这些能力不证明客户端实现了 embedding、索引、候选生成、BM25、TagMemo、思维簇推导或多阶段元思考链。
+VCPChat 在日记工作台发起搜索与联想，在 RAG Observer 接收远端事件，还可以在 WarpedFieldAtlas 输入一段文字，选择日记本，查看一次检索的回放。
 
-本次应将其标为“工具化检索/上下文即时注入的客户端消费面，以及认知事件观察面”，证据状态为“主链确认（静态）”。客户端可以发出查询和展示服务端结果，却不持有可复查的服务端检索算法。VCPToolBox 的任何检索驱动认知编排实现不属于 VCPChat，不能据同属 VCP 生态或观察器显示的事件归因给本仓库。
+三者操作的对象分别是日记文件、已经收到的事件和新提交的查询。服务端如何构建候选、排序和匹配场图，见 [VCPToolBox 检索笔记](VCPToolBox-检索增强与认知编排调查笔记.md#场图回放)。
 
 ## 谱系定位与系统边界
 
@@ -30,7 +30,7 @@ VCPChat 的桌面入口为 Electron；包描述也明确称其为“为 VCP 服�
 
 日记页面将配置的聊天端点规整为服务基址；随后用论坛账号构造 Basic Authorization，调用 `admin_api/dailynotes` 获取文件夹、文件列表、全文、文本搜索、移动和删除（`Memomodules/memo.js:112-151,500-520`）。因此“日记/知识库”“思维簇”是客户端按文件夹名展示的对象类别：文件夹名以“簇”结尾即被归类为思维簇，而不是客户端计算出的簇（`Memomodules/memo.js:544-572`）。
 
-语义检索和联想也只是在客户端组装请求。前者向 `v1/human/tool` 发送名为 LightMemo 的工具文本，固定请求 `k: 10`、`tag_boost: 0.6` 及跨知识库开关；返回内容经文本解析后按“文件夹 + 文件名”去重为日记卡片（`Memomodules/memo.js:1152-1263,1265-1335`）。后者把源文件路径、用户选定文件夹、K 值和标签提升值 POST 到日记 API 的 `associative-discovery`，将服务端 `results` 中的路径、分数、片段和匹配标签画成客户端关系图（`Memomodules/memo-graph.js:71-154,208-252`）。代码没有给出这些端点背后的向量模型、候选数以外的检索预算、重排或图传播规则。
+语义搜索由日记页经统一网关调用 LightMemo，要求取十条，标签提升值为 0.6，并打开跨库选项。联想图另向日记关联端点提交源路径、范围和检索参数。见 `Memomodules/memo.js:1289-1316` 与 `Memomodules/memo-graph.js:71-154`。
 
 ## 事实对象、摄取与索引
 
@@ -44,9 +44,9 @@ VCPChat 的桌面入口为 Electron；包描述也明确称其为“为 VCP 服�
 
 ### 人工语义检索
 
-完整静态主链为：用户在日记页切换到语义级全局检索并输入关键词；页面取消上一轮搜索，向远端工具端点提交查询；客户端解析服务端原始输出中的来源、路径和片段；同一日记的多个片段在客户端合并为一张卡，优先保留较长预览；用户可继续打开全文、加入工作台或发起关联。入口、取消及结果归并见 `Memomodules/memo.js:180-220,1105-1208,1265-1335`。
+用户输入查询后，页面中止上一轮搜索请求，等远端返回后再次核对当前请求身份。它从结果里解析路径与片段，按文件夹和文件名合并同一日记，保留较长预览供用户打开全文或加入工作台。见 `Memomodules/memo.js:1254-1316,1322-1435`。
 
-客户端唯一明确的结果整理是路径解析、隐藏文件夹和 MusicDiary 的本地过滤、按日记去重和预览截断，并非候选相关性重排。LightMemo 输出中的 TagMemo/RiverMemo 行被过滤出卡片预览，只说明客户端适配了服务端文本格式，不能证明其实现或执行这些机制（`Memomodules/memo.js:1265-1322`）。搜索使用 `AbortController` 取消被新查询替代的 fetch；这是一项客户端并发恢复语义，不能取消已在服务端执行的工作（`Memomodules/memo.js:1105-1110,1152-1207`）。
+预览解析会跳过以 TagMemo 或 RiverMemo 标识开头的诊断行。这里保留对旧文本格式的兼容，搜索请求由服务端选择引擎。见 `Memomodules/memo.js:1396`。
 
 ### 日记联想图
 
@@ -68,6 +68,14 @@ VCPChat 的桌面入口为 Electron；包描述也明确称其为“为 VCP 服�
 | `error`、`disconnect`、`reader-error` | `failed` |
 
 契约定义见 `modules/chat/chatEventContract.js:7-34`，流式解析、取消与事件转发见 `modules/ipc/chatHandlers.js:1056-1360`。非流式结果原样作为 JSON 返回。该契约没有定义 RAG 候选、分数或阶段必然进入聊天消息，这些细节要等日志观察通道到达时才显示。
+
+## 场图检索回放
+
+用户选择日记本并输入查询后，窗口控制器调用回放接口。主进程分别处理目录读取和查询提交，前者读取日记本列表，后者向服务端发起 `POST /replay`。见 `modules/warpedFieldAtlas/index.js:61-103,147-152`。
+
+窗口按请求代次丢弃过期响应。有效记录经过解析后，旧播放器释放资源，新播放器接管画面并自动播放，浏览视图暂时隐藏。见 `modules/warpedFieldAtlas/renderer/window-controller.mjs:87-108` 和 `modules/warpedFieldAtlas/renderer/replay-record.mjs:5`。
+
+这里会产生一次新检索。观察器的两卡对照只比较当前窗口里已有的文本。播放流畅度、服务端快照匹配和现场错误提示尚未实测。
 
 ## RAG 与元思考观察面
 
@@ -114,7 +122,7 @@ VCPChat 的桌面入口为 Electron；包描述也明确称其为“为 VCP 服�
 
 - `package.json:2-27`：桌面客户端定位与独立观察器启动命令。
 - `modules/ipc/chatHandlers.js:74-153,1056-1360,1561-1614`、`modules/chat/chatEventContract.js:7-34`：网关请求、扩展字段、流事件契约与取消。
-- `Memomodules/memo.js:500-520,857-982,1105-1335`：日记 API、人工语义检索和服务端输出的客户端归并。
+- `Memomodules/memo.js:1254-1435` 负责发起搜索、过滤诊断行和归并卡片。
 - `Memomodules/memo-graph.js:71-154,208-252`：关联请求与候选图渲染。
 - `Memomodules/memo-workbench.js:18-96,157-280`、`modules/ipc/memoHandlers.js:11-45`：工作台状态及本地 UI 偏好持久化。
 - `RAGmodules/rag-observer-config.js:19-28,143-160,183-260`、`RAGmodules/RAG_Observer.js:346-400,857-870,2432-2445`：日志 WebSocket、事件筛选、审批及恢复。

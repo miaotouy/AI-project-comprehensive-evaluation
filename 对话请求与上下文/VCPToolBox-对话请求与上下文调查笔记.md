@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-15
 >
-> 代码快照：`9ccb58e2ba4b47498a0a2124751218e0b06fe812`（分支：`main`）
+> 代码快照：`3f98d0af9223bd9e72b5a92eef3afbf8f658dabb`（分支：`main`）
 >
-> 调查方式：沿生成入口复核预算、断点压缩、上游请求与流式/非流式循环接线；其他路径保留旧快照证据
+> 调查方式：沿请求接收、节点目录、托盘放置和日记注入走读，结合上下文预算及工具回合记录
 >
-> 调查范围：当前快照覆盖请求预算、断点压缩、工具协议与任务终止的交接；历史选择、其余事件细节与客户端行为沿用下文旧快照
+> 调查范围：请求体、工具目录、托盘和日记注入按本页快照，断点压缩与预算依据 9ccb58e2，其他请求生命周期细节依据 018cd7fa
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -20,16 +20,22 @@
 
 两个响应处理器都在工具回合中接入断点逻辑，之后由服务端继续请求上游。若请求把原生工具托管给 VCP，工具结果可用原生调用 ID 回流；文本工具块仍走 VCP 文本协议，细节见[Agent 工具](../Agent工具/VCPToolBox-Agent工具调查笔记.md)。摘要效果、跨请求复用时序、半截流与取消竞争尚待运行验证；会话导航和客户端历史的持久化由调用方负责。接线见 `modules/handlers/streamHandler.js:784-788` 与 `modules/handlers/nonStreamHandler.js:421-425`。
 
-> **证据范围**：以上源码定位对应 `9ccb58e2ba4b47498a0a2124751218e0b06fe812`。下文记录 `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf` 的实现；相同主题以各自快照为准。
+## 请求体、工具目录与记忆位置
 
-## 旧快照结论摘要
+服务端读取 HTTP 请求体时使用统一字节上限，默认 300 MiB。工具调用也受同一参数体积限制。这项限制按数据量生效，上游上下文预算另按模型请求估算。见 `server.js:624-626` 与 `modules/payloadLimits.js:3-20`。
+
+有节点回调头时，请求创建独立的插件目录，同时传给变量展开和工具执行器。节点身份也参与响应回放键的生成。见 `modules/chatCompletionHandler.js:847-871,1142,1574-1575`。
+
+记忆托盘先提取 system 文本中的完整区块。若任一处解析失败，整批消息保持原状。托盘按模型名匹配首条有效放置规则，确定角色和深度，插入位置避开开头连续的系统消息及原生工具结果序列。见 `Plugin/MemoryThinkingTray/MemoryThinkingTray.js:110-178`。
+
+## 请求与回合生命周期
 
 VCPToolBox 在**单次 HTTP 请求内**拥有完整的"请求历史 → 最终上游 messages → 工具递归 messages"编排能力；客户端持有会话导航与分支，OneRing 可另行保存插件消息历史并支持重试更新（数据边界见[会话与消息管理](../会话与消息管理/VCPToolBox-会话与消息管理调查笔记.md)）。本次重新核实的主要结论：
 
 - **入口归一化**：OpenAI Chat、Chatvcp、Responses、Anthropic、Gemini 五种协议都收敛到同一条主链，标准入口是 `POST /v1/chat/completions`（`server.js:1217`）；
 - **编排方式**：`ChatCompletionHandler.handle()` 对入站 body 原地改写消息数组，依次完成复制、重排、展开、注入和裁剪，最后把结果写回 `originalBody.messages`（`modules/chatCompletionHandler.js:1124`）；
 - **上下文裁剪**：`contextManager.pruneMessages` 按文本字符数估算长度，删除整条消息来控制规模，对严格 token 上限只做近似控制；
-- **VCP 工具循环**：走纯文本标记协议，模型正文里的 `<<<[TOOL_REQUEST]>>>` 就是调用声明，工具结果包成 `<!-- VCP_TOOL_PAYLOAD -->` user 消息后再 POST 一次；
+- **工具循环**。文本调用的返回值可包装进用户消息，托管原生调用则按调用 ID 回注工具消息。两者都能触发下一次上游请求。
 - **模型上下文与前端显示分叉**：工具循环维护独立的 `currentMessagesForLoop`，推理字段另存于日志消息，客户端拿到的 SSE/JSON 与模型下一轮读取的内容分别生成；
 - **预设占位符注入边界**：VCPTavern 只对预设声明允许、且标为伪系统消息的文本展开运行时占位符；其余占位符保留原文，嵌套消息对象递归处理（`Plugin/VCPTavern/VCPTavern.js:155-640`）；
 - **编译规则分化**：SAR 支持精确/包含及其排除模式，Detector/SuperDetector 支持 `/pattern/flags` 正则替换；OneRing 默认把 assistant 的时间与来源标记投影成紧随其后的 user 伪系统块（`modules/sarPromptManager.js:112-128`、`modules/messageProcessor.js:608-642`、`Plugin/OneRing/OneRing.js:518-1467`）；
@@ -70,7 +76,7 @@ VCPToolBox 在**单次 HTTP 请求内**拥有完整的"请求历史 → 最终�
   - `tool_choice`：工具选择策略；
   - `parallel_tool_calls`：并行调用开关。
 
-  VCP 自己的工具循环仍依赖模型正文里的 `<<<[TOOL_REQUEST]>>>` 纯文本标记（`README.md:170`）：原生工具字段只原样透传给上游，两套工具协议各走一条执行链。
+  客户端声明的外部工具可透传。若请求显式声明由 VCP 托管并满足工具定义要求，服务端会接手原生调用，按调用 ID 追加工具消息。见 `modules/nativeToolDebug.js:24-49` 和 `modules/chatCompletionHandler.js:1395`。
 
 ## 2. 上下文来源与拼装顺序：初始请求
 
@@ -87,10 +93,10 @@ VCPToolBox 在**单次 HTTP 请求内**拥有完整的"请求历史 → 最终�
    ```text
    VCPTavern → CapturePreprocessor → $StaticPlaceholderInjection
      → ImageProcessor（或选定的 MultiModalProcessor）→ MemoryThinkingTray
-     → RAGDiaryPlugin → VCPTimeLine → OpenHerPersona → OneRing → ContextFoldingV2
+     → RAGDiaryPlugin → VCPTimeLine → ChromeBridge → OpenHerPersona → OneRing → ContextFoldingV2
    ```
 
-   捕获阶段排在动态文本注入之前，托盘排在检索与时间线之前；每个插件都可以改写内容、插入消息或挂载元数据。执行位置见 `modules/chatCompletionHandler.js:1083-1124`，顺序由 `preprocessor_order.json:1-12` 保存。
+   保存的顺序将捕获放在静态注入之前，将托盘放在日记检索之前。见 `preprocessor_order.json:1-13` 和 `modules/chatCompletionHandler.js:1250`。
 8. 后置处理先跑检测器：Detector/SuperDetector 在此阶段执行（`modules/messageProcessor.js:575-599`）。随后按开关运行 Role Divider（`modules/chatCompletionHandler.js:1109-1121`，跳过首条消息），它识别 `<<<[ROLE_DIVIDE_SYSTEM/ASSISTANT/USER]>>>` 标签拆出新消息，同时保证工具请求与日记标记块不被拆开（`modules/roleDivider.js:11-399`）。
 9. 以处理后的 body 建立首次上游请求，并写入内存 `finalContextStore`（`modules/chatCompletionHandler.js:1142-1148`）。这个快照记录**首次 fetch 前**的请求，不包含后续 VCP 工具递归回合；最多保留 5 组，并附带 token 统计摘要，含 tiktoken cl100k_base 精确计数与多模态估算（`modules/finalContextStore.js:10-301`）。
 
@@ -98,7 +104,7 @@ VCPToolBox 在**单次 HTTP 请求内**拥有完整的"请求历史 → 最终�
 
 以下路径直接改写本次请求数组；其中 OneRing 另有 SQLite 消息和回合持久化，详见[会话与消息管理](../会话与消息管理/VCPToolBox-会话与消息管理调查笔记.md)：
 
-- `RAGDiaryPlugin` 只处理 system 消息或虚拟 system user（以 `[系统xxx]` 开头）中的日记本/知识库占位符，载体里没有占位符时直接早退。查询向量取自最近真实 user 与最近 assistant 的加权内容，命中召回后替换占位符，需要时收集多模态附件（`Plugin/RAGDiaryPlugin/RAGDiaryPlugin.js:1135-1419`）。
+- 日记插件从系统消息及符合条件的用户消息中查找声明。常规日记查询由 RiverMemo V5 选取片段，元思考按配置链或星池生成内容，再替换原声明。冷库直接查询零命中时写入短提示，门控查询零命中时清空声明。详见[检索增强与认知编排](../检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md)。
 - `VCPTimeLine` 找到首个可信 system/系统前缀 user 中的时间线占位符，只接受一次声明，把时间线文本替换到该占位符，其余同名占位符清空（`Plugin/VCPTimeLine/VCPTimeLine.js:372-416`）。
 - `ContextFoldingV2` 在 system 文本出现激活占位符 `{{ContextFoldingV2}}` 或 `[[ContextFoldingV2]]`（可带阈值尾缀）时启动。它按 assistant 历史块的深度、向量相似度和 FoldingStore 判断相关性，把低相关且已有摘要的 assistant 内容原地替换成摘要，摘要还没生成完就异步触发，最后从最终 system 文本里删掉开关本身（`Plugin/ContextFoldingV2/ContextFoldingV2.js:164-290`）。
 - OneRing 把触发器改写成系统通知，按配置追加上下文与时间标记，并在消息数组上挂载 `__oneRingMeta` 元数据；之后凡是要新建数组的阶段都会显式复制这份元数据，响应阶段再将其冻结（`Plugin/OneRing/OneRing.js:929-950`、`modules/chatCompletionHandler.js:264-279,1102-1137`）。
@@ -108,7 +114,7 @@ VCPToolBox 在**单次 HTTP 请求内**拥有完整的"请求历史 → 最终�
 
 ### 4.1 VCP 工具循环：模型上下文与前端显示分叉
 
-首次上游返回后，流式和非流式 handler 都维护一份独立循环上下文（`streamHandler.js:68` `currentMessagesForLoop`；`nonStreamHandler.js:306` `currentMessagesForNonStreamLoop`），而不是修改客户端的原始会话。每一轮的核心结构是：
+两个响应处理器都为上游下一轮维护独立历史，客户端接收的正文与工具信息另行拼装。以下流程描述文本协议分支。托管原生分支则把结果关联到原生调用，见 `modules/handlers/streamHandler.js:1436` 与 `modules/handlers/nonStreamHandler.js:837`。
 
 ```text
 处理后的历史
@@ -121,8 +127,8 @@ VCPToolBox 在**单次 HTTP 请求内**拥有完整的"请求历史 → 最终�
 - `ToolCallParser.parse()` 先剥离 `<think>` / `<thinking>` 推理块，再解析正文里的纯文本工具标记，并把普通调用与 `archery` 调用分开；字段解析覆盖工具名、archery 标志、回复抑制、历史标记与引用参数（`modules/vcpLoop/toolCallParser.js:36-311`）。
 - 模型本轮的 assistant 工具调用正文会追加进循环上下文，两个 handler 都按 `enableRoleDividerInLoop` 决定是否插入角色分隔。普通工具返回的 `result.content` 汇总后序列化成字符串 user payload，结果含图片时改用多模态数组并可能再次经过图片翻译（`modules/handlers/streamHandler.js:429-688`、`modules/handlers/nonStreamHandler.js:422-518`）。
 - `archery` 调用成功时结果默认不回送模型；只有它出错且本轮没有普通工具调用时，错误内容才包成 `VCP_TOOL_PAYLOAD` 触发递归（`modules/handlers/streamHandler.js:468-561`、`modules/handlers/nonStreamHandler.js:327-417`）。
-- `RAGMemoRefresh` 开启时，追加工具 payload 之前会刷新历史中的 `VCP_RAG_BLOCK`，检索查询取最近的真实 user 消息，跳过工具 payload 和以 `[系统提示:]` / `[系统邀请指令:]` 开头的系统载体。两个 handler 都在拼接 payload 前调用这段刷新逻辑，实现在 `modules/chatCompletionHandler.js:531-625`。
-- 循环轮数上限由 `MaxVCPLoopStream` 等两个配置项分别控制流式与非流式，未配置时回退到 5（`server.js:1202-1203`）。达到上限后，两种形态都以 `finish_reason=length` 收口：流式响应以该值结束，非流式把最终 choice 的结束原因标成 length（`modules/handlers/streamHandler.js:70,741-752`、`modules/handlers/nonStreamHandler.js:303` 及其收尾段）。
+- 开启 RAG 历史刷新时，服务端从已有知识块提取元数据，交给日记插件结合新上下文刷新。见 `modules/chatCompletionHandler.js:659-745`。
+- 流式和非流式分别配置回合上限。达到上限时，前者发出终止事件，后者在最终响应中把结束原因写成 `tool-limit`。见 `modules/handlers/streamHandler.js:1533` 和 `modules/handlers/nonStreamHandler.js:906-931`。
 
 **批量包裹与上游投影。** 一轮里有多个工具结果时，它们不各自独立成段，而是由 `modules/toolResultBatch.js` 合并成一个带时间戳的批量块：开始标记形如 `<<<[VCP_TOOL_BATCH_START:<时间>]>>>`，结束标记用同一时间戳闭合，外层可再套角色分隔标记，让整批以 user 角色单独成段。时间戳单调递增，既让相邻两批可区分，也避免分隔符与正文碰撞。
 
@@ -153,7 +159,7 @@ VCPToolBox 在**单次 HTTP 请求内**拥有完整的"请求历史 → 最终�
 ## 6. 完成、异常、半截流与最终回写
 
 - **流式收口**：正常结束时服务端回发 `finish_reason=stop` 的 chunk 和 `[DONE]`；转发过程中每 5 秒发一次幽灵心跳，chunk 空闲超过 90 秒则回发"[上游响应超时，流已中断]"并强制结束；请求被 abort 时直接销毁上游 body 收尾（`modules/handlers/streamHandler.js:242-461`）。
-- **非流式收口**：非流式响应把 `conversationHistoryForClient`（AI 正文与 VCP 信息块拼接）写回初始 JSON 首个 choice 的内容字段，`finish_reason` 按循环是否触顶设为 length 或 stop（`modules/handlers/nonStreamHandler.js:565-583`）。这次回写只改内存里的响应体，落盘和模型上下文都不受影响。
+- **非流式收尾**。处理器把客户端正文和工具信息写入响应对象，并按实际结束条件设置结束原因。服务端循环历史和客户端显示内容分别组织。见 `modules/handlers/nonStreamHandler.js:898-932`。
 - **上游错误代理**：流式请求遇到上游非 200 时，服务端仍以 200 回包，把错误文本当作 SSE chunk 流给客户端，让前端监听器保持存活；连接失败或重试耗尽也走同样的 SSE chunk 报错（`modules/chatCompletionHandler.js:1187-1333`）。
 - **快照与日志**：首次请求前快照入 `finalContextStore`（1142-1148）；ChatLog 可选落盘（见 4.2）。OneRing 的消息持久化由下述交互结算路径另行处理。
 - **交互结算的提交条件**：OneRing 的最终 AI 回复和 VCPTavern 访问记录要等上游整轮有效、HTTP 响应正常 finish 之后才异步提交；上游错误、客户端中断或半截流会把当前 pending 回合结算为 aborted。预处理阶段记录请求携带的历史同样会写库，提交条件只约束上述两类记录，整轮不存在事务回滚（`modules/handlers/interactionCompletion.js:3-60`、`Plugin/OneRing/OneRing.js:1047-3088`）。插件的持久化消息边界见[会话与消息管理](../会话与消息管理/VCPToolBox-会话与消息管理调查笔记.md)。

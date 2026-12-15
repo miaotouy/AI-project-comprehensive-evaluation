@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-15
 >
-> 代码快照：`018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf`（分支：`main`）
+> 代码快照：`3f98d0af9223bd9e72b5a92eef3afbf8f658dabb`（分支：`main`）
 >
-> 调查方式：只读源码核对可排序预处理管线、MemoryThinkingTray 和 OneRing 未触发分支；其余变量、预设和角色拆分沿用既有源码阅读结果
+> 调查方式：核对模型参数传入、托盘配置、预处理顺序和日记注入，结合仓库现有托盘测试
 >
-> 调查范围：单次聊天请求中预设、占位符与消息预处理器的选择、展开、排序及其请求层、消息层和客户端显示层去向；不覆盖规则编辑器、持久化 schema、导入导出和运行时交互验证
+> 调查范围：托盘、预处理顺序和日记声明按本页快照，其他变量、预设与角色拆分沿用 018cd7fa 的静态证据
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -56,9 +56,16 @@ SAR 规则的模型条件共有四种：精确匹配、子串匹配，以及二�
 
 ### 记忆思维托盘：先搬运，再由后续插件消费
 
-MemoryThinkingTray 只从显式 system 消息提取完整的记忆思维区，把多个区块合并为 `[系统提示:]` 前缀的 user 消息，并从原 system 内容移除对应文本。普通 user/assistant 中同名标记不会被提升。深度默认 1，表示末条消息之前；0 表示末尾，超长深度止于连续 system 前缀之后，且会回退插入点以免切断原生工具调用与结果序列（`Plugin/MemoryThinkingTray/MemoryThinkingTray.js:119-160`）。
+MemoryThinkingTray 只从 system 消息提取完整的记忆思维区，合并后加系统提示前缀。请求处理器把模型名传入插件，插件按模型名做忽略大小写的子串匹配，使用首条角色和深度都有效的规则。见 `modules/chatCompletionHandler.js:1114,1250-1253` 和 `Plugin/MemoryThinkingTray/MemoryThinkingTray.js:112-144`。
 
-托盘自己不检索、不展开占位符。它位于 RAG 与时间线之前，搬运后文本仍可由后续受信载体规则消费。任一 system 托盘标记缺失、乱序或嵌套时，本轮所有搬运整体回滚为原数组；可选缓存断点默认关闭，开启后只给插入点前最近的 user/assistant 文本加 ephemeral 标记，上游是否支持另行决定（同文件 `:18-46,74-107,137-160`）。
+| 随仓配置下的条件 | 合并消息角色 | 从末尾计算的深度 |
+|---|---|---|
+| 模型名包含 `gpt-6` | system | 2 |
+| 缺少模型名、规则解析失败或无匹配 | user | 3 |
+
+默认值见 `Plugin/MemoryThinkingTray/plugin-manifest.json:17-31`。部署可覆盖角色、深度与模型规则。深度为零时追加到末尾，深度过大时止于连续系统前缀之后。落点若在工具结果序列内，会前移到该序列之前。
+
+若任一托盘区解析失败，整批保留原消息。搬运成功时复制数组附带的请求元数据，可选缓存断点默认关闭。日记与时间线插件在搬运后识别各自的声明。见 `Plugin/MemoryThinkingTray/MemoryThinkingTray.js:148-178`。
 
 OneRing 主流程未触发时保留原数组，避免无故删去托盘产生的伪系统 user 块；但独立 OneRingMemo 收尾仍可消费自己的占位符（`Plugin/OneRing/OneRing.js:955-998`）。
 
@@ -76,12 +83,12 @@ OneRing 主流程未触发时保留原数组，避免无故删去托盘产生的
 ```text
 VCPTavern → CapturePreprocessor → 静态插件占位符注入
   → 选定多模态处理器 → MemoryThinkingTray → RAGDiaryPlugin
-  → VCPTimeLine → OpenHerPersona → OneRing → ContextFoldingV2
+  → VCPTimeLine → ChromeBridge → OpenHerPersona → OneRing → ContextFoldingV2
 ```
 
-保存顺序见 `preprocessor_order.json:1-12`，实际调度见 `modules/chatCompletionHandler.js:1083-1124`。因此，预设插入的内容能参与之后的变量解析和插件处理；裁剪发生在预设注入之前。裁剪是字符数估算，不是摘要压缩，也不保证严格 token 上限（`modules/contextManager.js:10-95`）。
+顺序见 `preprocessor_order.json:1-13`，实际调度见 `modules/chatCompletionHandler.js:1222-1253`。预设插入的内容可以继续参与变量解析和插件处理。初始裁剪与最终出站预算的关系见[对话请求与上下文](../对话请求与上下文/VCPToolBox-对话请求与上下文调查笔记.md)。
 
-多个插件的先后由 `preprocessor_order.json` 的已知顺序优先，未列插件再按名称排序追加。当前保存的已知顺序为 VCPTavern、ImageProcessor、RAGDiaryPlugin、VCPTimeLine、OpenHerPersona、OneRing、ContextFoldingV2；这一规则由 `Plugin.js:881-904` 应用。原笔记仅能确认未列插件的静态排序规则，不能确认各安装环境实际注册的完整集合。
+插件管理器优先使用保存的顺序，实际参与的插件还取决于部署加载情况。
 
 各插件自己的命中条件进一步限制其效果。RAGDiaryPlugin 无占位符时会提前返回；VCPTimeLine 仅接受一次声明并清空其他同名占位符；ContextFoldingV2 按 assistant 历史块深度、向量相似度、已有摘要和阈值决定是否用摘要替换内容。OneRing 则把触发器改成系统通知，并可追加上下文或时间标记、在数组附加元数据（`Plugin/OneRing/OneRing.js:929-950`）。
 
@@ -89,7 +96,7 @@ VCPTavern → CapturePreprocessor → 静态插件占位符注入
 
 Role Divider 是请求层最后的已确认结构化变换之一：它可识别角色分隔标签并拆出新消息，同时保护工具请求和 DailyNote 标记块不被拆开。处理结束后，`processedMessages` 赋回 `originalBody.messages`，首次上游 body 从该对象复制构造，因而此时的预设注入、占位符替换、检索文本、折叠结果和角色拆分都属于模型可见输入（`modules/roleDivider.js:11-27,101-121,383-399`；`modules/chatCompletionHandler.js:1098-1148`）。
 
-RAGDiaryPlugin 的查询内容来自最近真实 user 与最近 assistant 的加权内容，命中后将结果替换进占位符所在消息，必要时还收集多模态附件。ContextFoldingV2 则对符合条件、已有摘要的 assistant 历史内容原地替换；未完成摘要时会异步触发。两者都说明规则结果进入本次数组，但原笔记未提供真实请求快照来确认不同插件组合下的实际展开结果。
+日记插件接收搬运后的声明，以最近真实用户消息和助手回复形成查询。RiverMemo 的结果与元思考文本分别替换对应声明，冷库门控查询无结果时填空。后续折叠插件还可以用已有摘要替换满足条件的助手历史。详见[检索增强与认知编排](../检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md)。
 
 本快照的折叠与裁剪多了一层可选判断。工具描述折叠在 embedding 出候选后可由 JEV 做第二阶段筛选，原则是先保证不漏、再削减过滥，只移除候选、不新增（`modules/messageProcessor.js:642`）；上下文裁剪则在请求带 token 上限时，由 JEV 给每条可删消息打“对继续当前任务是否还有用”的概率，按概率升序删除，块与块之间并发请求，候选过多时直接退回位置规则（`modules/contextManager.js:143-163`）。两者都默认关闭，且 Key 缺失、超时或返回异常时一律保留原结果。
 

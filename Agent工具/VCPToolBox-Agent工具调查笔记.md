@@ -2,31 +2,39 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-15
 >
-> 代码快照：`9ccb58e2ba4b47498a0a2124751218e0b06fe812`（分支：`main`）
+> 代码快照：`3f98d0af9223bd9e72b5a92eef3afbf8f658dabb`（分支：`main`）
 >
-> 调查方式：对照请求入口、两种响应处理器、调用归一化与中央审批；其余章节采用旧快照证据
+> 调查方式：静态核对插件清单、请求内工具目录、参数预算、审批与 LightMemo 分派
 >
-> 调查范围：当前快照覆盖工具协议归属、归一化、JEV 审批升级、结果回注与循环终止；全量插件清单和逐插件隔离沿用旧快照
+> 调查范围：上述入口按本页快照，工具循环与回注依据 9ccb58e2，逐插件执行细节和文本协议历史说明依据 018cd7fa
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
 ## 工具协议、审批与循环终止
 
-本快照支持两种由服务端执行的工具协议。文本工具块延续原有路径；原生 Function Calling 可由客户端显式声明交给 VCP 托管，也可由服务端调试开关注入。托管入口固定是一个宽参数对象的 `vcptools` 函数，实际目标仍由插件目录解析。请求中原有的外部原生工具声明由客户端负责：处理器将其原生调用往外传，此路径的执行者在 VCP 边界之外。托管声明检查与所有权判定见 `modules/nativeToolDebug.js:3-49`，生成请求接线见 `modules/chatCompletionHandler.js:1385-1386,1558-1566`。
+本快照支持两种由服务端执行的工具协议。文本工具块延续原有路径；原生 Function Calling 可由客户端显式声明交给 VCP 托管，也可由服务端调试开关注入。托管入口固定是一个宽参数对象的 `vcptools` 函数，实际目标仍由插件目录解析。请求中原有的外部原生工具声明由客户端负责：处理器将其原生调用往外传，此路径的执行者在 VCP 边界之外。托管声明检查与所有权判定见 `modules/nativeToolDebug.js:3-49`，生成请求接线见 `modules/chatCompletionHandler.js:1574-1575`。
 
 流式处理器按调用序号拼接原生增量，完整批次和非流式消息共享结构及参数校验。批次逐项接纳：无法解析为对象的参数、冲突的函数名等只拒绝对应成员；整批无有效调用且满足纠错条件时才请求模型重发。原生和文本解析最终进入同一套工具执行器；原生结果按调用 ID 回注为 tool 消息，可含文字和图片。源码见 `modules/nativeToolLoop.js:13-71,116-136` 与 `modules/handlers/nonStreamHandler.js:444-487,833-845`。
 
-插件管理器在执行前集中处理人工审批。JEV 审查如把调用升级为人工确认，管理器直接要求审批，普通工具继续按既有规则决定；审批广播携带审查信息和适用的变更预览。这里的 JEV 审查与工具循环中将虚拟调用展开为具体工具，是两个职责不同的环节。见 `Plugin.js:1496-1546` 与 `modules/vcpLoop/toolExecutor.js:205-225`。
+插件管理器在执行前集中处理人工审批。JEV 审查如把调用升级为人工确认，管理器直接要求审批，普通工具继续按既有规则决定；审批广播携带审查信息和适用的变更预览。这里的 JEV 审查与工具循环中将虚拟调用展开为具体工具，是两个职责不同的环节。见 `Plugin.js:1514-1560` 与 `modules/vcpLoop/toolExecutor.js:205-225`。
 
 工具循环仍由两种服务端响应处理器驱动，流式和非流式的配置各有独立上限，示例值均为 5。当前到达工具循环上限时会返回 `finish_reason: tool-limit`，用于与上游生成长度结束区分；非流式在 JSON 收尾处写入，流式写终止事件后结束响应。不同上游对原生图片结果的接受程度、客户端对新结束原因的呈现，以及工具运行中断和重启的端到端表现，仍待运行验证。源码见 `modules/handlers/nonStreamHandler.js:898-932`、`modules/handlers/streamHandler.js:1528-1538`。
 
-> **证据范围**：以上源码定位对应 `9ccb58e2ba4b47498a0a2124751218e0b06fe812`。下文记录 `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf` 的实现；相同主题以各自快照为准。
+## 请求范围与记忆工具
 
-## 旧快照结论摘要
+聊天处理器收到节点回调头时创建请求专属的工具目录，供提示词展开和执行器共同使用。目录先纳入本机插件，再合入当前在线节点的声明。显式指定设备时另查在线别名，分派前固定目标节点。缺少对应工具时返回错误。见 `modules/chatCompletionHandler.js:847-851,1142,1574-1575` 与 `modules/nodeToolScope.js:5-46`。
 
-VCPToolBox 是 VCP 生态里唯一真正执行工具、转发分布式调用并托管审批状态机的服务端。核心事实：
+工具参数和 HTTP 请求体使用同一体积上限，默认 300 MiB。插件管理器与工具循环均检查参数大小。见 `modules/payloadLimits.js:3-20`、`Plugin.js:1425`。
+
+LightMemo 以常驻插件提供日记查询、检索对照与调查。模型可主动指定日记范围，默认用 RiverMemo V5，也可取双曲近邻。对照实验另开旧候选分支，脉络调查可沿命中片段继续查。见 `Plugin/LightMemo/LightMemo.js:101-113,164-210` 和[检索笔记](../检索增强与认知编排/VCPToolBox-检索增强与认知编排调查笔记.md#lightmemo-主动检索与对照)。
+
+下文的协议细节以文本工具为主，原生托管分工见开头。清单按本页快照逐份读取，历史实现细节的取证范围见页首。
+
+## 文本工具与插件执行
+
+服务端解析模型输出，向本地插件或分布式节点发起调用，管理等待审批的请求。
 
 1. VCP 文本协议的解析交给一个状态机扫描器，模糊匹配由 `fuzzyToolMatching` 开关控制。默认的严格模式只认精确的请求块标记与始末标记；打开模糊模式后还能容忍半角花括号、短尖括号一类变体，等于给协议加了一档可配置的宽松匹配。
 2. 审批系统拦在工具执行之前，属于人工控制环节。审批请求要求 WebSocket 服务已经存在，且当时至少有一个人类或终端连接；等待超时按**拒绝执行**处理，服务端尚未初始化时，判定需要审批的那一刻直接抛错，同样不执行。请求广播给所有已认证的日志客户端，批准或拒绝只需回一条审批响应，任何持有全局密钥的客户端都能对任意请求作答：审批身份既未绑定发起者，也没有“谁有权批准”这道独立校验。
@@ -40,7 +48,7 @@ VCPToolBox 是 VCP 生态里唯一真正执行工具、转发分布式调用并�
 9. **分布式取消与结果归属绑定**：分布式执行的 pending 项绑定目标 `serverId`，`tool_result` 只接受目标节点返回；节点声明 `capabilities.cancelTool=true` 时，超时会 best-effort 发送一帧 `cancel_tool`，目标节点断线则立即 reject 其全部 pending（`WebSocketServer.js:876-1002`）。
 10. **插件热重载精细化**：manifest 变更分“元数据刷新”与“完整重载”两级——direct 常驻插件只合并展示字段、运行时变更提示需重启；static 插件按签名增量刷新并清理失效占位符与 cron；加载插件的流程串行化并增加重载前 manifest 预校验。
 11. **浏览器协议 v3 与托管运行时**：ChromeBridge 使用协议 v3，提供 Grounded Markdown 的 Agent 视图、稳定内容 Hash、快照去重、动作验证、默认敏感 DOM 脱敏与运行指标；`modules/browserRuntimeManager.js` 提供扩展 staging 清单的 hash 完整性校验、运行时实例 ID 与上次关闭原因；`UrlFetch` 的 managed Chrome backend 已接线，默认关闭。
-12. **插件面**：当前目录 96 个，启用 77 个、禁用 19 个（清单见第 11 节）。代表性插件包括复用托管 Chrome 持久化 Profile 的免 API 搜索、可编程渲染加 Windows 光标主题的 MediaRenderer（光标链会校验角色、热点和帧数再编码，且需要管理员验证码），以及占位符索引与编辑工具。偏外部服务桥与协议实验的一条线则包括并行与 You.com 搜索、经 MCP 发布生成页面、带管理界面的模拟交易沙盒、工具链暂停语义、字幕时间轴配音，以及把记忆区内容搬运成预处理消息的插件。
+12. 插件发现以声明文件为准，目录与启停状态见[插件清单](#11-插件清单)。
 
 ## 调用链总览
 
@@ -388,20 +396,16 @@ WebSocket 升级时校验 URL 路径里的 `VCP_Key` 是否等于服务器配置
 
 ## 11. 插件清单
 
-以下为**当前 HEAD（`Plugin/` 目录，96 个子目录）实际存在的 manifest** 逐一读取的结果。启用判定标准：目录下存在 `plugin-manifest.json`；禁用态是把同一文件改名为 `plugin-manifest.json.block`。共 77 个启用、19 个禁用，无第三种状态。这与 `docs/PLUGIN_ECOSYSTEM.md` 声称的“总计 79 活跃插件”**不一致**：文档统计把仓库内所有插件目录（含禁用态）都算作“活跃”，与本 checkout 的 77 启用、19 禁用、合计 96 对不上，说明文档的插件统计是历史快照，**不能作为当前启用状态的依据**，以下表格为准。清单里三处版本与入口值得单独记一笔：
-
-- `ChromeBridge` 为 2.4.0：Grounded Markdown 增加正文图片/视频画面语义标注与 `get_page_image` 命令、Popup 人工 Managed 选择，agent 不再隐式控制托管运行时；
-- `CodeSearcher` 入口为 `node CodeSearcher.js`：Node 包装器按平台选原生二进制；
-- `UrlFetch` 为 0.3.0：PDF 文本解析与 50MB 上限，本地 `file://` 亦支持 .pdf。
+服务端 `Plugin/` 直接子目录中，81 份 `plugin-manifest.json` 记为启用，另有 21 份改名停用的声明。表中启用指可被发现，具体进程加载和工具可见范围仍取决于依赖、配置及请求来源。
 
 | 插件目录 | manifest name | pluginType | 协议 | 状态 | requiresAdmin |
 |---|---|---|---|---|---|
-| AICodeWorker | AICodeWorker | synchronous | stdio | 启用 | 否 |
 | AgentAssistant | AgentAssistant | hybridservice | direct | 启用 | 否 |
 | AgentDream | AgentDream | hybridservice | direct | 禁用 | 否 |
 | AgentMessage | AgentMessage | synchronous | stdio | 启用 | 否 |
 | AgnesGen | AgnesGen | synchronous | stdio | 启用 | 否 |
 | AgnesVideoGen | AgnesVideoGen | asynchronous | stdio | 启用 | 否 |
+| AICodeWorker | AICodeWorker | synchronous | stdio | 启用 | 否 |
 | AnimeFinder | AnimeFinder | synchronous | stdio | 禁用 | 否 |
 | AnySearch | AnySearch | synchronous | stdio | 启用 | 否 |
 | ArtistMatcher | ArtistMatcher | synchronous | stdio | 启用 | 否 |
@@ -412,17 +416,17 @@ WebSocket 升级时校验 URL 路径里的 `VCP_Key` 是否等于服务器配置
 | ChromeBridge | ChromeBridge | hybridservice | direct | 启用 | 否 |
 | CodeSearcher | ServerCodeSearcher | synchronous | stdio | 启用 | 否 |
 | ComfyUIGen | ComfyUIGen | synchronous | stdio | 禁用 | 否 |
-| ContextFoldingV2 | ContextFoldingV2 | messagePreprocessor | direct | 启用 | 否 |
+| ContextFoldingV2 | ContextFoldingV2 | messagePreprocessor | direct | 禁用 | 否 |
 | CrossRefDailyPapers | CrossRefDailyPapers | static | stdio | 禁用 | 否 |
-| DMXDoubaoGen | DMXDoubaoGen | synchronous | stdio | 启用 | 否 |
 | DailyHot | DailyHot | static | stdio | 禁用 | 否 |
 | DailyNote | DailyNote | hybridservice | direct | 启用 | 否 |
 | DailyNoteManager | DailyNoteManager | hybridservice | direct | 启用 | 否 |
 | DailyNotePanel | DailyNotePanelRouter | service | direct | 禁用 | 否 |
 | DailyNoteSearcher | DailyNoteSearcher | hybridservice | direct | 启用 | 否 |
-| DeepWikiVCP | DeepWikiVCP | synchronous | stdio | 启用 | 否 |
 | DeedPage | DeedPage | synchronous | stdio | 启用 | 否 |
+| DeepWikiVCP | DeepWikiVCP | synchronous | stdio | 启用 | 否 |
 | DigitalOracle | DigitalOracle | synchronous | stdio | 启用 | 否 |
+| DMXDoubaoGen | DMXDoubaoGen | synchronous | stdio | 启用 | 否 |
 | DoubaoGen | DoubaoGen | synchronous | stdio | 启用 | 否 |
 | DynamicToolBridge | DynamicToolBridge | synchronous | stdio | 启用 | 否 |
 | EmojiListGenerator | EmojiListGenerator | static | stdio | 启用 | 否 |
@@ -430,49 +434,54 @@ WebSocket 升级时校验 URL 路径里的 `VCP_Key` 是否等于服务器配置
 | FileOperator | ServerFileOperator | synchronous | stdio | 启用 | 否 |
 | FileTreeGenerator | FileTreeGenerator | static | stdio | 禁用 | 否 |
 | FlashDeepSearch | FlashDeepSearch | synchronous | stdio | 启用 | 否 |
+| FlooDeploy | FlooDeploy | synchronous | stdio | 启用 | 否 |
 | FluxGen | FluxGen | synchronous | stdio | 启用 | 否 |
-| GPTImageGen | GPTImageGen | synchronous | stdio | 启用 | 否 |
 | GeminiImageGen | GeminiImageGen | synchronous | stdio | 启用 | 否 |
+| GPTImageGen | GPTImageGen | synchronous | stdio | 启用 | 否 |
 | ImageFileServer | ImageServer | service | direct | 启用 | 否 |
 | ImageProcessor | ImageProcessor | messagePreprocessor | direct | 启用 | 否 |
+| KeenableSearch | KeenableSearch | synchronous | stdio | 启用 | 否 |
 | LightMemo | LightMemo | hybridservice | direct | 启用 | 否 |
 | LinuxLogMonitor | LinuxLogMonitor | hybridservice | direct | 禁用 | 否 |
 | LinuxLogMonitorServer | LinuxLogMonitorServer | service | direct | 禁用 | 否 |
-| LinuxShellExecutor | LinuxShellExecutor | hybridservice | direct | 启用 | **是** |
+| LinuxShellExecutor | LinuxShellExecutor | hybridservice | direct | 启用 | 是 |
 | MagiAgent | MagiAgent | hybridservice | direct | 启用 | 否 |
-| MediaRenderer | MediaRenderer | hybridservice | direct | 启用 | **是** |
+| MediaRenderer | MediaRenderer | hybridservice | direct | 启用 | 是 |
 | MemoryThinkingTray | MemoryThinkingTray | messagePreprocessor | direct | 启用 | 否 |
 | MimoDubbing | MimoDubbing | asynchronous | stdio | 启用 | 否 |
-| NCBIDatasets | NCBIDatasets | synchronous | stdio | 禁用 | 否 |
 | NanoBananaGen2 | NanoBananaGen2 | synchronous | stdio | 启用 | 否 |
+| NCBIDatasets | NCBIDatasets | synchronous | stdio | 禁用 | 否 |
 | OneRing | OneRing | messagePreprocessor | direct | 启用 | 否 |
 | OpenHerPersona | OpenHerPersona | hybridservice | direct | 启用 | 否 |
 | PaperReader | PaperReader | synchronous | stdio | 禁用 | 否 |
 | ParallelSearch | ParallelSearch | synchronous | stdio | 启用 | 否 |
-| PluginManager | PluginManager | hybridservice | direct | 启用 | **是** |
-| PluginSourceViewer | ServerPluginSourceViewer | synchronous | stdio | 启用 | 否 |
 | PlaceholderExplorer | PlaceholderExplorer | static | stdio | 启用 | 否 |
 | PlaceholderExplorerCommand | PlaceholderExplorerCommand | synchronous | stdio | 启用 | 否 |
-| PowerShellExecutor | ServerPowerShellExecutor | synchronous | stdio | 启用 | **是** |
+| PluginManager | PluginManager | hybridservice | direct | 启用 | 是 |
+| PluginSourceViewer | ServerPluginSourceViewer | synchronous | stdio | 启用 | 否 |
+| PowerShellExecutor | ServerPowerShellExecutor | synchronous | stdio | 启用 | 是 |
 | QwenImageGen | QwenImageGen | synchronous | stdio | 启用 | 否 |
 | RAGDiaryPlugin | RAGDiaryPlugin | hybridservice | direct | 启用 | 否 |
 | RiverTestPlugin | RiverTestPlugin | synchronous | stdio | 禁用 | 否 |
-| SSHManagerService | SSHManagerService | service | direct | 禁用 | 否 |
 | ScheduleBriefing | ScheduleBriefing | static | stdio | 启用 | 否 |
 | ScheduleManager | ScheduleManager | synchronous | stdio | 启用 | 否 |
 | SciCalculator | SciCalculator | synchronous | stdio | 启用 | 否 |
 | SemanticGroupEditor | SemanticGroupEditor | synchronous | stdio | 启用 | 否 |
+| ShadowDistributedRouter | ShadowDistributedRouter | hybridservice | direct | 启用 | 否 |
 | SkillBridge | SkillBridge | static | process_stdio | 启用 | 否 |
 | SnowBridge | SnowBridge | hybridservice | direct | 禁用 | 否 |
+| SpecStreamSearch | SpecStreamSearch | synchronous | stdio | 禁用 | 否 |
+| SSHManagerService | SSHManagerService | service | direct | 禁用 | 否 |
 | TarotDivination | TarotDivination | synchronous | stdio | 启用 | 否 |
 | TavilySearch | TavilySearch | synchronous | stdio | 启用 | 否 |
 | ThoughtClusterManager | ThoughtClusterManager | synchronous | stdio | 启用 | 否 |
 | TimedTaskQuery | TimedTaskQuery | synchronous | stdio | 启用 | 否 |
 | ToolCallRecordQuery | ToolCallRecordQuery | synchronous | stdio | 启用 | 否 |
-| UrlFetch | UrlFetch | synchronous | stdio | 启用 | 否 |
-| UserAuth | UserAuth | static | (未声明) | 启用 | 否 |
+| UrlFetch | UrlFetch | hybridservice | direct | 启用 | 否 |
+| UserAuth | UserAuth | static | 未声明 | 启用 | 否 |
 | VCPBridgeServer | VCPBridgeServer | service | direct | 启用 | 否 |
 | VCPClawMail | VCPClawMail | hybridservice | direct | 启用 | 否 |
+| VCPContextBridge | VCPContextBridge | hybridservice | direct | 启用 | 否 |
 | VCPEverything | ServerSearchController | synchronous | stdio | 启用 | 否 |
 | VCPForum | VCPForum | synchronous | stdio | 启用 | 否 |
 | VCPForumLister | ForumLister | static | stdio | 启用 | 否 |
@@ -484,16 +493,17 @@ WebSocket 升级时校验 URL 路径里的 `VCP_Key` 是否等于服务器配置
 | VCPTavern | VCPTavern | hybridservice | direct | 启用 | 否 |
 | VCPTimeLine | VCPTimeLine | hybridservice | direct | 启用 | 否 |
 | VCPToolBridge | VCPToolBridge | hybridservice | direct | 启用 | 否 |
-| VTrade | VTrade | hybridservice | direct | 启用 | 否 |
-| VSearch | VSearch | synchronous | stdio | 启用 | 否 |
 | VideoGenerator | Wan2.1VideoGen | asynchronous | stdio | 启用 | 否 |
+| VSearch | VSearch | synchronous | stdio | 启用 | 否 |
+| VTrade | VTrade | hybridservice | direct | 启用 | 否 |
+| WarpedFieldAtlas | WarpedFieldAtlas | service | direct | 启用 | 否 |
 | WeatherInfoNow | WeatherInfoNow | static | stdio | 启用 | 否 |
 | WeatherReporter | WeatherReporter | static | stdio | 启用 | 否 |
 | YouSearch | YouSearch | synchronous | stdio | 启用 | 否 |
 | ZImageGen2 | ZImageGen2 | synchronous | stdio | 禁用 | 否 |
 | ZImageTurboGen | ZImageTurboGen | synchronous | stdio | 启用 | 否 |
 
-依据：以上表格数据来自对 `Plugin/*/plugin-manifest.json`（或 `.block`）的逐一读取；[docs/PLUGIN_ECOSYSTEM.md:50-60](../../VCPToolBox/docs/PLUGIN_ECOSYSTEM.md)（文档声称的插件统计，与实测不一致处已在上文指出）。
+表中类型、通信协议和管理员声明均来自各目录内的 manifest。分布式节点另行注册，未计入这 102 个服务端目录。
 
 ## 12. 子 Agent 与任务委派
 
