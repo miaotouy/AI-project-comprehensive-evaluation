@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/CherryHQ/cherry-studio`
 >
-> 调查更新日期：2026-11-05
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`e2fd716e569c73c1baa4ac226b6b0607792cdb9d`（分支：`main`）
+> 代码快照：`9ef321d34e58aaabea2e9d241e43ba3d4c4f0036`（分支：`main`）
 >
 > 调查方式：只读源码梳理；结合根 README 功能声明与路由/组件盘点；未修改 cherry-studio 仓库
 >
@@ -27,7 +27,7 @@
 | 文档处理 | 归并已有类目 | 附件/OCR/知识库链在会话与消息管理、对话请求与上下文笔记覆盖 |
 | Agent workspace | 归并已有类目 | Chat UI 笔记 §6.2（agent 适配器的工作区文件解析、artifact 面板）与 Agent 工具笔记覆盖 |
 
-根 README 已按 Agents & Automation、Models & Conversations、Knowledge & Documents、Creative & Everyday Tools、Voice & Workspace 五组重写（`README.md:71-105`），Global Search、Mini Apps、翻译、多模型同时对话的声明仍与代码相符。原先把 Notes、OCR、TTS/ASR 归入愿景的判断已不成立：这三项在当前快照中都有可执行主链，见能力卡 5～7。
+根 README 已按 Agents & Automation、Models & Conversations、Knowledge & Documents、Creative & Everyday Tools、Voice & Workspace 五组重写（`README.md:72-106`），Global Search、Mini Apps、翻译、多模型同时对话的声明仍与代码相符。原先把 Notes、OCR、TTS/ASR 归入愿景的判断已不成立：这三项在当前快照中都有可执行主链，见能力卡 5～7。
 
 ## 介绍声明与候选盘点
 
@@ -39,9 +39,11 @@ README 关键特色：300+ 预配置助手、多模型同时对话、文档与�
 
 **用户目标**：在客户端内以独立标签页运行第三方网站与本地打包应用，与聊天工作区并列使用。网站型小程序提供 Web 门户；`.miniapp` 包则把 manifest、资源、权限和版本一起安装到受管运行环境。
 
-**入口与触发者**：侧栏小程序分区（sidebarVariants.tsx 的 miniAppVariant + 收藏）、Launchpad（`MiniApp.tsx` 的 launchpad 变体）、设置页"小程序"面板。触发者始终是用户点击。
+**入口与触发者**。用户从小程序页打开目录项，页面用应用标识创建路由标签，并从保活列表识别已经打开的实例。分屏选择器可单独选择小程序。见 `src/renderer/pages/miniApps/MiniAppsPage.tsx:41-103` 和 `src/renderer/pages/miniApps/components/SplitPanePicker.tsx:93`。
 
-**事实对象**：MiniApp 行继续承载预设或自定义网站；安装型应用另有 installation 记录，保存版本、manifest、AI 模型绑定与包身份。`kind='app'` 的对象身份由包决定，普通编辑只能改状态与排序，不能把 URL 改出沙箱；见 `src/shared/data/types/miniApp.ts:68`、`src/main/data/services/MiniAppService.ts:56-57,87-138,275`。
+例如，内置目录为 Kling AI 保存名称、图标和站点地址，点击后沿同一小程序链打开网站。网站中的创作记录由站点管理。目录项见 `src/shared/data/presets/miniApps.ts:522-530`。
+
+**事实对象**：MiniApp 行继续承载预设或自定义网站；安装型应用另有 installation 记录，保存版本、manifest、AI 模型绑定与包身份。`kind='app'` 的对象身份由包决定，普通编辑只能改状态与排序，不能把 URL 改出沙箱；见 `src/shared/data/types/miniApp.ts:68`、`src/main/data/services/MiniAppService.ts:57-58,88-143,280`。
 
 **完整主链**（静态走通）：
 
@@ -74,7 +76,7 @@ README 关键特色：300+ 预配置助手、多模型同时对话、文档与�
 
 **用户目标**：一次性搜索全部会话实体与消息内容，替代逐会话翻找。与 Chat UI 笔记 §2.3 的"会话内 DOM 搜索"是两条不同链路：后者只搜已渲染窗口，前者是数据库级全量搜索。
 
-**入口与触发者**：顶栏搜索按钮（`ShellTabBarActions.tsx:24`）+ `app.search` 命令（`AppShell.tsx:75-80`）→ GlobalSearchPopup。
+**入口与触发者**。用户可以从顶栏打开全局搜索，或使用默认快捷键 Ctrl+Shift+F 或 Command+Shift+F。主窗口处理搜索命令并打开弹窗。见 `src/renderer/windows/main/AppShell.tsx:140-142,193` 和 `src/shared/data/preference/preferenceSchemas.ts:1095`。
 
 **完整主链**（静态走通）：
 
@@ -221,7 +223,7 @@ startCapture(sourceWindowId?, consumer?)
 
 **安全与资源边界**：笔记正文由文件层读写（文件编辑会话负责落盘），数据库只保存视图状态，因此删除数据库记录不会删除笔记文件，反之亦然。笔记目录与文件库目录重叠时被显式拒绝。
 
-**独特性判断**：Notes 与 Composer 引用、知识库快照打通，构成"个人文本资产 + 上下文注入"的组合；单独的 Markdown 编辑器不构成独特功能。
+**独特性判断**。Notes 允许把同一份笔记用作对话引用和知识库快照来源，用户可以从编辑文本接续到模型问答。
 
 **证据强度**：静态源码；未运行验证引用插入、快照索引与外部编辑的并发表现。
 
@@ -238,7 +240,7 @@ PDF 翻译的媒体处理细节归入媒体创作笔记，不重复计入普通 
 - **Agent workspace**：归并[生成式输出与运行时笔记](../生成式输出与运行时/Cherry-Studio-生成式输出与运行时调查笔记.md)的文件标签、共享编辑草稿、冲突处理与文档/行评论引用回流；[Chat UI 笔记 §6.2](<../Chat UI/Cherry-Studio-ChatUI调查笔记.md>)另覆盖 Agent 消息编辑重发、分支导航和复制会话入口。
 - **消息级会话内搜索**（DOM 高亮）：Chat UI 笔记 §2.3，与全局搜索区分。
 
-## 声明不符、外部依赖与暂缓项
+## 介绍声明、外部依赖与暂缓项
 
 - Notes、OCR、TTS/ASR 已按代码入口确认为已实现能力（能力卡 5～7）。Canvas 与独立插件系统本轮未找到对应模块与主链（检索范围：`src/renderer`、`src/main`、`packages` 内 canvas/plugin 命名文件，只命中流程图画布、文件预览插件与编辑器插件）。
 - 全局搜索的知识库命中依赖知识库索引（`src/main/features/knowledge/query/search.ts`），其索引新鲜度未验证。
@@ -263,11 +265,11 @@ PDF 翻译的媒体处理细节归入媒体创作笔记，不重复计入普通 
 - 小程序页面与池：`src/renderer/pages/miniApps/MiniAppPage.tsx`、`src/renderer/components/MiniApp/MiniApp.tsx`、`MiniAppTabsPool.tsx`、`WebviewContainer.tsx`
 - 小程序服务与 seed：`src/main/data/services/MiniAppService.ts`、`src/main/data/db/seeding/seeders/miniAppSeeder.ts`
 - 小程序安装与权限：`src/renderer/pages/miniApps/InstallMiniAppPanel.tsx`、`src/renderer/components/MiniApp/{InstallConsentDialog,PermissionChecklist,MiniAppDetailPanel,UpdateReviewDialog}.tsx`
-- 全局搜索入口：`src/renderer/components/layout/AppShell.tsx:82-106`、`ShellTabBarActions.tsx`
+- 全局搜索入口：`src/renderer/windows/main/AppShell.tsx:140-167`、`ShellTabBarActions.tsx`
 - 全局搜索面板：`src/renderer/components/GlobalSearch/GlobalSearchPanel.tsx`、`useGlobalSearchPanelData.ts`、`GlobalSearchResults.tsx`
 - 实体/内容搜索服务：`src/main/data/services/EntitySearchService.ts`、`ContentSearchService.ts`
 - FTS 与游标：`src/main/data/services/utils/ftsSearch.ts`、`keysetCursor.ts`
-- 翻译：`src/main/services/translate/translateService.ts`、`src/main/ipc/handlers/translate.ts`、`src/renderer/utils/translate/translateText.ts`、`src/renderer/pages/home/messages/homeMessageListAdapter.tsx:519-578`
+- 翻译：`src/main/services/translate/translateService.ts`、`src/main/ipc/handlers/translate.ts`、`src/renderer/utils/translate/translateText.ts`、`src/renderer/pages/home/messages/homeMessageListAdapter.tsx:532-595`
 - 选中文本助手：`src/main/services/selection/SelectionService.ts`、`SelectionAgentWindowService.ts`、`selectionCapsuleLayout.ts`、`src/renderer/hooks/useSelectionAgents.ts`、`native/selection-panel/selectionPanel.mm`
 - 截图与 OCR：`src/main/services/screenshot/ScreenshotOverlayService.ts`、`recognizeText.ts`、`src/renderer/windows/screenshot/CaptureOverlay.tsx`、`components/Toolbar.tsx`
 - 本地语音：`src/main/ai/voice/VoiceSessionService.ts`、`localAdapters.ts`、`src/renderer/services/voice/{DictationService,VoiceService,SpeechPlaybackService}.ts`、`native/system-speech/src/SystemSpeechNativeClient.ts`

@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/miaotouy/aio-hub`
 >
-> 调查更新日期：2026-12-10
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`b2b73fc555337cfbc44fc6ff5c165da653f93de1`（分支：`dev`）
+> 代码快照：`76334e8a4251ab846343816cf509e3e244439266`（分支：`dev`）
 >
 > 调查方式：静态追踪当前源码的入口、条件、状态流转与结果处理；未启动应用、调用真实模型或运行测试
 >
-> 调查范围：Recall 与 Knowledge 对象、索引、检索、上下文和主动工具、权限、预算及恢复；旧混合路由仅记录接线边界
+> 调查范围：Recall、Knowledge 与 VCP 上下文桥的对象、索引、检索、上下文和主动工具、权限、预算及恢复；旧混合路由仅记录接线边界
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -50,6 +50,16 @@ research 以规则拆分问题并组织搜索/读取，依据命中和粗略冲�
 ## 3. 聊天注入与主动 Recall
 
 被动 Recall 处理器解析占位符并限制角色绑定，按模板把结果放入上下文。显式 Knowledge 引用则由生成准备阶段执行授权检索并保存可追溯材料；普通聊天不会仅因存在资料库就自动混合两个域。依据：`src/backend/chat/pipeline/processors/recall-processor.ts`、`src/backend/chat/knowledge-reference.ts`。
+
+### 回合缓存与 VCP 上下文桥
+
+Recall 与 VCP 各自保存结果，共用同一套回合识别规则。后台把会话、角色版本、渠道模型和截至最近一次有效用户输入的分支节点及内容版本纳入身份。工具回执、生成的摘要和同一提问下的兄弟回复可共用这段前缀。编辑前文或插入新提问会改变身份。见 `src/backend/chat/context-utils/memory-turn-cache.ts:buildIdentity` 与 `src/shared/chat/user-intent.ts:isUserIntentNode`。
+
+工具续轮优先使用当前执行作用域内的结果，预览时还会尝试匹配完整路径和目标节点，最后才查回合缓存。两张表各保留至多 8 项，只有正式请求能填充回合表。带待发草稿的预览单独匹配，缓存位于后台进程内。见 `src/backend/chat/context-utils/memory-turn-cache.ts:72-111`。
+
+VCP 上下文桥只取相关历史、记忆指令与独立的环境预设，按位置把返回结果填回完整请求。命中缓存时先核对环境模板，再重放记忆变化，工具记录沿用当前请求。若桥端未确认展开环境，可沿用匹配的本轮环境并记录告警。直连 VCP 渠道由上游展开，统计预览保留估算。见 `src/backend/vcp/context-processor.ts:480-627`。
+
+### 角色主动读写
 
 主动 Recall 工具从后台已接受角色读取启用绑定，支持列出集合、检索、读取、写入和精确修改条目。空绑定直接返回禁用错误，集合名称必须唯一对应已绑定 ID；读条目通过 ID 或完整标题定位，片段替换要求唯一匹配，写入支持 dryRun。依据：`src/backend/tools/recall.ts:createRecallTool`。
 

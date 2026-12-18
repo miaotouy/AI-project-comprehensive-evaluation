@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/CherryHQ/cherry-studio`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`798ddb1f0fcfb852afacf025b6c4af0adb44e3b3`（分支：`main`）
+> 代码快照：`9ef321d34e58aaabea2e9d241e43ba3d4c4f0036`（分支：`main`）
 >
 > 调查方式：对照旧快照至目标提交的运行时与工具目录，沿当前工具注册、审批、执行及结果投影进行静态复核
 >
@@ -14,7 +14,7 @@
 
 ## 结论摘要
 
-普通 Assistant 对话以主进程的 AI SDK 工具循环为执行中心；Agent 会话由主进程统一管理会话执行，实际循环归各 harness。内建 Pi 已切换到 Pi Durable；旧 Pi 包和运行时种类从当前工作区移除。本地运行时驱动与内建 Claude Code、Pi Durable 驱动并列注册，外部 ACP 等协议由本地驱动适配。入口见 `src/main/ai/runtime/registerDrivers.ts:251-254`，旧内建 Pi 移除见提交 `18ac869d12`。
+普通 Assistant 由主进程中的 AI SDK 驱动工具循环。Agent 会话的工具循环归各自运行时，桌面端统一管理准入、审批与消息投影。Claude Code、Pi Durable 与本地驱动并列注册，本地程序可通过 ACP 适配。见 `src/main/ai/runtime/registerDrivers.ts:255-258`。
 
 | 表面 | 工具目录 | 循环与执行域 | 工具结果 |
 | --- | --- | --- | --- |
@@ -25,21 +25,29 @@
 
 ## 注册、注入与一条执行主链
 
-Assistant 的注册表保存名称、工具定义和适用条件；模型请求得到的是为本次请求解析出的定义。工具声明使用 schema 表达输入。工具回合由 AI SDK 的停止条件约束；配置组合在加入额外停止原因时保留步数上限，避免覆盖 SDK 默认值后失去边界。`src/main/ai/tools/adapters/aiSdk/registry.ts:19-55`；`src/main/ai/runtime/aiSdk/params/buildAgentParams.ts:935-956`。
+Assistant 的注册表保存名称、工具定义和适用条件；模型请求得到的是为本次请求解析出的定义。工具声明使用 schema 表达输入。工具回合由 AI SDK 的停止条件约束；配置组合在加入额外停止原因时保留步数上限，避免覆盖 SDK 默认值后失去边界。`src/main/ai/tools/adapters/aiSdk/registry.ts:19-55`；`src/main/ai/runtime/aiSdk/params/buildAgentParams.ts:1018-1039`。
 
 以 Inline UI 为例，开关开启时 Assistant 请求可选入 `render_ui`。模型提交组件描述，工具先做 schema 校验，再检查结构引用与表单关系；结构有误时给出可供模型重试的提示，成功仅回传简短确认。桌面从工具输入绘制结果，继续对话时保留普通工具调用语义。`src/main/ai/tools/adapters/aiSdk/builtin/GenUiTool.ts:10-30`。
 
 在 Agent 侧，同一描述经 Cherry 内建 MCP 服务暴露；渠道绑定、内建角色能力及全局开关共同决定是否注入。`src/main/ai/agents/builtin/builtinAgentCapabilities.ts:125-150`。
 
-Pi Durable 在建会话工具集时连接已解析的 MCP 服务，分页读取定义，并封装为 Pi 工具；模型调用时按照所属服务调用 MCP，然后返回结果。`render_ui` 留在消息能记录的直接调用路径上，供消息组件绘制。`src/main/ai/runtime/piDurable/durableMcp.ts:16-91`。
+Pi Durable 在建会话工具集时连接已解析的 MCP 服务，分页读取定义，并封装为 Pi 工具；模型调用时按照所属服务调用 MCP，然后返回结果。`render_ui` 留在消息能记录的直接调用路径上，供消息组件绘制。`src/main/ai/runtime/piDurable/durableMcp.ts:27-186`。
 
-跨会话投递另有产品层：Agent 的持久化交接由 `AgentSessionDeliveryService` 负责，交接会排队，并在目标会话调度锁内检查当前状态后启动。该通道与 harness 内部的子任务是两种不同的执行入口。`src/main/ai/agentSession/AgentSessionDeliveryService.ts:223-326`。
+跨会话投递另有产品层：Agent 的持久化交接由 `AgentSessionDeliveryService` 负责，交接会排队，并在目标会话调度锁内检查当前状态后启动。该通道与 harness 内部的子任务是两种不同的执行入口。`src/main/ai/agentSession/AgentSessionDeliveryService.ts:241-344`。
+
+## 插件安装与异步工具
+
+安装插件时，主进程根据清单准备 Skill 文件和 MCP 服务配置，把安装记录及相应能力写入各自的存储。安装流程还处理失败回滚和安装后的资源收尾。工具能否进入某次请求，随后由对应运行时按会话配置决定。见 `src/main/features/plugins/PluginManagerService.ts:786-882`。
+
+Pi Durable 连接内建 Cherry 工具服务时会协商 MCP Tasks。支持该扩展时，工具既可以立即返回结果，也可以返回任务交给主进程继续跟踪。普通 MCP 调用仍走直接请求。这个选择发生在协议客户端，见 `src/main/ai/runtime/piDurable/durableMcp.ts:51-61,131-161`。
+
+主进程记录任务身份和状态，短时间等待后可转到后台跟踪。用户请求取消时，主进程还要向对端确认任务状态，查询失败时继续监视。等待输入的任务另有响应入口。任务与 Agent 定时执行记录分别管理。见 `src/main/ai/mcp/tasks/McpTaskService.ts:264-353,378-465`。
 
 ## 审批、执行隔离与结果边界
 
-- **审批发生在主进程。** 对接了命令策略的运行时将命令、方言与角色交给共享规则分析；规则可以无条件拒绝，自动权限模式下也可以单次询问。审批卡的命中规则与当前工作目录来自同一检查结果。当前权限上下文写入检查证据，等待中的审批可在权限更新时按适用回调重新评估。`src/main/ai/toolApproval/commandPolicy/checkCommand.ts:21-80`；`src/main/ai/toolApproval/ToolApprovalRegistry.ts:184-220`。
-- **策略与执行隔离各有边界。** Pi Durable 的桌面 Bash 包装按可用的沙箱实例选择执行方式；Claude Code 单独构造其 SDK 沙箱设置。不同内建角色、平台和外部程序采用各自的能力条件。`src/main/ai/runtime/piDurable/durableDesktop.ts:120-166`；`src/main/ai/runtime/claudeCode/sandboxSettings.ts`。
-- **结果预算分即时与持久化两层。** 普通对话持久化前按上下文配置计算阈值；超大可提取文本写入独立存储，消息保留引用与首尾摘录。这个落库预算和模型步骤中的工具消息预算分开。`src/main/ai/streamManager/persistence/trimToolOutputs.ts:49-138`。
+- **审批发生在主进程。** 对接了命令策略的运行时将命令、方言与角色交给共享规则分析；规则可以无条件拒绝，自动权限模式下也可以单次询问。审批卡的命中规则与当前工作目录来自同一检查结果。当前权限上下文写入检查证据，等待中的审批可在权限更新时按适用回调重新评估。`src/main/ai/toolApproval/commandPolicy/checkCommand.ts:21-78`；`src/main/ai/toolApproval/ToolApprovalRegistry.ts:184-220`。
+- **执行隔离**。Pi Durable 的命令包装按可用沙箱选择执行路径。Claude Code 把文件和网络规则传给 SDK，沙箱配置也保留经批准后在沙箱外执行的路径。见 `src/main/ai/runtime/piDurable/durableDesktop.ts` 和 `src/main/ai/runtime/claudeCode/sandboxSettings.ts:23-42`。
+- **结果预算分即时与持久化两层。** 普通对话持久化前按上下文配置计算阈值；超大可提取文本写入独立存储，消息保留引用与首尾摘录。这个落库预算和模型步骤中的工具消息预算分开。`src/main/ai/streamManager/persistence/trimToolOutputs.ts:53-145`。
 
 ## 未验证事项
 
@@ -47,7 +55,7 @@ Pi Durable 在建会话工具集时连接已解析的 MCP 服务，分页读取�
 
 ## 关键源码索引
 
-- `src/main/ai/runtime/registerDrivers.ts:251-254`：桌面 Agent 驱动注册。
+- `src/main/ai/runtime/registerDrivers.ts:255-258`：桌面 Agent 驱动注册。
 - `src/main/ai/tools/adapters/aiSdk/builtin/registerBuiltinTools.ts`：Assistant 内建工具入口。
 - `src/main/ai/runtime/agentMcpServers.ts`：Agent MCP 服务组装与暴露条件。
 - `src/main/ai/agentSession/AgentSessionRuntimeService.ts`：Agent 会话运行和消息投影。

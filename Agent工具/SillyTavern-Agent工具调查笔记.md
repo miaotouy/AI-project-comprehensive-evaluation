@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
+> 代码快照：`210c84f12f8e44d4df1fda517a4f4135da458093`（分支：`release`）
 >
 > 调查方式：只读源码梳理（`public/scripts/tool-calling.js`、`public/script.js`、`public/scripts/openai.js`、`public/scripts/extensions.js`、`src/endpoints/extensions.js`、`src/plugin-loader.js`、`default/config.yaml` 等），未修改被调查仓库
 >

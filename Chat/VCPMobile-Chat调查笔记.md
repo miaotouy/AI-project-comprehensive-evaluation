@@ -2,13 +2,13 @@
 
 > 调查对象：`VCPMobile`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`5fa2eb09e4f4dfab299cbb609a8b904b3485b5a5`（分支：`main`）
+> 代码快照：`5d8f0de7ed1358149c03d3c4efb3113af35a65fa`（分支：`main`）
 >
 > 调查方式：静态阅读 Vue/Pinia 前端、Tauri/Rust 命令、SQLite 服务与仓库内测试
 >
-> 调查范围：移动端 Agent/群组话题聊天、本地消息与流式链路；不覆盖 VCP 服务端、Agent/工具与同步协议细节
+> 调查范围：附件请求与话题分支依据页首快照，其他章节的历史证据依据 `5fa2eb09e4f4dfab299cbb609a8b904b3485b5a5`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -28,7 +28,7 @@ VCPMobile 是一个 Android 优先、同时支持 iOS 的 Tauri 聊天客户端�
 
 1. 用户选定 Agent/Group 及其 Topic 后，ChatView 分页读入本地历史；初始页为 5 条，向上滚动再取旧消息。 
 2. Composer 调用 history store。它先把用户消息乐观加入可见列表，再通过 `append_single_message` 落库，并把同一消息与设置、Channel 传给单聊或群聊命令，见 `src/core/stores/chatHistoryStore.ts:256-330,390-530`。
-3. Rust 读取纯文本历史与附件提取文本，连同 Agent 配置拼装请求；注册以 UUID 表示的 pending 助手消息后发出 `thinking` 事件，并向 VCP 服务发起 SSE 请求，见 `src-tauri/src/vcp_modules/agent/agent_chat_application_service.rs:70-160`。
+3. Rust 读取历史和 Agent 配置，内联文档文本，并把本地媒体与 PDF 引用交给请求预处理器。待回复消息使用后端 UUID，客户端收到思考事件后显示占位。详见[附件请求](../对话请求与上下文/VCPMobile-对话请求与上下文调查笔记.md)。
 4. `chatStreamStore` 按消息 ID 维护活动对象。`aurora` 增量先合并到待提交状态，再按 animation frame 写入视图；结束事件取得最终 blocks、移除活动流并触发标题总结，见 `src/core/stores/chatStreamStore.ts:463-600`。
 5. Rust 最终化事务原子更新消息、渲染缓存、全文索引和活动生成记录，然后向前端发送终态。中断或异常退出后的 pending 行可在下次历史加载后尝试恢复，见 `src-tauri/src/vcp_modules/chat/message_service.rs:1692-1860` 与 `src/core/stores/chatStreamStore.ts:1600-1750`。
 
@@ -43,7 +43,7 @@ VCPMobile 是一个 Android 优先、同时支持 iOS 的 Tauri 聊天客户端�
 
 ## 关键能力与已确认边界
 
-系统支持单 Agent 与群聊、消息编辑后截断重发、单消息删除、重新生成、附件发送、逐消息停止和群聊回合停止。它没有在当前聊天数据模型中呈现消息树或兄弟版本指针；重新生成会截断目标助手消息后的历史，再基于最后一条用户消息启动新的生成，见 `src/core/stores/chatHistoryStore.ts:685-760`。
+每个话题保存线性历史。编辑或重新生成会在原话题截断后续消息。若要保留原对话，可以从消息菜单创建分支，把截至所选消息的前缀复制到独立话题，详见[会话与消息管理](../会话与消息管理/VCPMobile-会话与消息管理调查笔记.md)。
 
 当前聊天表面持有本地状态：用户消息、助手终态和渲染缓存都在本地存储，主聊天是唯一带持久化的会话路径。
 

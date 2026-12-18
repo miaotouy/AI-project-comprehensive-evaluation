@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-12-15
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`3f98d0af9223bd9e72b5a92eef3afbf8f658dabb`（分支：`main`）
+> 代码快照：`08d0477189fc871caff0394dfdadc8abbc2c0f67`（分支：`main`）
 >
-> 调查方式：静态核对插件清单、请求内工具目录、参数预算、审批与 LightMemo 分派
+> 调查方式：静态复核插件清单、JEV 规划、查询与搜索执行，结合客户端表单和协议实现核对参数
 >
-> 调查范围：上述入口按本页快照，工具循环与回注依据 9ccb58e2，逐插件执行细节和文本协议历史说明依据 018cd7fa
+> 调查范围：插件清单、指令查询、独立工具入口和搜索分派按页首快照。目录与审批依据 `3f98d0af`，循环及回注依据 `9ccb58e2`。其余历史细节依据 `018cd7fa`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -110,7 +110,7 @@ LightMemo 以常驻插件提供日记查询、检索对照与调查。模型可�
 
 ### 2.1 占位符体系
 
-插件管理器的描述构建逻辑（`Plugin.js:1027-1062`）遍历所有已加载插件，把每个插件的调用说明拼接为文本并存入 Map，键为 `VCP<PluginName>`（如 `VCPFileOperator`）。这些说明通过 `{{VCP<PluginName>}}` 占位符注入 system prompt，替换逻辑见 `modules/messageProcessor.js:783-806`。因此**模型看到的工具描述就是插件作者在 manifest 中写的原始中文自然语言文本**，包括调用格式示例，没有结构化 JSON Schema 或 function-calling 格式的转换层。
+文本工具说明来自插件清单。管理器把调用描述按插件名建表，消息处理器再把占位符展开为提示词。托管原生调用使用单独声明的通用函数，见页首协议说明。历史文本路径见 `Plugin.js:1027-1062` 和 `modules/messageProcessor.js:783-806`。
 
 ### 2.2 `static` 插件的上下文注入与刷新周期
 
@@ -285,7 +285,24 @@ Python 插件在 manifest 中通过入口类型声明语言，执行方式与 No
 
 工具执行路径还可替换：`modules/pluginBridgeRegistry.js` 提供两个按优先级排序的注册表，分别用于依赖解析与执行接管，默认注册表由 `createDefaultDependencyBridgeRegistry` 构造，RAG 时间线并行等场景可注册自己的桥。
 
-### 6.7 JEV 虚拟调用与第三方声明消费
+### 6.7 JEV 指令查询与搜索分派
+
+模型可以先查一个插件的调用说明。JEV 把“查询指令”后的单个反引号名称交给 ToolQuery，优先匹配已注册的正式名称，其次按规范化名称、工具别名查找。别名有多个候选时返回名称供选择。见 `modules/jevToolCallExp.js:300-305,474-488,534-563`。
+
+唯一命中时，查询插件从清单读取指令说明、参数和示例。缺少指令或插件关闭模型调用时返回对应提示，整个查询到此结束。它读取插件声明，另一个工具 ToolCallRecordQuery 则查询已经发生的调用。见 `Plugin/ToolQuery/index.js:13-34`。
+
+| 入口 | 选择条件与结果 | 主要实现 |
+| --- | --- | --- |
+| B 站搜索与获取 | 已选择 B 站工具时，首个主参数若匹配视频号、资源链接或课堂编号就取内容，普通关键词进入搜索。其余搜索工具保留 | `modules/jevToolCallExp.js:600-613,702-715` |
+| 人类工具箱 | 桌面表单把获取命令映射为 `action=fetch_video`，服务端另有关键词搜索和 UP 主投稿列表分支 | `Plugin/BilibiliFetch/BilibiliFetch.py:4013-4095` |
+| TavilySearch 独立入口 | 非空环境值优先，依次从插件配置、根配置补齐。代理网络异常可转直连，配额或限流等响应可切换备用 Key，瞬时错误另有退避预算 | `Plugin/TavilySearch/TavilySearch.js:164-188,451-521` |
+| VSearch 的 Tavily 模式 | 按本插件、TavilySearch、根配置、进程环境的顺序选取有效 Key，优先复用同一搜索实现 | `Plugin/VSearch/VSearch.js:511-588,863-873` |
+
+B 站视频获取可把字幕和取样画面放在同一结果中。课堂课程编号返回课时目录，具体课时会先检查购买或试看状态。可访问的课时优先读取官方字幕，并在相应条件下尝试语音识别，再按取样要求拼接图片。见 `Plugin/BilibiliFetch/BilibiliFetch.py:3138-3147,3837-3912,3953-4011`。
+
+桌面表单映射见 VCPChat 的 `VCPHumanToolBox/renderer_modules/config.js:482-496`。外部搜索、字幕可用性和代理切换效果尚未运行验证。
+
+### JEV 虚拟调用与第三方声明消费
 
 JEV 是工具执行器识别的虚拟工具名。模型仍输出普通 VCP 工具块，参数中的表达式交给规划器，按配置目录、工具选择和参数规则展开成一个或多个真实插件调用，再递归进入同一执行链。它没有独立插件进程；展开结果会沿用调用上下文和审批约束（`modules/vcpLoop/toolExecutor.js:198-231`；`modules/jevToolCallExp.js:278-343`）。
 
@@ -363,12 +380,12 @@ WebSocket 升级时校验 URL 路径里的 `VCP_Key` 是否等于服务器配置
 
 ## 9. HTTP 接口与鉴权
 
-`/v1/*` 的鉴权由全局中间件统一把关：除 `/admin_api`、`/AdminPanel`、图片/文件服务路径与 `/plugin-callback` 外，其余路径一律要求 Bearer token（`server.js:853-877`）。各路径的具体口径如下：
+主服务的聊天路由使用通用 Bearer 中间件，人类工具使用独立监听器和专用凭据。两者分别见 `server.js:876-897,1466-1493`。表中其余管理及文件接口沿用历史快照口径。
 
 | 路径 | 鉴权方式 | 说明 |
 |---|---|---|
-| `/v1/chat/completions`、`/v1/chatvcp/completions`、`/v1/models`、`/v1/schedule_task`、`/v1/interrupt` | `Authorization: Bearer <serverKey>`（`serverKey=process.env.Key`，`server.js:654,876`） | 走上述全局 Bearer 中间件 |
-| `/v1/human/tool` | `Authorization: Bearer <serverKey>` | 该路由定义在 Bearer 中间件**之后**（第 1249-1250 行 > 第 853 行），**已确认需要 Bearer 鉴权** |
+| 聊天、模型列表、调度和中断等主服务路由 | 主服务 Bearer 凭据 | 由主服务中间件检查 |
+| `/v1/human/tool` | 人类工具专用 Bearer 凭据 | 独立监听器按协议选择工具策略，通过后交给插件管理器。见 `modules/localHumanTool.js:33-71` |
 | `/admin_api/*`、`/AdminPanel/*` | HTTP Basic Auth（`basic-auth` 库）或 Cookie 里的 `admin_auth`（`server.js:658-747`），凭据来自 `AdminUsername`/`AdminPassword` 环境变量；未配置这两个变量时管理面板整体 503 禁用 | 有登录失败次数限制与临时 IP 封禁（`tempBlocks`），少数只读监控端点（`/admin_api/system-monitor` 等）豁免封禁计数但仍需通过 Basic Auth |
 | `/pw=<key>/images/*`、`/pw=<key>/files/*` | URL 路径内嵌的 key（由 `ImageServer` 插件生成/校验，未在本次调查中逐行复核该 key 比对逻辑的强度） | 豁免全局 Bearer 中间件（`server.js:859-868`） |
 | `/plugin-callback/:pluginName/:taskId` | **无鉴权**（`server.js:870-872` 显式豁免 Bearer 检查） | 见第 10 节"回调伪造"分析 |
@@ -396,7 +413,7 @@ WebSocket 升级时校验 URL 路径里的 `VCP_Key` 是否等于服务器配置
 
 ## 11. 插件清单
 
-服务端 `Plugin/` 直接子目录中，81 份 `plugin-manifest.json` 记为启用，另有 21 份改名停用的声明。表中启用指可被发现，具体进程加载和工具可见范围仍取决于依赖、配置及请求来源。
+服务端 `Plugin/` 直接子目录中，82 份 `plugin-manifest.json` 记为启用，另有 21 份改名停用的声明。表中启用指可被发现，具体进程加载和工具可见范围仍取决于依赖、配置及请求来源。
 
 | 插件目录 | manifest name | pluginType | 协议 | 状态 | requiresAdmin |
 |---|---|---|---|---|---|
@@ -477,6 +494,7 @@ WebSocket 升级时校验 URL 路径里的 `VCP_Key` 是否等于服务器配置
 | ThoughtClusterManager | ThoughtClusterManager | synchronous | stdio | 启用 | 否 |
 | TimedTaskQuery | TimedTaskQuery | synchronous | stdio | 启用 | 否 |
 | ToolCallRecordQuery | ToolCallRecordQuery | synchronous | stdio | 启用 | 否 |
+| ToolQuery | ToolQuery | hybridservice | direct | 启用 | 否 |
 | UrlFetch | UrlFetch | hybridservice | direct | 启用 | 否 |
 | UserAuth | UserAuth | static | 未声明 | 启用 | 否 |
 | VCPBridgeServer | VCPBridgeServer | service | direct | 启用 | 否 |
@@ -503,7 +521,7 @@ WebSocket 升级时校验 URL 路径里的 `VCP_Key` 是否等于服务器配置
 | ZImageGen2 | ZImageGen2 | synchronous | stdio | 禁用 | 否 |
 | ZImageTurboGen | ZImageTurboGen | synchronous | stdio | 启用 | 否 |
 
-表中类型、通信协议和管理员声明均来自各目录内的 manifest。分布式节点另行注册，未计入这 102 个服务端目录。
+表中类型、通信协议和管理员声明均来自各目录内的 manifest。分布式节点另行注册，未计入这 103 个服务端目录。
 
 ## 12. 子 Agent 与任务委派
 

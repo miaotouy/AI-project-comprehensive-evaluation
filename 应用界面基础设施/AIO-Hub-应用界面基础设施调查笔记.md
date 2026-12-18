@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/miaotouy/aio-hub`
 >
-> 调查更新日期：2026-12-10
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`b2b73fc555337cfbc44fc6ff5c165da653f93de1`（分支：`dev`）
+> 代码快照：`76334e8a4251ab846343816cf509e3e244439266`（分支：`dev`）
 >
 > 调查方式：静态追踪当前源码的入口、条件、状态流转与结果处理；未启动应用、调用真实模型或运行测试
 >
@@ -42,6 +42,10 @@ Vue 与 Element Plus 提供公共界面，工具展示声明负责导航和视�
 
 组件分离窗口机制复用业务组件，保存位置与尺寸，窗口同步总线传递共享状态。聊天、画布和独立输入具有各自窗口用途；窗口重开从持久化偏好和后台快照重建状态。依据：`src/composables/useWindowSyncBus.ts`、`src/tools/web-canvas/composables/useCanvasWindowManager.ts`。
 
+首页用工具路径标识固定磁贴，增删、调整宽度与拖动排序写回应用设置。磁贴按容器宽度改变布局，排序时按路径找到原配置。见 `src/stores/tools.ts:259-298` 和 `src/views/Home/HomeTiles.vue:1-35,308-316`。
+
+模块可以将常用操作放入宿主标题栏。根组件提供目标引用，活动模块通过组合函数读取可用宽度，标题栏将槽内按钮排除在拖窗手势之外。见 `src/composables/useTitleBarSlot.ts:16-30` 与 `src/components/TitleBar.vue:417-456,683`。
+
 ## 3. 弹窗、菜单与按需面板
 
 Element Plus 与公共组件共同承载 Dialog、Drawer、Popover 和上下文菜单；业务声明可关闭方式和内容。焦点锁、嵌套 Portal、Esc 和读屏等库内部行为本次未逐项核实。
@@ -59,6 +63,8 @@ UI 瞬时提示与任务终态分开保存。观察连接失败应显示连接�
 设置按分组/页面/模块组织，路由查询参数选择页面，旧模块 ID 保留兼容映射。普通表单与填满剩余区域的 workspace 布局分别服务不同设置任务；窄窗口改变导航形式。依据：`src/config/settings.ts`、`src/views/Settings.vue`。
 
 主题、明暗、强调色、字体及外观偏好由设置状态和 CSS 变量消费；公共组件、编辑器和业务表面各自适配。初始化与同步入口见 `src/utils/themeColors.ts`、`src/composables/useThemeAppearance.ts`。
+
+浮层可以比页面背景更不透明。主题计算卡片和容器底色后，取当前透明通道值与浮层下限的较大值，单独生成浮层背景变量。下限未配置时取 0.85，弹窗和提示气泡共用这套颜色。见 `src/composables/useThemeAppearance.ts:452-461` 与 `src/styles/element-plus.css`。
 
 图片预览、附件、拖放与剪贴板通过公共组件/组合函数和平台端口使用。Electron 文件拖放需要区分宿主原生输入与浏览器事件，去重处理在公共入口完成；外链由宿主 opener 交默认浏览器。依据：`src/composables/useFileDrop.ts`、`src/platform/modules/opener.ts`。
 

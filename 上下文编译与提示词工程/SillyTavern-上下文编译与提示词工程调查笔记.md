@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
+> 代码快照：`210c84f12f8e44d4df1fda517a4f4135da458093`（分支：`release`）
 >
 > 调查方式：复用对话请求与上下文调查笔记已确认的源码阅读结果，覆盖 `Generate()` 主链、正则引擎、宏替换、World Info、扩展提示词、生成拦截器与 OpenAI 消息组装的已定位消费点
 >

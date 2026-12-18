@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
+> 代码快照：`636bf2f1b4023521b8ff8b34988aec25fcb80db3`（分支：`main`）
 >
 > 调查方式：汇总现有十类单项目笔记，对十六项候选逐一走读源码主链（入口 → 状态/对象 → 执行 → 用户结果 → 持久化），核对模块注册（`main.html`、`main.js`、IPC handlers、`VCPDistributedServer` 插件目录）与近期 Git 历史；补充音频引擎专项（`rust_audio_engine` 源码 + `audio_engine` 部署产物 + `Musicmodules` + `musicHandlers.js` + MusicController 工具链）与旁路模块补查（划词小助手、主题、论坛、骰子、笔记、翻译、语音、TTS 族、RAG Observer、任务台、VchatManager、日志）；再核对 Loom v2/WebCore 升级与新增 Scriptorium 文坊子系统；本次补查受管启动、恢复、更新和图形安装器链，并运行 Bootstrap 与安装器契约测试；未运行 Electron、Tauri 或真实更新，其他结论以静态分析为主
 >
-> 调查范围：待查清单中 VCPChat 的全部候选能力 + 音频引擎/音乐播放器专项 + 上轮排除与遗漏的旁路产品面补查；本次覆盖受管启动与安装器的完整主链、更新边界和测试证据；去重边界以现有类目笔记为准（群聊发言模式、Canvas、日记渲染、桌面挂件渲染等已有笔记覆盖的部分只补交点）
+> 调查范围：能力卡 5 的表单映射和执行代理依据页首快照，服务端接口依据 VCPToolBox `08d04771`。其余独特功能、插件导入与工作流编排细节依据 `ce988226`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -136,12 +136,13 @@ VCPChat 的独特功能候选密集：十六项候选中有十二项达到 `主�
 
 - **用户目标**：把原本只有 AI 能调用的 VCP 工具以表单化 GUI 开放给人类，使用者不必手写 `<<<[TOOL_REQUEST]>>>`；普通客户端没有把 Agent 工具面投影成人类操作面板的能力。
 - **入口与触发者**：主窗口「工具箱」按钮经独立应用启动器打开 VCPHumanToolBox，VCPDesktop 的 vchat-app-toolbox 图标同样可以进入；应用自身注册执行代理通道，主进程侧的启动与路径校验同在一处（`modules/ipc/desktopHandlers.js:114-125/1649`、`VCPHumanToolBox/main.js:276-333`）。
-- **事实对象**：工具定义库在 `VCPHumanToolBox/renderer_modules/config.js`，含 46 个出厂工具与 7 种参数 widget 类型；用户导入的工具存于设置项 vcpht_userTools，Config Overlay 的优先级高于出厂定义。
-- **完整主链（执行链）**：工具网格 → 按参数 schema 生成表单 → 用户填参执行 → 主进程经执行代理通道拼装工具请求，以 Bearer Token 提交 /v1/human/tool → 渲染文本与多模态结果。
+- **表单来源**。工具箱从内置定义和用户导入的配置组装表单，同名用户定义优先。见 `VCPHumanToolBox/renderer.js:10-11,101`。
+- **执行与显示**。用户提交表单后，工具箱按定义转换命令字段。以 B 站表单为例，“获取”在界面记录里保留原标签，发送时则转换为 `action=fetch_video`，可随请求带上分镜取样点和字幕时间范围。见 `VCPHumanToolBox/renderer_modules/config.js:482-496` 和 `VCPHumanToolBox/renderer.js:1080-1134`。
+- **跨仓交接**。主进程用专用工具凭据发送工具名和参数，拿到 JSON 结果或错误后交回表单。服务端按当前协议的工具范围判断能否分派。见[人类工具箱控制链](../外部执行体与应用协作/VCPChat-外部执行体与应用协作调查笔记.md#人类工具箱控制链)与[服务端分派](../Agent工具/VCPToolBox-Agent工具调查笔记.md#67-jev-指令查询与搜索分派)。
 - **完整主链（插件导入链）**：管理 Tab 连接后端 Admin API 取插件清单，解析 manifest 参数（四种格式、三层 fallback），把调用命令适配成 config.js 的格式，再交给可视化表单或 JSON 编辑器修改并持久化（`VCPHumanToolBox/renderer_modules/tool-manager.js:79-413`）。
 - **持续性**：用户工具随 AppData/settings.json 持久化；Admin 连接配置存 localStorage。
 - **安全边界**：窗口开启 contextIsolation、关闭 nodeIntegration，preload 只放行 12 个 IPC 通道，路径经插件目录解析校验（同一份 IPC 文件）。
-- **外部依赖**：工具执行由 VCPDistributedServer 与后端负责；应用 README 说明它不承担权限管理。
+- **外部依赖**。表单和工作流插件节点共用主进程代理。外部请求依赖 VCPToolBox 独立工具服务，执行位置由服务端选择的插件决定。
 - **证据强度**：源码事实；表单实际交互与真实工具执行未经运行验证。
 
 ### 能力卡 6：工作流编辑器（节点编排与执行引擎）

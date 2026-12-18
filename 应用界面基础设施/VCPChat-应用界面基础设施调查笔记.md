@@ -2,19 +2,27 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
+> 代码快照：`636bf2f1b4023521b8ff8b34988aec25fcb80db3`（分支：`main`）
 >
-> 调查方式：基于当前代码快照进行静态源码核对；从应用装配和公共实现入手，抽样核对业务消费方；依赖内部行为和运行表现单独标注
+> 调查方式：静态追踪界面事件、进程间调用与结果处理，结合 Git 差异核对相关路径
 >
-> 调查范围：应用装配、弹窗与浮层、通知与错误反馈、主题、响应式、常见内容交互及项目特有的界面基础设施；聊天业务主链由相邻类目笔记承接
+> 调查范围：系统通知与浮动设置窗口按页首快照核对。其余内容以各节标注为准，未单列版本的历史细节依据 `ce9882266782ffdd7b958bbf79d8db70480047c0`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## 单聊桌面通知与全局设置
+
+桌面通知默认关闭。打开后，主聊天在单聊完成或失败时把摘要交给主进程。渲染器排除群聊、侧聊子话题和用户取消，跳过空的成功摘要，并按消息 ID 去重。见 `modules/renderer/mainChatSurfaceAdapter.js:140-177` 和 `modules/renderer/desktopTaskNotificationNotifier.js:60-68,113-164`。
+
+主进程复查全局开关。若消息属于当前话题且主窗口位于前台，就跳过系统通知。其他符合条件的结果由 Electron 发出，点击后恢复并聚焦主窗口。系统权限与不同桌面环境中的实际送达尚待验证。见 `modules/utils/appSettingsManager.js:408` 和 `modules/services/desktopTaskNotification.js:105-190`。
+
+全局设置可作为非模态浮窗展示。设置桥按容器标记挂载浮窗控制器，使用独立的位置存储键，并把面板的模态语义设为 false。界面释放时一并解除控制器。见 `modules/ui-system/settings-bridge.js:362-381,653`。
+
 ## 结论摘要
 
-VCPChat 不依赖第三方 UI 组件库。通用弹窗通过 HTML template 懒加载，确认框提供 Promise 接口，头像裁剪另有 Canvas 实现；通知分为短时 Toast 和持久侧栏列表，没有系统 Notification 通道。
+主窗口通过公共组件和窗口控制器组织弹窗、确认框与通知。应用内事件使用短时提示和通知侧栏，后台单聊结果还可进入系统通知。
 
 预置主题切换仍会覆写整份 `themes.css` 并重新加载窗口；其上又增加了外观 profile/material 运行时与外观工作室，可在当前窗口预览并保存字体、材质、明暗与背景等结构化设置。主窗口主题预置仍没有文件导入导出，Desktop 壁纸系统继续独立。Compact 导航由设置显式控制，不随窗口宽度自动切换。
 
@@ -33,7 +41,7 @@ VCPChat 不依赖第三方 UI 组件库。通用弹窗通过 HTML template 懒�
 - **主题**：settings.json 中 currentThemeMode 的权威值在主进程。渲染层经 set-theme-mode IPC 提交模式，主进程写入设置并设置 nativeTheme.themeSource；读取当前主题时按系统暗色状态判断。渲染层启动时自行读取设置，再经同一 IPC 触发统一广播回环，样式由回环后的广播统一施加（见第 4 节首帧链路）。依据：`modules/ipc/themeHandlers.js:23-48`。
 - **侧栏状态**：settings.json 中的 sidebarWidth、notificationsSidebarWidth 与 sidebarAvatarOnly 由渲染进程持有并持久化。宽度在拖拽结束时先写入内存设置再落盘，avatarOnly 开关同样走设置保存；主进程只负责文件读写，不消费这些字段。依据：`modules/uiManager.js:217-228`、`modules/event-listeners.js:1317-1351`。
 
-**Toast/通知。** 主进程只转发 VCP 日志事件（`renderer.js:545-559` 的 onVCPLogMessage），展示状态由渲染层通知单例持有（浮动 Toast 与侧栏双通道，关键分支见 `modules/notificationRenderer.js:133,322`），无持久化、无跨窗口同步；
+**应用内事件**由主进程转发给渲染层，通知组件负责组织浮动提示和侧栏列表。桌面任务通知另有独立的主进程服务。
 
 应用内部反馈走独立的 Toast 入口（`ui-helpers.js:485-536`），不进入 VCP 通知通道。
 
@@ -63,7 +71,7 @@ VCPChat 不依赖第三方 UI 组件库。通用弹窗通过 HTML template 懒�
 
 ## 3. 通知、加载态与错误反馈
 
-全部自定义，无系统 Notification API 调用，无 Toast 第三方库（`modules/notificationRenderer.js`）。展示分为浮动 Toast 和持久侧栏两条通道：
+应用内通知由 `modules/notificationRenderer.js` 维护，分为浮动 Toast 和持久侧栏两条通道。
 
 **浮动 Toast（`#floating-toast-notifications-container`）**：新条目以 prepend 插入，最新的叠在最上方，数量不设上限，到期后随计时器自行消失。各条行为如下：
 
@@ -251,7 +259,7 @@ dialog.showErrorBox 只用于具体功能失败（骰子服务 `modules/ipc/dice
 
   语音模式用语音识别（browser speech API 或外部识别器），3 秒无语音超时（`SPEECH_TIMEOUT_DURATION=3000`，:58）。关闭窗口时自动将本次对话历史保存为当前 Agent 的新 Topic（:131-163）并尝试调用话题自动总结。audioContext 在首次用户手势时初始化（:14-23），避免自动播放限制。
 
-**系统通知。** 未在主进程或渲染进程发现 new Notification(...) 或 Electron Notification 类调用——**应用不发送系统桌面通知**，所有 AI 消息通知通过右侧内置通知侧栏和浮动 Toast 呈现。
+**系统通知**的触发条件和点击行为见页首专题。
 
 ### 全局设置面板分区
 
@@ -322,15 +330,13 @@ dialog.showErrorBox 只用于具体功能失败（骰子服务 `modules/ipc/dice
 
 可选功能模块由 feature.json 清单控制：主进程 `modules/appFeatures.js` 读取 <AppData>/features.json 算出启用集合，停用功能的 preloadApi.js 不进入暴露列表，渲染侧的 `modules/renderer/appFeatures.js` 再按启用结果只 import 对应功能的 renderer 入口。当前清单中只有一个 feature 模块，即桌宠 `modules/deskpet/`。依据：`preloads/README.md`、`preloads/core/` 下的 define、registry 与 expose 三个文件、`docs/app-features.md`。
 
-
-
 依据：`modules/ui-system/surface-controller.js`、`task-handle.js`、`contribution-registry.js`、`next-shell/overlay-coordinator.js`、`apps/bootstrap-installer/src-tauri/src/lib.rs`、`process.rs`、`storage.rs`。
 
 ## 8. 设计取舍与已确认边界
 
 **主题切换整窗口重载。** 覆写 `themes.css` + `reload()`，代价是切换时窗口完整刷新（可能出现短暂空白），换取"完全干净的样式应用"。
 
-**无系统桌面通知。** 所有通知走应用内浮动 Toast 与侧栏，后台时不会主动提示生成完成。
+**前台抑制**要求主窗口位于前台且当前正在查看目标话题。
 
 **图片预览独立子窗口。** 带完整绘图/OCR 能力，代价是打开独立进程窗口开销大；与聊天主窗口通过 IPC 传 dataURL（token 机制避开 URL 长度限制）。
 

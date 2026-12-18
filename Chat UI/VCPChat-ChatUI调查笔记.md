@@ -2,19 +2,27 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
+> 代码快照：`636bf2f1b4023521b8ff8b34988aec25fcb80db3`（分支：`main`）
 >
-> 调查方式：静态追踪聊天入口、话题队列和相关界面或请求处理；正文按 11 月基线与 12 月专项分别标明证据
+> 调查方式：静态追踪界面事件、进程间调用与结果处理，结合 Git 差异核对相关路径
 >
-> 调查范围：工作台结构、Topic 导航与现场恢复、Composer 与快捷输入、发送前配置、发送/停止反馈、消息操作、键盘与无障碍、桌面集成交点；会话数据语义与请求执行分别进入会话与消息管理、对话请求与上下文类目
+> 调查范围：单聊撤回、用量详情和轮次联动按页首快照核对。其余内容以各节标注为准，未单列版本的历史细节依据 `ce9882266782ffdd7b958bbf79d8db70480047c0`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## 单聊停止后，哪些内容会回到输入框
+
+停止先结束本地显示。默认在发送后 3 秒内按下停止，且收尾后仍停留在原话题时，界面移除本轮提问与答复，把提问恢复到输入框。超过时限则只停止生成，等待队列里尚未提交的用户消息仍可单独退回。设置项 `stopRetractSeconds` 允许调整时限，运行时按发送时间计算。见 `renderer.js:449-452` 和 `modules/renderer/mainChatSendOwner.js:236-289`。
+
+输入区的上下文详情按消息、系统内容、工具结果和图片等来源显示占用。总量可来自上游实报或压缩后的估值，各项来源为估算。两种数字的关系见[请求与上下文](../对话请求与上下文/VCPChat-对话请求与上下文调查笔记.md)，弹层装配见 `modules/renderer/composerContextPressure.js:519-537`。
+
+从轮次导航跳到一条用户消息时，导航器还收集该轮助手消息的 ID。同会话的轨迹侧栏优先用助手 ID 匹配请求，随后尝试用户 ID。侧栏隐藏、已固定会话或打开搜索时跳过联动。见 `modules/ui-system/conversation-turn-navigator.js:633-682` 和 `modules/ui-system/side-pane/modelTrajectorySideProvider.js:1624-1654`。多轮跳转和焦点表现尚待桌面验证。
+
 ## 2026-12-11：话题草稿与待处理消息
 
-本节依据 `5ad67a41b30b2ce136d86c3a21e194d359db5300`（`main`）。下文的工作台布局、群聊设置与其他操作以文首 2026 年 11 月快照为准。
+本节依据 `5ad67a41b30b2ce136d86c3a21e194d359db5300`（分支为 main）。
 
 **主输入框按话题保留草稿文本与可序列化的附件描述。** 草稿以归属类型、归属 ID 和话题 ID 为键；选中话题切换时，先采集离开的输入，再把目标草稿投影到输入框。输入及附件变化同步到主进程内存，正常退出时写入 `AppData/composer-drafts.json`，启动恢复时检查附件引用；本地已发生的编辑优先于稍后返回的恢复数据。这个路径的落盘点在退出流程。见 `modules/renderer/mainChatDraftOwner.js:55-65,95-206,273-323`、`modules/services/composerDraftStore.js:134-230`、`main.js:798-819`。
 
@@ -136,8 +144,8 @@ VCPChat 是 VCPToolBox 的 Electron 桌面前端，主窗口由左侧 sidebar、
 
 - **按钮三态**：发送按钮的状态由 `modules/renderer/mainChatSendOwner.js:59-84` 投影。上下文压缩进行中时按钮进入压缩态，显示 spinner、无障碍名称改为"中止上下文压缩"；压缩结束后按最后一条可中断助手消息是否活跃，切成中止回复或发送态，并同步 `title`、`aria-label` 与忙碌状态。
 - **活跃回复判定**：`getInterruptibleMessage()`（`:28-57`）先在当前内存历史里从后往前找最后一条助手消息，若其思考中或 DOM 节点带 `streaming` 类即返回；历史里找不到时，再查流式投影的当前消息 id 与上下文，构造临时消息返回——这层兜底覆盖"消息尚未写进历史但流式投影已在处理"的时间窗口。
-- **中断**：按钮按下后若有活跃消息就交给中断处理，群聊消息走 `chatAPI.interruptGroupRequest`，单聊走 `interruptHandler.interrupt`，两条路径失败都会 toast 报错（`modules/renderer/mainChatSendOwner.js:88-142`）。因此**单聊与群聊共用发送按钮外观，但中断实现不同，UI 上看不出本地 abort 是否真正生效**——执行层的不对称见对话请求与上下文笔记 7.1。
-- **流式反馈**：`.message-item.streaming` 的流光边框等属于消息渲染器笔记；中断后的"中止已发送"toast 与"流式响应中断"提示见对话请求与上下文笔记 7.1。
+- 主窗口单聊的停止与撤回按页首专题执行，群聊停止交给群聊控制器。实际网络中止与消息终态分开处理。
+- 流式气泡的内容更新和终态投影见[消息渲染器](../消息渲染器/VCPChat-消息渲染器调查笔记.md)。
 
 ## 6. 消息操作、分支与版本导航
 
@@ -232,7 +240,7 @@ Topic 右键可重命名、删除、标记已读；这些操作的数据变更�
 - `modules/renderer/mainChatSettingsPresentationOwner.js`（头像模式与布局应用 `:84-110`）
 - `modules/renderer/mainChatThemeOwner.js`（四种呈现模式 `:1-27`）
 - `modules/renderer/messenger-presentation.js`（对话模式状态标记）
-- `modules/renderer/mainChatSendOwner.js`（按钮三态 `:59-86`、中断 `:88-121`）
+- `modules/renderer/mainChatSendOwner.js:236-296` 处理主窗口单聊停止与撤回。
 - `modules/uiManager.js`（侧栏拖拽宽度 `:56-171`、compact 抽屉 `:404-523`）
 - `modules/topicListManager.js`（渐进渲染 `:28-30`/`:478-560`、搜索 `:192-201`/`:660-816`、拖放排序 `:1029-1095`）
 - `modules/chatManager.js`（现场恢复 `:859`/`:1026`、附件组装 `:1662-1668`、未读清除 `:1749`）

@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/miaotouy/aio-hub`
 >
-> 调查更新日期：2026-12-10
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`b2b73fc555337cfbc44fc6ff5c165da653f93de1`（分支：`dev`）
+> 代码快照：`76334e8a4251ab846343816cf509e3e244439266`（分支：`dev`）
 >
 > 调查方式：静态追踪当前源码的入口、条件、状态流转与结果处理；未启动应用、调用真实模型或运行测试
 >
@@ -28,7 +28,7 @@
 → 来源映射与实发快照
 ```
 
-实际处理器启停及顺序来自管道设置，内建 12 个处理器和扩展共同参与。依据：`src/backend/chat/pipeline/processor-list.ts`、`src/backend/chat/pipeline-runtime.ts:selectedProcessors`。
+基础管道提供 11 个处理器，VCP 模块再提供上下文处理器与预设来源。后台合并模块和插件后，统一应用启停与顺序设置。见 `src/backend/chat/module-contributions.ts:createChatModuleContributions` 和 `src/backend/chat/pipeline-runtime.ts:217-226`。
 
 ## 1. 规则对象、权威源与作用域
 
@@ -52,11 +52,17 @@
 
 预设可锚定历史占位、用户档案和最近用户/助手/消息，也支持深度与周期位置。注入会保护工具交换区间，避免把指令插在调用与结果之间；目标不存在时跳过并保留诊断。依据：`packages/agent-preset-core/src/injection-anchors.ts`、`src/backend/chat/pipeline/processors/injection-assembler.ts`。
 
+整条预设可以按模型或渠道匹配结果切换系统与用户身份。来源必须允许这两种角色，切换后还会按目标角色重建模板。若模块缺失或模板校验失败，本次装配停用该条并留下诊断。见 `src/backend/chat/pipeline/processors/injection-assembler.ts:398-432`。
+
+本轮系统指令在装配时保留独立边界，执行器只给实际为系统身份的消息传递 `turnScopedSystem`。以 Responses 默认路径为例，适配器识别 GPT-6.2 及同系列更高小版本，将带标记的系统指令依次合入顶层 instructions，普通系统消息保留在输入序列。显式要求全部留在输入时则跳过提取。见 `src/backend/chat/execution/single-node-executor.ts:523-524` 和 `packages/llm-core/src/providers/openai-responses.ts:88-125`。
+
 工具条件直接消费本轮投递计划：可用 AIO 工具、含文本工具、仅文本、仅原生分别形成选择条件。原生/混合模式抑制文本工具定义，禁用/上游自管模式抑制相关工具宏，从而使预设内容与实际目录一致。依据：`src/shared/chat/tool-delivery.ts:matchesPresetToolCondition/suppressedToolMacros`。
 
 ## 3. 宏、外部注入与缓存
 
 宏引擎在后台作用域读取角色、用户档案、日期时间、工具目录、私有资产和外部占位结果。日期显示可按角色虚拟时间与冻结窗口处理；这仅改变宏输出的时间值，历史时间戳与系统时钟仍由各自数据源负责。依据：`src/backend/chat/macros.ts`、`src/backend/chat/macro-engine/macros/datetime.ts`。
+
+路径宏分别解析会话目录和共享目录。`sessionWorkspace` 在缺少会话标识时展开为空串，`globalWorkspace` 使用共享位置。宏提供路径文本，文件读取权限由执行端检查。见 `src/backend/chat/macro-engine/macros/system.ts:57-79`。
 
 上下文缓存优化把稳定指令、工具说明和动态资料分开安放，减少固定前缀被当回合内容打断。世界书、Recall 和资源内容按资料身份消费；指令和授权仍由预设、系统及执行层承担。依据：`src/backend/chat/context-utils/runtime-context.ts`、`pipeline/processors/recall-processor.ts`。
 
@@ -72,7 +78,7 @@
 
 上下文预览在后台重跑相同编译系统，可加入待发送输入，并返回媒体投影、来源及预算明细。预览读取当时配置和外部资源，历史实发则以记录器捕获的请求材料为依据。原生工具声明与文本工具说明分别展示，工具方法成本可按工具汇总。依据：`src/backend/chat/context-runtime.ts`、`src/backend/chat/context-utils/tool-preview-counts.ts`。
 
-实发记录关联请求、尝试、来源消息、处理器变化和最终 Provider 输入，用量保留本地估计与服务端报告。记录有大小及数量预算，超限逐级缩减；捕获与持久化由后台管理，配置及限制见 `src/backend/chat/execution/request-snapshot-recorder.ts`、`src/shared/chat/request-snapshot-limits.ts`。
+实发记录关联请求、尝试、来源消息、处理器变化和最终 Provider 输入，用量保留本地估计与服务端报告。记录有大小及数量预算，超限逐级缩减；捕获与持久化由后台管理，记录与限制见 `src/backend/chat/execution/request-snapshot-recorder.ts`、`src/shared/chat/request-snapshot-limits.ts`。
 
 ## 设计取舍与未验证事项
 

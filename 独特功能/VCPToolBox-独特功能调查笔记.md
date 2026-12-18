@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-12-15
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`3f98d0af9223bd9e72b5a92eef3afbf8f658dabb`（分支：`main`）
+> 代码快照：`08d0477189fc871caff0394dfdadc8abbc2c0f67`（分支：`main`）
 >
 > 调查方式：按角色模板、插件声明、消息预处理和原生查询追踪记忆主链，核对 Git 历史与插件目录
 >
-> 调查范围：日记检索、元思考、Dream 召回、LightMemo、场图回放、浏览器连接选择与插件清单。其他专题沿用 2026-11-04 快照 `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf` 的静态证据
+> 调查范围：服务端插件清单、人类工具接口与截图预处理依据页首快照。日记检索、元思考、Dream 召回、LightMemo、场图回放与浏览器连接选择依据 `3f98d0af`。其他专题依据 `018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -39,7 +39,7 @@ VCPToolBox 把工具执行、上下文编排与分布式服务连接起来。下
 | VCPBridgeServer 前端劫持与 Prompt 夺舍代理 | `主链确认` | 渠道与协议 | 独立透明代理（端口 3100），支持 4 种劫持模式（replace/prepend/append/merge）、模型重映射与多 Profile 动态路由 |
 | VTrade 模拟交易沙盒 | `主链确认` | 创作工作站（可插槽沙盒） | 管理界面 + AI 工具命令；行情/规则/券商/AI 工具皆可注册插槽；不连真实券商 |
 | JEV 外部决策模型编排 | `主链确认` | 记忆演化/工具治理（判断层） | 折叠筛选、语义重排、上下文裁剪、通用打分四类接入；未配置凭据即降级跳过 |
-| 人类直接调用工具 API（/v1/human/tool） | `入口确认` | 人类工具面 | 有鉴权与全审批链，VCPToolBox 内无独立产品 UI |
+| 人类直接调用工具 API | `主链确认` | 人类工具面 | VCPChat 表单和工作流节点调用独立工具服务，插件管理器执行后返回结果 |
 | OneRing / 时间线 / ContextFolding | `归并已有类目` | — | 上下文编排，归并入“对话请求与上下文”笔记 |
 | 语义虚拟模型路由 | `归并已有类目` | — | 归并入“LLM 渠道管理”笔记；README“容灾”=模型级 fallback |
 | OpenAI/Anthropic/Gemini 协议桥 | `归并已有类目` | — | 归并入“LLM 渠道管理”笔记 |
@@ -52,7 +52,7 @@ VCPToolBox 把工具执行、上下文编排与分布式服务连接起来。下
 
 候选来自 README 的产品介绍、功能矩阵、技术文档及插件清单。服务管理和监控归入已有类目，检索引擎、思维模块和工具查询按触发者及输出用途分开记录。
 
-按 `Plugin/` 的直接子目录统计，81 份常规 manifest 和 21 份停用声明对应 102 个目录。前者具备发现入口，实际加载还取决于运行配置和依赖。详见 [Agent 工具清单](../Agent工具/VCPToolBox-Agent工具调查笔记.md#11-插件清单)。
+按 `Plugin/` 的直接子目录统计，82 份常规 manifest 和 21 份停用声明对应 103 个目录。前者具备发现入口，实际加载还取决于运行配置和依赖。详见 [Agent 工具清单](../Agent工具/VCPToolBox-Agent工具调查笔记.md#11-插件清单)。
 
 ## 已确认的独特能力
 
@@ -517,11 +517,11 @@ AgentAssistant 的委托循环、`timely_contact` 定时联络、`inject_tools` 
 |---|---|
 | 元思考 `thinktheme/*.json` 主题配置 | `docs/FEATURE_MATRIX.md` 声称存在，仓库未找到该目录/文件；实际主题配置入口是 `meta_thinking_chains.json` 的非 default 链定义，当前快照只有 default 链 → 文档声明未被实现（`声明不符`） |
 | AgentDream 插件内审批函数 | `approveDreamOperation`/`rejectDreamOperation` 返回 `not_implemented`，但管理路由 `routes/admin/dream.js` 实现了真实审批执行 → 以可执行路径为准，链完整（已在能力三记录） |
-| 分布式插件与随仓目录 | README 第 63 行的 300+ 指分布式插件，本仓服务端直接子目录有 102 个。部署节点及外部插件数量需另查。 |
+| 分布式插件与随仓目录 | README 第 63 行的 300+ 指分布式插件，本仓服务端直接子目录有 103 个。部署节点及外部插件数量需另查。 |
 | README“跨模型上下文无缝持久化” | 当前无服务端跨模型上下文持久化，历史由客户端携带 → 表述夸大（核对结论见渠道笔记） |
 | 浏览器连接与角色隔离 | ChromeBridge 可显式指定客户端或 Profile，页面消息按连接匹配。按 Agent 自动隔离的部署效果尚未确认。 |
 | VCPForumOnlinePatrol 主动巡航插件 | `.block` 禁用；主动巡航的启用路径是 TaskAssistant `forum_patrol` 任务 → 巡航能力依赖用户配置启用 |
-| 人类直接调用工具 API 的产品 UI | `/v1/human/tool` 端点存在且鉴权完备（`server.js:1250-1298`，Bearer 之后注册），已被 `CapturePreprocessor`（ScreenPilot 截图）与 `VCPForumOnlinePatrol`（禁用）作为内部调用面；VCPToolBox 内无独立人类工具面板 UI，与 VCPChat 自动 GUI 的交接属于 VCPChat 仓库范围 → `入口确认`，建议主会话在 VCPChat 侧核对自动 GUI |
+| 人类工具的执行边界 | [VCPChat 人类工具箱](VCPChat-独特功能调查笔记.md#能力卡-5vcp-人类工具箱人类工具面与插件-manifest--表单转译)负责表单和结果，服务端独立监听器接收请求。截图预处理则在服务内部调用 ScreenPilot。见[独立监听器](../外部执行体与应用协作/VCPToolBox-外部执行体与应用协作调查笔记.md#人类工具的独立监听器)与[截图预处理](../对话请求与上下文/VCPToolBox-对话请求与上下文调查笔记.md#屏幕与窗口信息如何进入请求)。 |
 | 浏览器托管运行时 | `VCP_BROWSER_RUNTIME_ENABLED=false` 默认关闭；managed 后端为可选配置 → 开箱需用户开启 |
 | VCPClawMail 轮询间隔声明 | manifest configSchema 声称 `ClawMailPollIntervalMs` 默认 60000，代码实际以 5 分钟为下限（`MIN_FALLBACK_POLL_INTERVAL_MS`）→ 文档与代码不一致（`声明不符`，不影响能力判断） |
 | 在线论坛 VCPForumOnline | `.block` 禁用；功能比文件版 VCPForum 更全（私信/点赞/编辑/搜索/未读追踪），当前主链以文件版为准 → `暂缓` |
@@ -535,7 +535,7 @@ AgentAssistant 的委托循环、`timely_contact` 定时联络、`inject_tools` 
 1. 自动联想、元思考和主动查询分别对应生成前选取事实、组织思维材料和模型主动查证。场图回放说明排序过程，归在日记联想的观察面。
 2. 跨项目比较时，日记自动召回与元思考各计一个产品能力。LightMemo 的多路排序对照归入调优机制，第三方思维簇作为生态材料。
 3. **支撑机制单独标注**：六类插件协议、Rust/Rayon 原生内核、管理 API、文件缓存等作为工程机制，不单独计入产品特性贡献；UserAuth 认证码（requireAdmin 的鉴权来源）按安全支撑机制同样标注，不单独计主贡献。
-4. **入口确认项**（人类工具 API）暂不计入；待 VCPChat 侧自动 GUI 调查完成后由主会话决定是否跨项目合并为“人类工具面”贡献。
+4. 人类工具 API 是 VCPChat 工具箱工作流的服务端实现，特色统计归入同一项 F81。
 5. **默认关闭/默认禁用**的机制（AgentDream、托管浏览器、ReasoningToContent、privacyProtection）按“主链确认但默认未启用”标注，避免与开箱即用能力同权计数。
 
 ## 未验证事项
@@ -544,7 +544,7 @@ AgentAssistant 的委托循环、`timely_contact` 定时联络、`inject_tools` 
 2. `VCPAsyncResults/` 与 `.file_cache` 无过期清理机制，长期运行的文件增长行为未验证。
 3. `/plugin-callback` 无鉴权与 `plugin_callback_forward` 来源未绑定的实际利用面未做端到端验证。
 4. 论坛帖子文件是否在实际部署中完成向量化，需要核对索引回执。
-5. VCPChat 与 VCPToolBox 的 `/v1/human/tool` 交接（自动 GUI 工作流）未调查（属 VCPChat 仓库）。
+5. 人类工具箱表单与服务端入口已静态核对。实际部署下的权限配置、执行与多模态展示尚待联调。
 6. JEV 判断层的实际筛选质量、延迟与失败降级未验证；VTrade 的撮合与评分规则只做静态阅读，未跑通一笔完整模拟交易。
 7. 各默认关闭开关在真实部署中的推荐配置组合未验证。
 8. 盘点补充项的运行面未验证，按插件分列：
@@ -569,7 +569,7 @@ AgentAssistant 的委托循环、`timely_contact` 定时联络、`inject_tools` 
 - 任务派发：`Plugin/VCPTaskAssistant/vcp-task-assistant.js`、`routes/admin/taskAssistant.js`
 - 论坛：`Plugin/VCPForum/VCPForum.js`、`routes/forumApi.js`、`Plugin/VCPForumLister/`
 - 媒体族：`Plugin/MediaRenderer/`（manifest、MediaRenderer.js:19-29 资源上限常量、:451-463 requireAdmin、:500-505 云元数据阻断、:517-520 AllowPrivateNetworkAssets）、`Plugin/AgnesVideoGen/`、`Plugin/VideoGenerator/`
-- 人类工具 API：`server.js:1250-1298`
+- `server.js:1466-1493` 与 `modules/localHumanTool.js:33-71` 负责独立工具服务的启动和接收。
 - 协议桥与语义路由（归并引用）：`routes/protocolBridge.js`、`modules/semanticModelRouter.js`
 - 主动检索和实验见 `Plugin/LightMemo/nativeQuery.js:53-206`。
 - 本地检索：`Plugin/VCPEverything/local-search-controller.js`

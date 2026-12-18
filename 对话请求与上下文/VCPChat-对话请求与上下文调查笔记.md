@@ -2,19 +2,29 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
+> 代码快照：`636bf2f1b4023521b8ff8b34988aec25fcb80db3`（分支：`main`）
 >
-> 调查方式：静态追踪聊天入口、话题队列和相关界面或请求处理；正文按 11 月基线与 12 月专项分别标明证据
+> 调查方式：静态追踪界面事件、进程间调用与结果处理，结合 Git 差异核对相关路径
 >
-> 调查范围：一次生成任务的提交与中断入口、群聊调度与发言顺序、流式消费与超时、终态事件与回写、话题自动总结请求；会话数据语义与界面工作流分别进入会话与消息管理、Chat UI 类目
+> 调查范围：主窗口单聊停止、排队取消和上下文用量按页首快照核对。其余内容以各节标注为准，未单列版本的历史细节依据 `ce9882266782ffdd7b958bbf79d8db70480047c0`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
+## 主窗口单聊的停止与用量反馈
+
+停止的本地效果先于远端确认。发送控制器取消接纳转交，启动本地流收尾，同时让主进程按窗口和消息 ID 关闭读取，再向网关发送中断。首个增量到达前若还没有可收尾的流，控制器会释放接纳并清除仍处于活动状态的思考占位。见 `modules/renderer/mainChatSendOwner.js:236-289`。
+
+停止也会取消同话题尚未入场的消息。队列把未提交的用户消息返回给原话题输入框，当前提问则另按发送时间决定是否撤回。切换话题会阻止草稿写到新话题。队列条件见 `modules/services/topicMessageAdmission.js:398-422`，撤回时限见[聊天界面](../Chat%20UI/VCPChat-ChatUI调查笔记.md)。
+
+单聊按 Agent 和话题保存最近的用量报告。有效的上游输入量加可用的输出量形成总数，工具与图片等来源明细由服务端随用量帧附带。若本帧只有压缩通知，客户端使用压缩后的估值并标注来源。窗口式请求会跳过全话题用量锚点。见 `modules/renderer/contextPressureReport.js:35-75` 和 `modules/renderer/composerContextPressure.js:250-282,895-914`。
+
+客户端把报告保存在内存和浏览器本地存储中。服务端生成明细及检查点的条件见 [VCPToolBox 请求处理](VCPToolBox-对话请求与上下文调查笔记.md)。断流、跨话题切换和远端实际停机时间尚待联调。
+
 ## 2026-12-11：队列启轮与原生工具流
 
-本节依据 `5ad67a41b30b2ce136d86c3a21e194d359db5300`（`main`），覆盖主聊天接纳和原生工具调用。后续章节保留 2026 年 11 月证据，尤其是压缩、发言模式、超时和其他生成入口的细节。
+本节依据 `5ad67a41b30b2ce136d86c3a21e194d359db5300`（分支为 main）。
 
 **主聊天的生成时点由话题接纳控制。** 发送先提交给主进程，队列在目标话题可用时把用户内容提交至历史，然后推进生成。单聊处理器以队列提供的话题坐标重读角色配置与历史，剔除思考中占位，准备好模型参数及消息后向主进程确认，再开始请求；自动来信可附带临时回复邀请。群聊走主进程群聊分流。话题上的运行租约与可见 surface 分开，取消排队和停止活跃请求各有入口。见 `modules/chatManager.js:2300-2334`、`renderer.js:1766-1835`、`modules/chat/topicAdmissionSingleChat.js:7-55`。
 
@@ -26,7 +36,7 @@
 
 VCPChat 的单聊请求由渲染侧统一组装器编成消息后，经 `send-to-vcp` 直连 VCP 服务器（`fetch(vcpServerUrl)`）；群聊由主进程 `groupchat.js` 编排多 Agent 串行发言。
 
-- **单聊中止按钮具备本地兜底**：`interrupt-vcp-request` 向远端 `/v1/interrupt` 发起请求时带 5 秒超时；上游拒绝、超时或抛错后，`finally` 分支调用 `vcpStreamTasks.cancel(..., 'interrupt-local-fallback')` 关闭本次流的本地读取，停止操作因此不再依赖远端配合。上游正常受理时仍由上游发送终态（第 7 节）。`modules/ipc/chatHandlers.js:1561-1614`
+- 主窗口单聊先在本地停止读取，再异步通知网关。其他调用方沿用按远端受理结果决定本地取消的分支，详见第 7 节。
 - **主发送 fetch 仍无客户端超时**：`send-to-vcp` 只绑 sender 生命周期 signal，窗口存活且远端挂死时该请求会一直等待。`modules/ipc/chatHandlers.js:1369,1544-1560`
 - 群聊超时改为分阶段弹性：等待响应头 120 秒、块间空闲 62 秒；工具审批挂起期间看门狗只续期不熔断。`Groupmodules/groupchat.js:1247-1362`、`Groupmodules/streamWatchdog.js:1-40`
 - 流事件有七个名称和四种终态。契约只把 `completed` 标为 durable，实际写入判断却允许失败与取消的部分结果落库，仅 discarded 跳过；`durable` 只描述契约声明，持久化结果由写入判断单独决定。终态先完成投影、释放发送状态，再提交历史；保存失败时消息留下 `unsaved` 状态。依据：[事件声明](../../VCPChat/modules/chat/chatEventContract.js#L10-L18)、[实际持久化条件](../../VCPChat/modules/chat/streamCoordinator.js#L164-L189)、[终态消费](../../VCPChat/modules/renderer/mainChatStreamConsumer.js#L79-L125)。
@@ -43,7 +53,7 @@ mainChatSendOwner 发送/中止按钮
   -> 群聊：主进程逐 agent 串行 fetch（TTFT 120 秒、块间空闲 62 秒、审批挂起时续期）
   -> 终态：projectTerminal 先做乐观投影并撤销流所有权 -> persistTerminal 提交历史 -> afterPersist 处理话题摘要等副作用
   -> 落盘：services.historyPersistence.commit(projected)；群聊由 groupchat.js 直接写 groupHistory
-  -> 中断：群聊 controller.abort() + 远端 /v1/interrupt；单聊远端 5 秒超时，失败则本地取消流任务
+  -> 中断：群聊取消本地控制器并通知远端，主窗口单聊先关本地流再通知网关
 ```
 
 边界：会话与消息如何持久化、写盘并发语义属于会话与消息管理（[`../会话与消息管理/VCPChat-会话与消息管理调查笔记.md`](../会话与消息管理/VCPChat-会话与消息管理调查笔记.md)）；发送/停止按钮状态、toast 反馈等界面工作流属于 Chat UI（[`<../Chat UI/VCPChat-ChatUI调查笔记.md>`](<../Chat UI/VCPChat-ChatUI调查笔记.md>)）；流式 DOM 更新与内容渲染属于消息渲染器（[`../消息渲染器/VCPChat-消息渲染器调查笔记.md`](../消息渲染器/VCPChat-消息渲染器调查笔记.md)）。VCPChat 是 VCPToolBox 的官方桌面前端，其消息结构与 VCPToolBox 请求编排的对应关系见 [`../对话请求与上下文/VCPToolBox-对话请求与上下文调查笔记.md`](../对话请求与上下文/VCPToolBox-对话请求与上下文调查笔记.md)。
@@ -51,8 +61,8 @@ mainChatSendOwner 发送/中止按钮
 ## 1. 提交入口、任务对象与状态机
 
 - 单聊发送入口由 `chatManager` 转交 `singleChatRequestOrchestrator`，后者只承担三个动作：组装请求（转调统一组装器）、发送已组装请求、完整发送；消息编译主体在统一组装器里。定位：`modules/chat/singleChatRequestOrchestrator.js:7-40`、`modules/chat/chatContextPipeline.js:319-417`
-- 发送与中止按钮的状态和分支集中在 `mainChatSendOwner`：按钮在发送与中止两种模式间切换，中止时群聊调用 `chatAPI.interruptGroupRequest`，单聊调用 `interruptHandler.interrupt`。`modules/renderer/mainChatSendOwner.js:74-121`
-- 任务标识按会话类型区分：单聊用 `messageId` 引用任务，中断请求体只带该 ID；群聊以 `messageIdForAgentResponse` 为键，把控制器登记进 `activeRequestControllers` 映射（`modules/ipc/chatHandlers.js:1588-1590`、`Groupmodules/groupchat.js:42-92`）。
+- 发送控制器根据当前任务在发送、停止回复和停止压缩之间切换。主窗口单聊停止见页首专题，群聊交由群聊请求控制器处理。
+- 单聊按窗口和消息 ID 取消流任务，发给远端时将消息 ID 放入 `requestId`。群聊以各次助手答复为单位登记控制器，见 `Groupmodules/groupchat.js:42-92`。
 - 流事件名与终态由显式契约定义：过程事件为 started、chunk、final，终态为 completed、failed、cancelled、discarded，名称统一带 `chat.stream.` 前缀；四种终态中仅 completed 的 durable 为真。
 - 终态归并集中在 `normalizeChatTerminal`：end、done、stop 记为 completed，abort、cancel 记为 cancelled，discard、stale 记为 discarded，error、disconnect 记为 failed（`modules/chat/chatEventContract.js:10-34`）。
 
@@ -122,12 +132,12 @@ FlowLock 在压缩时暂停心跳并保留锁，只有持久化成功才按 Sess
 
 ### 7.1 中断请求的实际执行路径
 
-中止按钮的分支逻辑集中在 `mainChatSendOwner`：存在可中断消息时按钮切到 interrupt 分支，群聊调用 `interruptGroupRequest`，单聊调用 `interruptHandler.interrupt`，并切换为方形中止图标、设置 `aria-busy`。`modules/renderer/mainChatSendOwner.js:74-121`
+以下单聊路径按页首快照核对。中止按钮按当前任务分派，群聊控制器和单聊流任务分别管理请求。
 
 - **群聊**：`interruptGroupRequest` 从 `activeRequestControllers` 取 controller，调用 `controller.abort()` 中断本地 fetch 与 reader，再补发远端 `/v1/interrupt`；整组队列另按取消版本号取消后续发言者。`Groupmodules/groupchat.js:42-92,2478-2495,2564`
-- **单聊**：`interrupt-vcp-request` 向远端发起 `/v1/interrupt` 请求，该请求本身带 5 秒超时；上游未受理（拒绝、超时或抛错）时，收尾分支立即取消本地流任务。上游受理时保留“上游发终态、本地正常收尾”的路径。`modules/ipc/chatHandlers.js:1561-1614`、`modules/interruptHandler.js:18-42`
+- **主窗口单聊**发送 `closeLocal: true`。主进程先取消发起窗口的本地任务，再以 5 秒超时请求远端中断。调用方省略此标志时，远端受理后等待流终态，拒绝、超时或异常才触发本地取消。两条路径共用 `modules/ipc/chatHandlers.js:1986-2045`。
 
-  因此单聊按钮现在两条路都能停止界面流：上游配合时由上游关闭响应流，上游不配合时本地兜底取消。主发送 fetch 本身仍无客户端超时，这与中断路径是两件事。
+  这里的 5 秒仅约束中断通知。网关收到请求前，界面已经可以结束本地显示。
 
 ### 7.2 IPC 入口与超时边界
 
@@ -169,11 +179,11 @@ FlowLock 在压缩时暂停心跳并保留锁，只有持久化成功才按 Sess
 ## 11. 退出恢复、日志与已确认边界
 
 - sender 导航或销毁会由 SenderTaskRegistry 取消该窗口登记的流请求（主框架导航、渲染进程崩溃、销毁均会触发）；嵌入子框架加载不取消聊天。切换会话是否总会触发对应导航生命周期、应用强退时半截消息如何恢复仍未运行验证。`modules/services/senderTaskRegistry.js:20-32`
-- 已确认边界：单聊主发送 fetch 无客户端超时；中断请求有 5 秒超时并在未受理时本地兜底取消；群聊按钮本地 abort + 分阶段弹性超时（TTFT 120 秒、空闲 62 秒）；话题自动总结单聊无超时、群聊 20 秒超时。
+- 主窗口单聊停止的顺序见第 7 节。历史快照中群聊等待响应头 120 秒、块间空闲 62 秒，话题标题生成在群聊中设置 20 秒超时。
 
 ## 12. 未验证事项
 
-- 远端 `/v1/interrupt` 未及时响应时单聊 UI 行为（本地兜底取消后的收尾表现）需要运行验证。
+- 网关未及时响应中断、停止时尚无首帧以及同时切换话题的实际表现待运行验证。
 - 群聊多次调用之间并发覆盖写的风险未验证是否实际触发过（会话与消息管理笔记 6.1）。
 - 重新生成、Flowlock 续写和语音窗口在错误及会话切换边界下是否完全复用普通单聊语义未运行验证。
 - 切换会话是否必然触发 sender 导航清理、强制退出时半截流的落盘恢复未运行验证。
@@ -188,7 +198,7 @@ FlowLock 在压缩时暂停心跳并保留锁，只有持久化成功才按 Sess
 - `modules/renderer/mainChatSurfaceAdapter.js:17-56`：`projectTerminal`/`persistTerminal`/`afterPersist` 接线。
 - `modules/ipc/chatHandlers.js:74-153`：时间戳绑定、requestContext、内部元数据剥离、未设置参数省略。
 - `modules/ipc/chatHandlers.js:1056-1360`：`send-to-vcp` 的请求体组装、sender 生命周期 signal 与流读取。
-- `modules/ipc/chatHandlers.js:1561-1614`：单聊中断入口（5 秒超时 + 本地兜底取消）。
+- `modules/ipc/chatHandlers.js:385-386,1986-2045` 处理本地流取消和远端中断。
 - `modules/services/senderTaskRegistry.js:6-45`：窗口导航/销毁时的任务取消权威。
 - `modules/chat/chatContextPipeline.js:319-417`：单聊上下文组装入口。
 - `modules/chat/contextCompactionState.js:6-25`：压缩检查点判定与发送侧历史截取。

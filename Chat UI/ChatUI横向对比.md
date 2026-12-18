@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenClaw、OpenCode、Pi、RikkaHub、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Codex、OpenOcta
 >
-> 对比更新日期：2026-12-11
+> 对比更新日期：2026-12-18
 >
 > 依据：本类目 24 篇单项目调查笔记；各项目代码快照与验证范围以笔记元数据为准
 >
@@ -16,7 +16,7 @@
 
 - 同样的会话数据结构，用户看到的是**不同的工作流**：主界面/导航、输入与生成中交互、消息操作入口和分支导航方式各不相同。
 - **"消息渲染"至少有四层含义**：活动路径行壳保留、正文按阅读范围回收恢复（AIO Hub）、虚拟化 flat list（Chatbox/Cherry/Lobe/Jan）、测量驱动窗口化（DeepChat）、固定页窗（NextChat）、整段 DOM 增量/重绘（SillyTavern/VCPChat/Manifold）——渲染实现细节在消息渲染器横向对比，这里只记录用户可观察的工作流。
-- **停止生成的视觉状态与执行状态可能不同**：VCPChat 单聊只通知远端、Hermes Agent 前端先本地定稿再请求后端中断（存在中间窗口）、Manifold 的 stop token 不能打断阻塞读取；评估停止能力时需要继续追到请求或任务控制层（执行语义见对话请求与上下文横向对比）。
+- **停止生成的视觉状态与执行状态可能不同**：VCPChat 主窗口单聊先在本地收尾再异步通知网关，Hermes Agent 前端先本地定稿再请求后端中断（存在中间窗口）、Manifold 的 stop token 不能打断阻塞读取；评估停止能力时需要继续追到请求或任务控制层（执行语义见对话请求与上下文横向对比）。
 - **输入区承载了大量 Agent 交互**：DeepChat 的 steer/queue/permission、Jan 的排队与附件、Open WebUI 的工具确认和终端事件，与 AIO/Chatbox/Cherry/Lobe/VCPChat 的附件、知识库、mention、审批共同组成了输入协议。
 - **搜索需要同时比较命中来源与定位机制**：仅扫描 DOM 会受已挂载范围限制；Cherry Studio 先匹配已加载数据、再挂载目标并做精确高亮，Chatbox 与 DeepChat 也有数据到消息位置的桥接。服务端全文命中和仅定位会话则属于另一层能力。
 - **UI 调查应记录"呈现投影"**：同一份会话数据可以有多种用户可见投影（分支树图、side-by-side、bubble/panel/immersive 模式），仅记录 schema 无法解释用户实际如何切换、编辑、停止和定位。
@@ -32,10 +32,10 @@
 
 | 项目 | 主界面/导航 | 输入与生成中交互 | 关键 UI 取舍 |
 | --- | --- | --- | --- |
-| AIO Hub | 三栏工作台；聊天区/输入框可分离，子任务可停靠伴生栏或画中画 | 可配置输入面板和工具栏、持久草稿、工具审批、可取消压缩；线性区可选连续紧凑布局与提问导航 | 活动路径行壳保留，正文按阅读区回收恢复；会话侧栏动态虚拟化并支持键盘操作；会话加载会复核当前选择，晚到结果不抢回旧会话 |
+| AIO Hub | 三栏工作台；聊天区/输入框可分离，子任务可停靠伴生栏或画中画 | 会话运行标记、草稿、角色卡识别、附件排序与压缩刻度。Tauri 已观察到工具组折叠与组内独立滚动 | 活动路径行壳保留，正文按阅读区回收恢复；会话侧栏动态虚拟化并支持键盘操作；会话加载会复核当前选择，晚到结果不抢回旧会话 |
 | AstrBot | 自带 WebChat 与多 IM 管理后台 | 会话/项目导航、语音双模式、模型选择、侧线程、可调整侧栏和标签工作台；草稿按用户/会话保存，刷新可重订阅活动任务 | WebChat 是独立交互表面，外部 IM 客户端仍拥有各自 UI |
 | Chatbox | Header + Virtuoso 消息区 + 底部 InputBox；ThreadHistoryDrawer 侧滑 | composer 承接模型/Copilot/知识库/网页浏览；停止直接 cancel 当前 generating 消息 | 虚拟列表和 smooth-follow 体验成熟；独立 SearchDialog 走 Session 数据扫描，不受 DOM 虚拟窗口限制 |
-| Cherry Studio | 窗口标签承载 Topic、Agent 会话与文件预览；两个聊天入口共用能力契约 | 多模型并行、工具审批与任务进度；Agent 用户消息可编辑重发、切换兄弟与复制新会话 | 会话草稿跨导航缓存；搜索先匹配数据再挂载定位；分支草稿先持久化为待输入叶子，通知可返回现场 |
+| Cherry Studio | 窗口标签承载聊天与文件，Agent 工作台可分组停靠 | 多模型并行、审批、任务运行记录和报告对话 | 按会话保留草稿及工作台分组，搜索可挂载定位，通知可返回现场 |
 | DeepChat | renderer 通过 ChatPage 组合消息、pending input lane 与工具交互浮层 | steer、queue、question/permission 是独立输入通道；subagent session 只读；Composer 显示 DeepSeek 原生 web 搜索开关（`supportsSearch/searchExecution` 能力字段，仅官方 deepseek-v4-flash 生效） | 主进程持有事实，完整流定向绑定窗口，其他窗口接收活动/版本状态；重启队列 resume 与失败项 retry 分开呈现，续写保留历史 |
 | DeepSeek Harness | 三栏插件化工作台；按工作区选择、复用或创建空会话 | 每会话 Lexical 输入；繁忙时选择排队或 steer，失败恢复有草稿漂移保护 | Session 持续消费事件，切换恢复快照；下行逻辑流共享 Remote mux，重连修补 journal 缺口 |
 | Dify | 已发布应用的历史 WebChat、轻量 Chatbot 与嵌入式页；控制台编辑面另行隔离 | Composer 按应用 input schema 提交文本、变量和文件；可停止、重新生成、切换候选并处理 workflow 人工输入 | 公开页只呈现发布者预设的应用能力；历史页有会话导航，嵌入式页复用发送链但不具同等导航 |
@@ -67,7 +67,7 @@
 |---|---|---|
 | Chatbox | 搜索对话框提供"当前会话"与"全部会话"两个范围 | 点击结果后切换到目标会话并定位到具体消息，目标即使已被虚拟列表移出 DOM 也能滚动到位 |
 | DeepChat | 会话内 Cmd/Ctrl+F；跨会话走 FTS5 | 会话内搜索在已加载的 display messages 上匹配并定位，不查数据库；跨会话命中直接定位到消息，并可滚动到目标行 |
-| Cherry Studio | 会话内搜索；全局搜索走主进程 FTS | 会话内先扫描已加载数据，再挂载目标并对 DOM 做精确 Range 高亮，虚拟窗口外的消息也能定位，这条混合路径无法用纯 DOM 搜索概括（[来源](<./Cherry-Studio-ChatUI调查笔记.md#L17-L22>)） |
+| Cherry Studio | 会话内搜索；全局搜索走主进程 FTS | 会话内先扫描已加载数据，再挂载目标并对 DOM 做精确 Range 高亮，虚拟窗口外的消息也能定位，这条混合路径无法用纯 DOM 搜索概括（[来源](<./Cherry-Studio-ChatUI调查笔记.md#L82-L92>)） |
 | LobeHub | 侧栏的 Topic 搜索框与全量抽屉（`TopicSearchBar`、`AllTopicsDrawer`） | 后端用 BM25 返回 Topic 列表，命中停在主题层，不直接定位到消息 |
 | Jan | SearchDialog | 只用于展示并导航 Thread，索引由 Fzf 懒建在会话列表上 |
 | AIO Hub | 会话内活动路径搜索；跨会话后台搜索入口 | 跨会话返回会话/消息定位信息，打开后选择目标路径并定位；隐藏分支与异步加载时序需运行观察 |
@@ -89,7 +89,7 @@
 | Chatbox | ForkGroup 把多条回复收进"N 个回复"折叠组，并用 `N / M` 指示当前位置；同一条消息另有 ThreadLabel 内联锚点 |
 | Jan | 用 `< n/m >` 做版本导航，并配合 activeRootId 切换 |
 | NextChat | 命令复制会生成新会话，消息级没有兄弟版本导航；复制过程重置摘要与截断位置，嵌套数组未做递归克隆（[来源](<../会话与消息管理/NextChat-会话与消息管理调查笔记.md#L68>)） |
-| Cherry Studio | 树图与内联兄弟导航并存，新分支先落成持久化的待输入叶子；Agent 入口另有编辑重发、兄弟切换与复制新会话，入口是否可用由能力契约决定（[来源](<./Cherry-Studio-ChatUI调查笔记.md#L166-L180>)） |
+| Cherry Studio | 树图与内联兄弟导航并存，新分支先落成持久化的待输入叶子；Agent 入口另有编辑重发、兄弟切换与复制新会话，入口是否可用由能力契约决定（[来源](<./Cherry-Studio-ChatUI调查笔记.md#L174-L215>)） |
 | AIO Hub | Vue Flow 树图配合 `BranchNavigator` 提供分支导航 |
 | Open WebUI | Overview 的消息树图是一张 SvelteFlow 只读画布，点击节点后沿 childrenIds 走到叶子并切换分支 |
 | SillyTavern | checkpoint 旗标（Shift+点击新建）配合 branch 跳转 |
@@ -131,7 +131,7 @@
 | Chatbox | 生成时发送按钮变成停止按钮（`IconPlayerStopFilled`），点击后 cancel 当前 generating 消息并乐观写回 |
 | Cherry Studio | 回复完成与审批请求进入会话通知通道；有聚焦窗口时走前台反馈，没有聚焦窗口时按助手通知开关发系统通知，点击返回对应会话。当前会话的前台提示另有抑制规则，真实系统通知与窗口导航未运行验证（[来源](<./Cherry-Studio-ChatUI调查笔记.md>)） |
 | Pi | TUI 用键盘停止（abort）；中断后消息带着 stopReason 持久化，下次恢复仍可见 |
-| VCPChat | 发送与中止共用一个按钮；单聊只通知远端，前端没有本地 abort 的完整反馈闭环 |
+| VCPChat | 发送与中止共用按钮。单聊先结束本地流，默认 3 秒内停止且仍在原话题时撤回问答并恢复草稿 |
 | Jan | 流式期间禁止编辑与删除；当前生成由 AI SDK 与 transport 控制，`resume:false` 时不恢复未完成回合 |
 | DeepSeek Harness | 点停止调用 `session.cancel()`，pending inbox 里的工作会保留，结算后按 FIFO 恢复；子 agent 会话走 `subagent.interrupt`。运行中 TurnStatus 显示 "Deep diving..."，15 秒后叠加运行时钟 |
 | Risuai | 发送按钮原位变成停止按钮；停止经 `abortController.abort()` 取消 fetch 流的 signal，半截回复留在消息流中；自动续写、群聊顺序生成与触发器重发共用同一个 signal，一次停止就中断整条递归链。界面没有排队指示器与重试按钮，出错后用户自行再发或 reroll |
@@ -160,7 +160,7 @@
 |---|---|
 | AIO Hub | 会话列表项已接入 Tab、Enter/Space 与 Shift+F10/菜单键，公共弹窗也有焦点管理；树图拖拽和嫁接尚未找到完整的键盘等效路径。实际焦点顺序与读屏体验未实测 |
 | Chatbox | 发送与停止按钮完全没有 `aria-label`，缺失的恰好是最高频的交互点；四个弹窗（消息编辑、会话设置等）用 `trapFocus={false}`，Tab 能穿透到背景，这是有提交记录的已知取舍；消息跳转导航 `MessageMinimapRail` 用的是真实 `<button>` 加 `aria-label`，与前面几处缺失形成对照 |
-| Cherry Studio | 列表有 roving tabindex 与活动项语义，消息操作栏用翻译 label 提供可访问名称；Composer 本体仍未传可访问名称，分支画布的键盘操作未核实（[来源](<./Cherry-Studio-ChatUI调查笔记.md#L248-L267>)） |
+| Cherry Studio | 会话列表保留容器焦点，标记活动行。轻量文本框用占位词命名，富文本编辑器的实际读屏结果和分支画布键盘操作待验证（[来源](<./Cherry-Studio-ChatUI调查笔记.md#L274-L290>)） |
 | LobeHub | 有多处规范实现（`role="progressbar"`、`aria-live="polite"` 等），但 Topic 行与消息操作栏的图标按钮普遍缺 `aria-label`，属于"点状覆盖，非体系化" |
 | SillyTavern | `index.html` 全文只有 1 处 `aria-hidden`；245 个"按钮"全是 `<div class="menu_button">`。为此专门写了 `keyboard.js`，用 MutationObserver、动态 tabindex 与 Enter 触发补偿键盘可达性，屏幕阅读器语义几乎空白，属于无障碍最薄弱的一项 |
 | VCPChat | Presentation mode 切换、侧栏 tab 与 compact navigation 有基础 ARIA；Agent、Topic 与消息列表项都没有 `aria-label` 或 `role`，也没有 focus trap |

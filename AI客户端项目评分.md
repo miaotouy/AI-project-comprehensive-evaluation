@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、Codex、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、OpenCode、OpenClaw、OpenOcta、Open WebUI、Pi、RikkaHub、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox
 >
-> 对比更新日期：2026-12-11
+> 对比更新日期：2026-12-18
 >
 > 依据：第十一节所列 24 个项目的七类专项笔记，结合已调查能力汇总及相关横向对比；笔记更新日期以 2026-11-04 至 2026-11-10 为主，Manifold Desktop 与 SillyTavern 含较早记录。各项目代码快照与证据日期单列；产品特色分引用[特色功能贡献统计](AI客户端特色功能贡献统计.md)中 2026-11-05 标注版本的 23 个项目统计
 >
@@ -248,10 +248,10 @@ OpenClaw、DeepSeek Harness、DeepChat 与 Hermes Agent 在运行时及工程维
 
 | 项目 | 主要支撑 | 限分与适用边界 |
 |---|---|---|
-| AIO Hub | 历史评分依据消息树持久化、稳定前缀渲染、多 Key 健康、角色及世界书配置。当前事实：共享 Bun 后台拥有任务，SQLite 保存会话及操作回执，支持文本/原生工具和持久搜索投影。 | 宿主进程与 Skill 继承系统账户权限；画布候选持久保存并核对源版本；渠道结构与可解码的混淆凭据分存。数值采用原评分快照。 |
+| AIO Hub | 历史评分依据消息树持久化、稳定前缀渲染、多 Key 健康、角色及世界书配置。当前共享后台管理生成，聊天按物理渠道与会话复用 Key，画布支持跨轮工作稿。 | 宿主进程与 Skill 继承系统账户权限，整批发布由用户决定并复核版本。渠道结构与可解码的混淆凭据分存。数值沿用原评分快照。 |
 | AstrBot | 事件日志、运行时会话和多来源工具形成完整消息主链；工程与工具分按既有量表记录。 | 平台转换和执行域分叉；Dashboard 获权前端可取得完整 Key；实际隔离和投递尚未运行验证。 |
 | Chatbox | 权威消息树、staging 与 revision guard 支撑 Chat 4.5；结构化 parts、Provider 注册、进程树取消与暂停恢复支撑渲染/渠道/工具各 4。 | MCP 名称碰撞会显式失败。角色仍偏预设，Windows 执行缺少 OS 沙箱，自动配置备份保留敏感字段；角色 3、安全 3.5。 |
-| Cherry Studio | SQLite 消息树、流式覆盖层与 Provider 分层支撑 Chat/渲染/渠道各 4.5；工具审批、取消与轮次上限支撑工具 4。 | 普通聊天与 SDK Agent 各有执行链；acceptEdits 命令首词白名单及带凭据数据库备份限制安全至 3。可配置重试默认关闭，跨 Provider 故障转移未确认。 |
+| Cherry Studio | SQLite 消息树、按修订号更新的投影和渠道分层支撑聊天、渲染、渠道各 4.5 分。工具审批、取消与轮次上限支撑工具 4 分。 | 工具隔离随运行时变化，数据库备份包含渠道凭据。模型重试默认关闭，同渠道在特定错误下可换 Key。 |
 | Codex | 追加 rollout 与可重建索引、分支/回退和压缩支撑 Chat 4.5；每步工具目录、分层审批与原生沙箱支撑工具 4.5、安全 4。工程 4.5 来自协议、迁移和跨平台测试组织。 | 终端增量渲染为 4；渠道主要沿 Responses，凭据默认文件存储，多 Key 与跨渠道 failover 未找到，渠道 3。角色是配置预设，版本化实体有限，角色 3.5。 |
 | DeepChat | SQLite/Tape、事务摘要锚点、结构化块和冻结执行契约支撑 Chat/渲染/工具各 4.5；角色绑定与外部控制形成较完整工作台。 | 普通 API Key 按原值写数据库字段，数据库级密钥配置尚未确认；OAuth 使用 safeStorage 并有文件回退。宿主工具与外部 ACP 各有执行边界，安全取 3.5；公共 DTO 和日志已有脱敏。 |
 | DeepSeek Harness | 事件日志派生模型历史、迁移和恢复支撑 Chat 4.5；preset 修订、scope 继承、执行端一次性审批与单调守卫支撑角色/工具各 4.5。插件生命周期、契约和回放资产支撑工程/生态各 4.5。 | Web 增量块解析与帧合并较完整，聊天列表为分页而非虚拟列表，渲染 4。凭据引用明确，但多 Key 与跨渠道 failover 缺失，渠道 3.5；沙箱效果依 provider 和平台，安全 4。 |
@@ -269,7 +269,7 @@ OpenClaw、DeepSeek Harness、DeepChat 与 Hermes Agent 在运行时及工程维
 | RikkaHub | Room 节点候选、FTS5、结构化原生渲染和工具状态机支撑 Chat/渲染/工具/工程各 4；五类配置、能力目录刷新与网络重试支撑渠道 3.5。 | 密钥型渠道仍以 LRU 轮换而无健康闭环；PRoot 主要重映射路径和身份，内嵌 Web 在 JWT 关闭时开放访问，二维码与备份可带 Key，安全 2.5。 |
 | Risuai | 角色卡、世界书、记忆及多种导入资产支撑角色/生态各 4.5；块编码存档、备份回退与窗口化消息使 Chat/渲染各 3.5。 | reroll 候选只在内存，工具分散于 Provider 循环且仅部分内部写操作审批；凭据随主存档、备份和同步流转，工具/安全各 2。插件 iframe 沙箱只覆盖该插件执行面。 |
 | SillyTavern | 角色卡、世界书、swipe 和内容扩展支撑角色/生态各 4.5；完整聊天编辑路径支撑 Chat 4，渲染 3.5。 | 整文件会话和较少核心回归资产限制工程 2.5；工具立即执行、导入内容可注册脚本工具，工具 1.5、安全 1。Secret 默认从全量 ZIP 排除，显式开启密钥暴露配置时才进入归档。 |
-| VCPChat | Topic/群聊、按文件写入队列和临时文件提交支撑 Chat 4；稳定区/尾区与可执行消息支撑渲染 4、生态 4.5。单聊中断请求失败后有本地流取消兜底。 | 整份 replace 仍可覆盖并发变化；默认分布式工具、宿主脚本与 Desktop Push 权限较宽，凭据备份及单网关限制仍在。工具/渠道各 1.5、安全 1.5；主请求挂起超时和远端副作用收束另需运行观察。 |
+| VCPChat | Topic/群聊、按文件写入队列和临时文件提交支撑 Chat 4；稳定区/尾区与可执行消息支撑渲染 4、生态 4.5。主窗口单聊先取消本地流再通知远端。 | 整份 replace 仍可覆盖并发变化；默认分布式工具、宿主脚本与 Desktop Push 权限较宽，凭据备份及单网关限制仍在。工具/渠道各 1.5、安全 1.5；主请求挂起超时和远端副作用收束另需运行观察。 |
 | VCPMobile | SQLite 消息与生成恢复、事务终态、Rust AST 预渲染和帧级 DOM 更新支撑 Chat 4、渲染 4.5；模块与迁移/测试组织支撑工程 4。 | 单网关渠道为 1.5，角色实时读取而无版本快照，角色 3。设备工具默认禁用、启用白名单异常关闭且可取消，工具/安全各 3；PRoot CLI 和凭据配置仍有本机边界。 |
 | VCPToolBox | 统一协议、审批等待、分布式结果与语义模型路由支撑工具/角色/安全各 3；插件和记忆编排支撑生态 4。OneRing 提供可选 Agent 历史和回合状态。 | 上游单出口单 Key 使渠道 2.5；审批身份共用全局 Key，管理员验证码的强制校验由各插件承担，宿主与插件隔离强度有差异，工程 2.5。 |
 
@@ -282,7 +282,7 @@ NO_ISOLATION 记录已读执行路径的隔离边界；外部 MCP 自有沙箱�
 | AIO Hub | 本地进程和 Skill 使用宿主账户权限；可执行消息的权限按具体 iframe 与宿主配置判断。Profile 凭据使用独立可解码混淆文件，文件权限与导出路径各有边界。 | [T](Agent工具/AIO-Hub-Agent工具调查笔记.md) [P](LLM渠道管理/AIO-Hub-LLM渠道管理调查笔记.md) |
 | AstrBot | 插件使用服务权限；Local 按角色策略决定执行与隔离；获权 Dashboard 可获得完整 Key。 | [T](Agent工具/AstrBot-Agent工具调查笔记.md) [P](LLM渠道管理/AstrBot-LLM渠道管理调查笔记.md) |
 | Chatbox | 桌面代码执行、MCP 可启动宿主进程；Windows 无 OS 沙箱，自动配置备份携带凭据。 | [T](Agent工具/Chatbox-Agent工具调查笔记.md) [P](LLM渠道管理/Chatbox-LLM渠道管理调查笔记.md) |
-| Cherry Studio | 主进程、MCP 与 SDK 二进制承接工具；命令授权有首词匹配边界，SQLite 备份包含明文 Provider 凭据。 | [T](Agent工具/Cherry-Studio-Agent工具调查笔记.md) [P](LLM渠道管理/Cherry-Studio-LLM渠道管理调查笔记.md) |
+| Cherry Studio | 桌面主进程、MCP 和本地程序分别承担工具执行。运行时采用各自的隔离策略，SQLite 备份包含渠道凭据。 | [T](Agent工具/Cherry-Studio-Agent工具调查笔记.md) [P](LLM渠道管理/Cherry-Studio-LLM渠道管理调查笔记.md) |
 | Codex | 授权后的执行工具可操作宿主环境；实际范围由沙箱、网络和提权配置决定，原生沙箱限制单独计入安全分。 | [T](Agent工具/Codex-Agent工具调查笔记.md) |
 | DeepChat | ToolService 与 MCP 在主进程或外部进程执行，full_access 可放行模型来源调用；执行契约和审批约束具体请求。 | [T](Agent工具/DeepChat-Agent工具调查笔记.md) |
 | DeepSeek Harness | 工具/provider 与宿主同进程；文件和 shell 通过所选本地、沙箱或远端 provider 执行，权限预设决定范围。 | [T](Agent工具/DeepSeek-Harness-Agent工具调查笔记.md) |
@@ -319,10 +319,10 @@ C=会话与消息管理，X=对话请求与上下文，R=消息渲染器，P=LLM
 
 | 项目 | 证据更新日期 | 代码快照 | 专项来源 | 能力汇总 |
 |---|---|---|---|---|
-| AIO Hub | 评分：2026-11-05；事实：2026-12-10 | 评分：`03cf4b6e02`；事实：`b2b73fc555337cfbc44fc6ff5c165da653f93de1` | [C](会话与消息管理/AIO-Hub-会话与消息管理调查笔记.md) [X](对话请求与上下文/AIO-Hub-对话请求与上下文调查笔记.md) [R](消息渲染器/AIO-Hub-消息渲染器调查笔记.md) [P](LLM渠道管理/AIO-Hub-LLM渠道管理调查笔记.md) [A](Agent角色/AIO-Hub-Agent角色配置调查笔记.md) [T](Agent工具/AIO-Hub-Agent工具调查笔记.md) [E](仓库分布/AIO-Hub-仓库分布调查笔记.md) | [汇总](已调查能力汇总/AIO-Hub-已调查能力汇总.md) |
+| AIO Hub | 评分：2026-11-05；事实：2026-12-18 | 评分：`03cf4b6e02`；事实：`76334e8a4251ab846343816cf509e3e244439266` | [C](会话与消息管理/AIO-Hub-会话与消息管理调查笔记.md) [X](对话请求与上下文/AIO-Hub-对话请求与上下文调查笔记.md) [R](消息渲染器/AIO-Hub-消息渲染器调查笔记.md) [P](LLM渠道管理/AIO-Hub-LLM渠道管理调查笔记.md) [A](Agent角色/AIO-Hub-Agent角色配置调查笔记.md) [T](Agent工具/AIO-Hub-Agent工具调查笔记.md) [E](仓库分布/AIO-Hub-仓库分布调查笔记.md) | [汇总](已调查能力汇总/AIO-Hub-已调查能力汇总.md) |
 | AstrBot | 2026-12-11 | `85a038657f` | [C](会话与消息管理/AstrBot-会话与消息管理调查笔记.md) [X](对话请求与上下文/AstrBot-对话请求与上下文调查笔记.md) [R](消息渲染器/AstrBot-消息渲染器调查笔记.md) [P](LLM渠道管理/AstrBot-LLM渠道管理调查笔记.md) [A](Agent角色/AstrBot-Agent角色配置调查笔记.md) [T](Agent工具/AstrBot-Agent工具调查笔记.md) [E](仓库分布/AstrBot-仓库分布调查笔记.md) | [汇总](已调查能力汇总/AstrBot-已调查能力汇总.md) |
 | Chatbox | 2026-11-04 至 2026-11-05 | `d17455c5ca` | [C](会话与消息管理/Chatbox-会话与消息管理调查笔记.md) [X](对话请求与上下文/Chatbox-对话请求与上下文调查笔记.md) [R](消息渲染器/Chatbox-消息渲染调查笔记.md) [P](LLM渠道管理/Chatbox-LLM渠道管理调查笔记.md) [A](Agent角色/Chatbox-Agent角色配置调查笔记.md) [T](Agent工具/Chatbox-Agent工具调查笔记.md) [E](仓库分布/Chatbox-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Chatbox-已调查能力汇总.md) |
-| Cherry Studio | 2026-11-04 至 2026-11-05 | `e2fd716e56` | [C](会话与消息管理/Cherry-Studio-会话与消息管理调查笔记.md) [X](对话请求与上下文/Cherry-Studio-对话请求与上下文调查笔记.md) [R](消息渲染器/Cherry-Studio-消息渲染调查笔记.md) [P](LLM渠道管理/Cherry-Studio-LLM渠道管理调查笔记.md) [A](Agent角色/Cherry-Studio-Agent角色配置调查笔记.md) [T](Agent工具/Cherry-Studio-Agent工具调查笔记.md) [E](仓库分布/Cherry-Studio-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Cherry-Studio-已调查能力汇总.md) |
+| Cherry Studio | 2026-12-18 | `9ef321d34e` | [C](会话与消息管理/Cherry-Studio-会话与消息管理调查笔记.md) [X](对话请求与上下文/Cherry-Studio-对话请求与上下文调查笔记.md) [R](消息渲染器/Cherry-Studio-消息渲染调查笔记.md) [P](LLM渠道管理/Cherry-Studio-LLM渠道管理调查笔记.md) [A](Agent角色/Cherry-Studio-Agent角色配置调查笔记.md) [T](Agent工具/Cherry-Studio-Agent工具调查笔记.md) [E](仓库分布/Cherry-Studio-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Cherry-Studio-已调查能力汇总.md) |
 | Codex | 2026-11-04 至 2026-11-10 | `021fccb046` | [C](会话与消息管理/Codex-会话与消息管理调查笔记.md) [X](对话请求与上下文/Codex-对话请求与上下文调查笔记.md) [R](消息渲染器/Codex-消息渲染器调查笔记.md) [P](LLM渠道管理/Codex-LLM渠道管理调查笔记.md) [A](Agent角色/Codex-Agent角色配置调查笔记.md) [T](Agent工具/Codex-Agent工具调查笔记.md) [E](仓库分布/Codex-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Codex-已调查能力汇总.md) |
 | DeepChat | 2026-11-04 至 2026-11-05 | `3db91f876a` | [C](会话与消息管理/DeepChat-会话与消息管理调查笔记.md) [X](对话请求与上下文/DeepChat-对话请求与上下文调查笔记.md) [R](消息渲染器/DeepChat-消息渲染器调查笔记.md) [P](LLM渠道管理/DeepChat-LLM渠道管理调查笔记.md) [A](Agent角色/DeepChat-Agent角色配置调查笔记.md) [T](Agent工具/DeepChat-Agent工具调查笔记.md) [E](仓库分布/DeepChat-仓库分布调查笔记.md) | [汇总](已调查能力汇总/DeepChat-已调查能力汇总.md) |
 | DeepSeek Harness | 2026-11-04 至 2026-11-05 | `8bd073392e` | [C](会话与消息管理/DeepSeek-Harness-会话与消息管理调查笔记.md) [X](对话请求与上下文/DeepSeek-Harness-对话请求与上下文调查笔记.md) [R](消息渲染器/DeepSeek-Harness-消息渲染器调查笔记.md) [P](LLM渠道管理/DeepSeek-Harness-LLM渠道管理调查笔记.md) [A](Agent角色/DeepSeek-Harness-Agent角色调查笔记.md) [T](Agent工具/DeepSeek-Harness-Agent工具调查笔记.md) [E](仓库分布/DeepSeek-Harness-仓库分布调查笔记.md) | [汇总](已调查能力汇总/DeepSeek-Harness-已调查能力汇总.md) |
@@ -340,6 +340,6 @@ C=会话与消息管理，X=对话请求与上下文，R=消息渲染器，P=LLM
 | RikkaHub | 2026-11-04 至 2026-11-05 | `903e058b93` | [C](会话与消息管理/RikkaHub-会话与消息管理调查笔记.md) [X](对话请求与上下文/RikkaHub-对话请求与上下文调查笔记.md) [R](消息渲染器/RikkaHub-消息渲染器调查笔记.md) [P](LLM渠道管理/RikkaHub-LLM渠道管理调查笔记.md) [A](Agent角色/RikkaHub-Agent角色配置调查笔记.md) [T](Agent工具/RikkaHub-Agent工具调查笔记.md) [E](仓库分布/RikkaHub-仓库分布调查笔记.md) | [汇总](已调查能力汇总/RikkaHub-已调查能力汇总.md) |
 | Risuai | 2026-11-04 至 2026-11-05 | `39f1ac1472` | [C](会话与消息管理/Risuai-会话与消息管理调查笔记.md) [X](对话请求与上下文/Risuai-对话请求与上下文调查笔记.md) [R](消息渲染器/Risuai-消息渲染调查笔记.md) [P](LLM渠道管理/Risuai-LLM渠道管理调查笔记.md) [A](Agent角色/Risuai-Agent角色配置调查笔记.md) [T](Agent工具/Risuai-Agent工具调查笔记.md) [E](仓库分布/Risuai-仓库分布调查笔记.md) | [汇总](已调查能力汇总/Risuai-已调查能力汇总.md) |
 | SillyTavern | 2026-09-16 至 2026-11-05 | `06bde939fb` | [C](会话与消息管理/SillyTavern-会话与消息管理调查笔记.md) [X](对话请求与上下文/SillyTavern-对话请求与上下文调查笔记.md) [R](消息渲染器/SillyTavern-消息渲染调查笔记.md) [P](LLM渠道管理/SillyTavern-LLM渠道管理调查笔记.md) [A](Agent角色/SillyTavern-Agent角色配置调查笔记.md) [T](Agent工具/SillyTavern-Agent工具调查笔记.md) [E](仓库分布/SillyTavern-仓库分布调查笔记.md) | [汇总](已调查能力汇总/SillyTavern-已调查能力汇总.md) |
-| VCPChat | 2026-11-04 至 2026-11-05 | `ce98822667` | [C](会话与消息管理/VCPChat-会话与消息管理调查笔记.md) [X](对话请求与上下文/VCPChat-对话请求与上下文调查笔记.md) [R](消息渲染器/VCPChat-消息渲染器调查笔记.md) [P](LLM渠道管理/VCPChat-LLM渠道管理调查笔记.md) [A](Agent角色/VCPChat-Agent角色配置调查笔记.md) [T](Agent工具/VCPChat-Agent工具调查笔记.md) [E](仓库分布/VCPChat-仓库分布调查笔记.md) | [汇总](已调查能力汇总/VCPChat-已调查能力汇总.md) |
+| VCPChat | 2026-11-04 至 2026-12-18 | `ce98822667`，单聊停止见 `636bf2f1` | [C](会话与消息管理/VCPChat-会话与消息管理调查笔记.md) [X](对话请求与上下文/VCPChat-对话请求与上下文调查笔记.md) [R](消息渲染器/VCPChat-消息渲染器调查笔记.md) [P](LLM渠道管理/VCPChat-LLM渠道管理调查笔记.md) [A](Agent角色/VCPChat-Agent角色配置调查笔记.md) [T](Agent工具/VCPChat-Agent工具调查笔记.md) [E](仓库分布/VCPChat-仓库分布调查笔记.md) | [汇总](已调查能力汇总/VCPChat-已调查能力汇总.md) |
 | VCPMobile | 2026-11-04 至 2026-11-05 | `5fa2eb09e4` | [C](会话与消息管理/VCPMobile-会话与消息管理调查笔记.md) [X](对话请求与上下文/VCPMobile-对话请求与上下文调查笔记.md) [R](消息渲染器/VCPMobile-消息渲染器调查笔记.md) [P](LLM渠道管理/VCPMobile-LLM渠道管理调查笔记.md) [A](Agent角色/VCPMobile-Agent角色配置调查笔记.md) [T](Agent工具/VCPMobile-Agent工具调查笔记.md) [E](仓库分布/VCPMobile-仓库分布调查笔记.md) | [汇总](已调查能力汇总/VCPMobile-已调查能力汇总.md) |
 | VCPToolBox | 2026-11-04 至 2026-11-05 | `018cd7fae1` | [C](会话与消息管理/VCPToolBox-会话与消息管理调查笔记.md) [X](对话请求与上下文/VCPToolBox-对话请求与上下文调查笔记.md) N/A [P](LLM渠道管理/VCPToolBox-LLM渠道管理调查笔记.md) [A](Agent角色/VCPToolBox-Agent角色配置调查笔记.md) [T](Agent工具/VCPToolBox-Agent工具调查笔记.md) [E](仓库分布/VCPToolBox-仓库分布调查笔记.md) | [汇总](已调查能力汇总/VCPToolBox-已调查能力汇总.md) |

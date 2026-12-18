@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-12-11
+> 对比更新日期：2026-12-18
 >
 > 依据：同目录二十五份源码调查笔记及各自代码快照；笔记更新日期与代码提交日期分别记录，以单篇元数据为准。来源索引见文末，OpenClaw 依据 [OpenClaw LLM 渠道管理调查笔记](OpenClaw-LLM渠道管理调查笔记.md)
 >
@@ -19,7 +19,7 @@
 横向核验后的主要结论如下：
 
 - **AIO Hub 以应用级配置与执行作用域管理渠道。** Profile 聚合模型、端点和多 Key，凭据拆入可解码的混淆文件；多个窗口共享版本与 Key 健康状态。虚拟渠道展开物理候选并在适用失败条件下切换，实际工具协议仍与最终 Adapter 核对。
-- **Cherry Studio 的 Provider 实例模型和认证边界最规整。** 预设、用户差量、Endpoint Type、Adapter Family、模型覆盖和多种认证被拆成明确层次；同一预设可复制成多条独立渠道。多 Key 只做跨请求轮询，普通聊天默认不重试。
+- **Cherry Studio** 把渠道实例与协议预设分开。同一预设可复制为多条渠道。普通聊天跨请求轮询凭据，遇到 401 或 429 时还可以在同一渠道换 Key，模型重试与候补模型有独立开关。
 - **LobeHub 在服务端凭据保护和重试框架上领先。** Provider 凭据以 AES-GCM 密文进入 PostgreSQL，Agent Runtime 有错误分类、指数退避和结构化重试事件。开源普通 Provider 仍固定 `providerId + modelId`；`RouterRuntime` 提供的是框架扩展面，跨渠道高可用取决于是否配置了真实路由项。
 - **Chatbox 的优势是注册表、模型目录和通用客户端的可预期行为。** 它覆盖多种内置 Provider（注册表本轮新增 OpenCode Zen/Go、腾讯混元、小米 MiMo、LongCat 与 GLM Coding Plan）、四类自定义协议、OAuth 和多来源模型数据，对 429/5xx 做同渠道重试，Claude 渠道另可选 5 分钟或 1 小时提示缓存。它没有多 Key 池，内置 Provider ID 也只能保存一个端点实例。
 - **SillyTavern 侧重快速切换完整使用环境。** Connection Profile 把 API、URL、模型、Preset、模板、Proxy 和 Secret 引用一起保存，适合角色与生成配置联动切换；它不是带健康状态的 Provider 池，多 Key 需要人工选择。
@@ -51,10 +51,10 @@ AstrBot 的 SSYCloud 与 MiraRouter 接入、默认 `astrbot/<version>` User-Age
 | 项目 | 核心连接对象 | 模型身份 | 多 Key / 当前请求换 Key | 普通重试 | 跨 Provider/端点 failover | 凭据静态边界 |
 |---|---|---|---|---|---|---|
 | Dify | tenant 下的 Provider 配置、模型设置与 Provider/模型两层凭据 | 应用或节点引用 Provider、模型类型与模型名，运行时由 ModelManager 解析实例 | 同模型多份 credential 可轮询；限流、授权和连接异常可冷却并改选 | 同一模型凭据池内处理可恢复异常 | 未确认跨 Provider failover | 凭据经 tenant 作用域加密保存，读取时脱敏 |
-| AIO Hub | Profile 与虚拟渠道 | profileId + modelId | 结构化 Key 池；应用级健康与选择状态 | 聊天重试与虚拟候选切换分层 | 虚拟渠道物理候选链 | 结构配置 + 可解码混淆凭据文件 |
+| AIO Hub | Profile 与虚拟渠道 | profileId + modelId | 共享健康状态，聊天按会话与物理渠道复用 Key | 聊天重试与虚拟候选切换分层 | 虚拟渠道物理候选链 | 结构配置 + 可解码混淆凭据文件 |
 | AstrBot | 来源 + 按能力和模型建立的实例 | 模型实例引用来源 | 请求内随机选 Key，按错误重选 | 通用请求预算默认 5，另有适配器兼容分支 | 原生运行时的有序 Provider fallback | JSON 配置含 Key；获权 Dashboard 可返回完整值 |
 | Chatbox | Provider 注册项 + 设置 | `provider + modelId` | 单 Key / 不适用 | 429/5xx 最多 5 次 | 无 | 桌面 Electron Store、Web IndexedDB/localforage，均为普通字段 |
-| Cherry Studio | `user_provider` 实例 | 含 `providerId` 的模型标识 | 结构化数组 / 不换 | 默认关闭 | 无 | SQLite JSON 明文，renderer 边界收窄 |
+| Cherry Studio | `user_provider` 实例 | 含渠道标识的模型身份 | 结构化数组，401 或 429 可换 | 模型重试默认关闭 | 可配置兼容候补模型 | SQLite JSON 明文，普通渲染器读取时隐藏凭据 |
 | DeepChat | `LLM_PROVIDER` + `ModelConfig` + runtime registry + 主进程 catalog 快照 | `provider.id + modelId` | 单 Provider 凭据 / 无多 Key | runtime/adapter 依定义；无统一跨渠道重试 | 无 | apiKey 明文存 SQLite；OAuth 走 OS safeStorage |
 | DeepSeek Harness | `LlmRuntime` 注册表 route → adapter 实例 | provider + model | 每 route 单凭据 / 不换 | agent 步边界，normal 默认最多 5 次 | 无 | `.credentials.yaml` 0600 明文；配置只存 `apiKeyEnv` 引用 |
 | Hermes Agent | ProviderProfile + endpoint config + credential pool | provider + endpoint + model | credential pool / 401、429 等换 | 应用层默认 3 次 | **有，显式 fallback 链** | `.env`/`auth.json` 分层明文，日志/UI/备份脱敏 |
@@ -280,7 +280,7 @@ Cherry Studio 的 Endpoint Type、AIO Hub 的 `customEndpoints` 和 VCPToolBox �
 
 | 项目 | 请求构造层 | 请求体与流式由谁负责 | 项目保留在 SDK 外的控制 |
 |---|---|---|---|
-| AIO Hub | 自研 ProviderAdapter（`packages/llm-core`）+ 平台 Transport | 协议请求体、URL、Header、流式解码与工具编解码 | Key 状态与轮询、聊天层重试、模型执行路由、探测与错误分类 |
+| AIO Hub | 自研 ProviderAdapter（`packages/llm-core`）+ 平台 Transport | 协议请求体、URL、Header、流式解码与工具编解码 | 会话 Key 复用与轮换、聊天层重试、模型执行路由、探测与错误分类 |
 | AstrBot | 官方 SDK：OpenAI 客户端与 `google.genai` | 协议请求体、鉴权与流式；Anthropic 适配器自行转换 | 错误分类重试循环、Key 剔除轮换、payload 修正 |
 | Chatbox | 混合：统一模型类 + AI SDK adapter | OpenAI 兼容走自研模型类；Claude/Gemini/Responses 走 AI SDK | 外层重试包装（SDK 内层 retry 置 0）、代理 |
 | Cherry Studio | AI SDK（Adapter Family 映射 Provider）+ 专用 builder | 协议请求体、鉴权与流式 | Endpoint Type/Adapter Family 解析、Key 轮询、重试偏好包装 |
@@ -371,10 +371,10 @@ VCPToolBox 的模型层有独特用途：`ModelRedirect.json` 可把公开名映
 
 | 项目 | 表示 | 正常选择 | 失败处理 | 当前请求换 Key |
 |---|---|---|---|---|
-| AIO Hub | 带状态的 `apiKeys[]` | 轮询 | 记录错误，429 可熔断并恢复 | 渠道层无；聊天应用层重试时重选 Key |
+| AIO Hub | 带健康状态的 Key 池 | 同一聊天优先复用物理渠道的可用 Key | 记录错误，429 可熔断并恢复 | 轮换标记影响下次选择，聊天重试与虚拟渠道切换分别处理 |
 | AstrBot | source `key` 数组 | 随机选一 | 429/无效剔除当前 Key，耗尽后报错 | **有** |
 | Chatbox | 单 Key/OAuth | 固定 | 继续使用同一凭据重试 | 不适用 |
-| Cherry Studio | 带 ID、标签、启停的数组 | 跨请求 round-robin | 不记录健康 | 无 |
+| Cherry Studio | 带 ID、标签和启停状态的数组 | 跨请求轮询 | 耗尽状态留在本次请求 | 401 或 429 时尝试同渠道其余可用 Key |
 | DeepChat | Provider `apiKey/oauthToken` | 固定 | 单 Provider 凭据，无多 Key 结构 | 不适用 |
 | DeepSeek Harness | 每 route 一个 `CredentialRef` 引用，解析后单值 | 固定 | 无多 Key 结构，同凭据重试 | 不适用 |
 | Hermes Agent | auth.json `credential_pool`，含状态/冷却 | selector 选可用项 | 401/429/供应商错误标记耗尽并轮换，冷却后恢复 | **有** |
@@ -397,7 +397,7 @@ VCPToolBox 的模型层有独特用途：`ModelRedirect.json` 可把公开名映
 
 AIO Hub、Hermes Agent、AstrBot 和 Jan 都会让 Key 失败影响选择，但时间边界不同。AIO Hub 的渠道层失败只影响后续请求，但主聊天链路在应用层等待重试并重新选 Key，失败 Key 已熔断或标坏时重试即换 Key；AstrBot 与 Jan 可在当前请求内沿 Key 链即时重试；Hermes Agent 还会持久化 credential pool 状态、冷却并在池耗尽后推进 fallback。四者都仍需与跨 Provider 健康调度区分。
 
-Cherry Studio 的结构化 Key 数组便于展示标签、启停和逐 Key 检测，轮询可以分摊正常流量。失败不会让某枚 Key 离开候选池，当前请求也不会自动换 Key。LobeHub 的逗号字符串配置更轻，但缺少独立 ID、标签和状态；而且不同 Transport 是否重建 Runtime 会影响 retry 是否重新抽取 Key，不能形成一致承诺。
+Cherry Studio 的结构化 Key 数组便于展示标签、启停和逐 Key 检测，轮询可以分摊正常流量。当前请求在认证失败或限流时可以改用同渠道的其余 Key，后续请求仍按轮询状态起步。LobeHub 的逗号字符串配置更轻，但缺少独立 ID、标签和状态；而且不同 Transport 是否重建 Runtime 会影响 retry 是否重新抽取 Key，不能形成一致承诺。
 
 SillyTavern 把多 Key 当作 Secret 管理和人工切换功能。Profile 可固定某个 Secret UUID，适合稳定复现实验配置。自动负载分摊不是其目标，401/429 也不会触发 rotate。Risuai 则完全没有多 Key 结构：每个模型按一个 Key 标识取一把 Key，无轮询、失败计数或熔断。
 
@@ -410,7 +410,7 @@ SillyTavern 把多 Key 当作 Secret 管理和人工切换功能。Profile 可�
 | AIO Hub | 后台聊天按保存的请求策略重试；虚拟渠道另展开候选 | 重试预算、等待与取消由编排器管理；虚拟切换受失败类别及能力约束 | Key 健康影响重选；物理目标可随虚拟候选切换，原生声明需匹配最终 Adapter |
 | AstrBot | 通用请求指数退避，适配器另处理 Key 和内容兼容；聊天测试限制单次请求 | 网络、可重试状态与内容能力分支分别判断 | 请求内可换 Key，原生运行时使用配置的有序 Provider fallback |
 | Chatbox | 最多 5 次 attempt | 429/5xx，指数退避；网络错误默认不重试 | Provider、端点、Key、模型不变 |
-| Cherry Studio | 默认 `maxRetries: 0` | 调用方可显式覆盖 | 不重新选择 Provider/Key |
+| Cherry Studio | SDK 默认零次，模型重试单独配置 | 请求修正、凭据错误和瞬态故障分别处理 | 可换同渠道 Key，开启模型策略后可按能力和续接约束换模型 |
 | DeepChat | 由 runtime behavior/AI SDK 执行；另有 Provider QPS 队列 | timeout/abort 与 adapter 策略；未确认统一次数 | Provider/模型固定 |
 | DeepSeek Harness | `agent/request-error` 瀑布执行 route 注册时捕获的策略，normal 最多 5 次、always 无上限；SDK 重试强制 0 | 五个可重试码，500ms → 10s 指数退避 + 10% 抖动 | Provider/模型/Key 不变 |
 | Hermes Agent | 应用层默认 3 次，随后 credential pool、模型 fallback、Provider fallback 分层推进 | 按 429/401/provider 错误分类；pool 有冷却 | 可依次换 Key、模型、Provider/端点 |
@@ -441,7 +441,7 @@ VCPToolBox 对可重试错误的分类比单纯 5xx 更细，也把取消信号�
 
 VCPToolBox 的语义虚拟模型先按对话内容与 route description 的相似度选出候选，遇到特定错误后沿模型链重试。Embedding 也有独立候选链。这些模型全部发往同一个上游地址、使用同一枚 Key。除非聚合上游恰好把不同模型映射到不同 Provider，本地并没有跨渠道切换证据。
 
-SillyTavern 可以把 OpenRouter 的 Provider order 和 `allow_fallbacks` 传给上游；实际选择发生在 OpenRouter。LobeHub 的 Router 运行时支持 option fallback，当前开源 `lobehub` Router 配置没有真实路由项。这两类能力都应注明执行主体和配置前提。
+SillyTavern 按模型筛选内置的 OpenRouter 提供商名单。用户指定提供商时，服务端把偏好顺序和回退开关交给 OpenRouter，由上游选择实际端点。LobeHub 的 Router 运行时支持 option fallback，当前开源 `lobehub` Router 配置没有真实路由项。这两类能力都应注明执行主体和配置前提。
 ### 静态 fallback 链与健康调度闭环的边界
 
 一个完整的跨 Provider 故障转移至少需要：
@@ -578,7 +578,7 @@ VCPChat 的 temp、回读校验、旧文件备份和原子替换提高了配置�
 
 ### AIO Hub：让 Key 状态成为渠道实体的一部分
 
-结构化 Key、手工启停、连续错误、429 熔断和恢复共同形成了可解释的跨请求选择。它比单纯 round-robin 多走了一步：正常分摊与异常摘除使用同一份状态。复用时还需补上明确的错误分类、请求内重放边界和持久化/恢复策略。
+应用后台统一管理启停、连续错误、熔断和恢复。聊天按物理渠道与会话保留最近一次选择，健康状态决定候选能否复用。绑定只在进程内保留，轮换可以只影响一个会话。
 
 ### Chatbox：把 Provider 声明和模型来源集中管理
 
@@ -665,7 +665,7 @@ OpenOcta 把渠道压到一个 provider 条目，配置、凭据和模型清单�
 | 容易写出的结论 | 源码支持的准确表述 |
 |---|---|
 | “AIO Hub 渠道层会换 Key 重试” | 渠道层单次调用抛错并更新 Key 状态；重试在聊天应用层，等待后重发并重新 pickKey，已熔断/标坏的 Key 被跳过，同渠道有其他可用 Key 时换 Key |
-| “Cherry Studio 多 Key 可容灾” | 多 Key 跨请求 round-robin；无健康状态和当前请求换 Key |
+| “Cherry Studio 多 Key 可容灾” | 普通聊天在 401 或 429 时可以改用同渠道凭据，显式零次重试会跳过这条路径。跨请求仍按轮询选择 |
 | “LobeHub 已有跨 Provider Router” | RouterRuntime 支持 option fallback；当前开源 `lobehub` 路由表为空，普通 Provider 固定 |
 | “Chatbox 支持多 Key 重试” | 它使用单 Key/OAuth，对 429/5xx 在同一渠道、同一凭据重试 |
 | “SillyTavern Connection Profile 是渠道池” | Profile 是活动连接与生成设置快照，切换由用户发起 |
@@ -691,7 +691,7 @@ OpenOcta 把渠道压到一个 provider 条目，配置、凭据和模型清单�
 |---|---|---|
 | 在图形界面中管理多条渠道的完整生命周期 | AIO Hub、Cherry Studio、DeepChat、Open WebUI | 各自仍缺少部分复制或渠道级导入导出；运行时故障转移能力需另行比较 |
 | 桌面端直连多 Provider，并管理多 Key 状态 | AIO Hub | 后台共享 Key 状态；聊天重试与虚拟渠道候选切换分层；结构配置与混淆凭据分存 |
-| 多认证、多协议端点和同预设多实例 | Cherry Studio | 默认不重试，无 Key 健康；SQLite 明文 |
+| 多认证、多协议端点和同预设多实例 | Cherry Studio | 请求内可换 Key，模型重试默认关闭。SQLite 明文保存凭据 |
 | 服务端多用户 Provider、加密凭据和可观察重试 | LobeHub | 普通开源路径无跨 Provider 路由；密钥迁移复杂 |
 | 显式多 Key、模型与跨 Provider fallback 链 | Hermes Agent | 需手工配置候选；不是健康感知动态路由；重发可能重复计费 |
 | 本地/远程统一 router 与 OS keyring Key 链 | Jan | 同 Provider 换 Key，不跨 Provider；本地 API 鉴权不防本机恶意进程 |

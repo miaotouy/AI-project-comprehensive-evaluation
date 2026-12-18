@@ -2,7 +2,7 @@
 
 > 对比对象：`AIO Hub`、`AstrBot`、`Chatbox`、`Cherry Studio`、`Codex`、`DeepChat`、`DeepSeek Harness`、`Hermes Agent`、`Jan`、`LobeHub`、`Manifold Desktop`、`NextChat`、`OpenCode`、`OpenClaw`、`OpenOcta`、`Open WebUI`、`Pi`、`RikkaHub`、`Risuai`、`SillyTavern`、`VCPChat`、`VCPMobile`、`VCPToolBox`、`Octopus-SI-OS`
 >
-> 对比更新日期：2026-12-15
+> 对比更新日期：2026-12-18
 >
 > 依据：各项目独特功能、通用专项与已调查能力汇总中的静态源码证据；具体来源及快照按各单篇记录。功能族按完整产品契约归并，工程、安全和可靠性机制另表记录；外部生态材料只补充已确认主链的可迁移性证据。
 >
@@ -26,7 +26,7 @@
 - **DeepChat、LobeHub、Cherry Studio、AstrBot** 分别覆盖 IM 遥控与 Skill 迁移、任务调度与个人记忆、小程序与全局搜索、Agent Sandbox 与主动式 Agent。LobeHub 的 Goals（目标闭环）与 Project（实体项目）分别为主链确认的主贡献和辅助贡献，DeepChat 的 CLI 本地控制平面归入“外部表面驾驶本地会话”主贡献族。
 - **DeepSeek Harness** 已纳入比较对象。模型在会话中检查、定义、运行、停止和删除自身 Cordis 插件的自引用运行时，以及由会话事件日志持久化并可跨恢复、分叉和压缩一致重放的 plan mode，各形成一个主贡献族；同会话 goal 以事件溯源目标、轮次预算和连续阻塞判定补充目标闭环，session-local schedule 以“日志规则 + 可弃定时投影 + 原会话回合投递”补充定时 Agent 族，均计辅助贡献。进程沙箱、能力缝和子代理委派策略进入机制表，不重复计产品分。
 - **OpenClaw** 以两张达到主链确认的能力卡纳入，均属外部主体准入与第三方分发信任治理机制，按机制单列（M21、M22）、不进入产品功能计分：渠道 DM/设备配对审批门把静态 allowlist 升级为“请求-码-批准-白名单”的可操作审批生命周期，默认拒绝、批准持久化并驱动下一次准入；ClawHub 分发安装信任门在安装第三方 skill/plugin 前按发布信任元数据裁决，恶意发布直接拒绝、风险发布须在本机显式确认、裁决随安装记录落盘。前者依赖本机 Gateway，后者依赖仓库外 ClawHub 注册表；doctor 诊断-修复-迁移链维持入口确认亦不进入。以上均为静态源码主链确认、未运行验证，来源见[OpenClaw 独特功能调查笔记](独特功能/OpenClaw-独特功能调查笔记.md)。
-- **LobeHub** 的异构外部 Agent 托管统一六种 CLI、平台任务、原生会话、事件投影与取消；业务应用连接治理把账号、凭据、作用域和逐动作权限组织成 Connector 产品面。两者均为主贡献。DeepChat 与 Cherry Studio 以 ACP 安装运行时和 Claude Agent SDK 会话构成前一功能族的辅助贡献。
+- **LobeHub** 的异构外部 Agent 托管统一六种 CLI、平台任务、原生会话、事件投影与取消；业务应用连接治理把账号、凭据、作用域和逐动作权限组织成 Connector 产品面。两者均为主贡献。DeepChat 的 ACP 运行时安装与 Cherry Studio 的多运行时会话和工作区接入计入前一功能族的辅助贡献。
 - **AIO Hub** 的对话分享稿工作台把任意消息选区、独立视觉编排、实时预览、逐消息捕获拼接和多结果运行时历史组成完整交付表面；NextChat 的固定品牌模板计辅助贡献。Cherry Studio 与 DeepChat 的离屏完整列表、现场滚动截图属于成熟捕获路线，记录在类目笔记中但不因工程完整度加分。
 - **Hermes Agent** 的会话心跳和目标质量门均达到主链确认。心跳作为“当前会话定时重入”的实现形态并入 F09，不在同一项目重复计分；目标质量门在 DeepSeek Harness 纳入后具备可比较对象，作为 F96 的辅助贡献计分。
 - **NextChat** 有 fork、隔离 Artifact 与固定模板对话分享三项辅助贡献；**Manifold Desktop** 为 0 分，原因是当前主链未闭合，而非笔记覆盖不足。
@@ -96,7 +96,7 @@
 | 7 | DeepChat | 5 | 11 | 16 | 21 | 可操控 Agent turn、ACP 运行时、IM 遥控、Tape & Trace、Skill 迁移和强审批绑定 |
 | 8 | SillyTavern | 7 | 4 | 11 | 18 | 角色卡、World Info、提示词工程工作台、swipe、快捷动作和内容脚本 |
 | 9 | OpenCode | 6 | 3 | 9 | 15 | 文件/Git 事实源、多表面会话、CodeMode、会话档案与 ACP 服务端 |
-| 10 | Cherry Studio | 4 | 6 | 10 | 14 | 数据库消息树、Agent workspace、SDK Agent 会话、小程序、联邦搜索和持久翻译 |
+| 10 | Cherry Studio | 4 | 6 | 10 | 14 | 数据库消息树、Agent 工作区、多运行时会话、小程序、联邦搜索和持久翻译 |
 | 11 | Pi | 4 | 3 | 7 | 11 | 追加型分支会话、终端组件树、项目文件 Agent 和研究数据生产 |
 | 12 | AstrBot | 4 | 2 | 6 | 10 | 跨 IM 事件流水线、Agent Sandbox、主动 Agent、组件投影和语音管道 |
 | 13 | Codex | 4 | 2 | 6 | 10 | 终端原生编码 Agent、OS 级执行约束、AGENTS.md 层级指令、app-server 集成面与 headless 事件契约 |
@@ -178,7 +178,7 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | F26 | Notebook、Pyodide、Jupyter 与 Terminal 执行表面 | Open WebUI | Cherry Studio | 代码输出成为可编辑、可运行的工作区 |
 | F28 | 终端原生组件树、diff 预演和图片/ASCII 投影 | Pi | - | 在 ANSI 边界内形成完整 Agent 工作台 |
 | F29 | 同一消息组件链投影到 WebChat 和多个 IM 平台 | AstrBot | - | 平台适配器把统一业务语义转换为不同消息能力 |
-| F48 | 媒体生成与资产创作工作站 | AIO Hub、VCPToolBox、Chatbox | - | 覆盖生成、历史/资产持久化、编辑或插件化媒体工作流；正式类目见[媒体创作横向对比](媒体创作/媒体创作横向对比.md) |
+| F48 | 媒体生成与资产创作工作站 | AIO Hub、VCPToolBox、Chatbox | - | 覆盖生成、历史/资产持久化、编辑或插件化媒体工作流；AIO Hub 的 ComfyUI 应用发布与原连接重取归入同一工作站。正式类目见[媒体创作横向对比](媒体创作/媒体创作横向对比.md) |
 | F49 | 中央资产导入、去重、索引与复用 | AIO Hub | - | 资产从字节导入到 SHA-256 去重、JSONL 索引和跨工作流复用 |
 | F52 | 可分离窗口与跨窗口状态同步 | AIO Hub | - | 工具/组件可脱离主窗并保持逻辑状态同步 |
 | F56 | 内嵌 Web 应用门户与小程序运行池 | Cherry Studio | - | 预设和自定义 Web 应用有 launchpad、侧栏与 keep-alive 生命周期 |
@@ -189,7 +189,7 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | F69 | 与隐藏会话及工具互通的协作 Notes | Open WebUI | - | Note CRUD、Yjs 协作和模型读写工具构成独立文档工作区 |
 | F81 | 人类工具箱、自动 GUI 与节点工作流编辑器 | VCPChat | - | manifest 转表单、专用面板和节点执行引擎形成可操作工具面 |
 | F76 | LoomAPP 数据驱动创作运行时 | VCPChat | - | 前端插件可承载独立交互与数据可视化创作应用；Loom v1.4.0 与 VCP Agent WebCore 支持页面快照（Grounded Markdown）、页面图片、标准动作执行和串行指令协议 |
-| F88 | 百万字符长文本分片翻译与上下文继承 | - | AIO Hub | 递归分片、并发限流、相邻片段上下文和精确 Token 预算闭环，但不单独定义客户端身份 |
+| F88 | 百万字符长文本分片翻译与上下文继承 | - | AIO Hub | 长文按片段携带相邻上下文，文件队列还支持 Markdown 和字幕按原位置回填、保存失败后重存 |
 | F89 | 内置弹幕播放与第三方播放器透明覆盖运行时 | AIO Hub | - | 多格式解析、虚拟时钟、HWND 跟随、DPI/Z-Order 同步和高保真字幕降级链形成独立桌面产品面 |
 | F90 | Agent 可控的本机 Hi-Fi 播放子系统 | VCPChat | - | 自研 DSP/WASAPI 引擎、WebDAV 曲库、桌面挂件、歌词与对话点歌贯通 |
 | F91 | 系统级划词感知与旁路 Agent 对话 | VCPChat | - | Rust sidecar 捕获任意应用选区，经悬浮动作条进入真实 Agent 话题并可回存笔记 |
@@ -225,13 +225,13 @@ Manifold Desktop 与 OpenClaw 同为 0 产品分但成因不同：前者是聊�
 | F113 | 非交互 headless Agent 执行与机器可读事件契约 | Codex | - | `codex exec` 把 Agent 回合拆成固定 JSONL 事件（thread/turn/item 生命周期与错误），配合最后消息文件、输出 schema、ephemeral 与 resume/fork 供 CI 和脚本消费；事件流不含用户消息 item，调度与并发由外部脚本承担。既有 F36 覆盖交互式本地编码闭环、F27 覆盖多表面共享后端，均不覆盖“外部进程驱动 + 结构化结果”这一契约，故按既有编号续接 F113 |
 | F79 | 文件事实源的 Agent 论坛与异步协作 | VCPToolBox | VCPChat | 后端以 Markdown 帖子形成可持久协作空间，VCPChat 提供隔离渲染的论坛客户端 |
 | F80 | 长任务异步回调与结果回注会话 | VCPToolBox | - | 插件先返回任务句柄，完成后把结果重新注入原会话 |
-| F84 | 多仓库 Git 工作台与 AI 提交草稿 | - | AIO Hub | diff 审查、暂存、批量仓库操作和 LLM 提交信息闭环完整，但仍是成熟开发工具的 AI 增强形态 |
+| F84 | 多仓库 Git 工作台与 AI 提交草稿 | - | AIO Hub | 差异审查、暂存、批量操作和模型生成提交草稿，本地仓库间可先比较分支再同步提交 |
 | F85 | 带身份、配方、反检测代理和 API 嗅探的网页蒸馏 | AIO Hub | - | 网页读取被组织为可交互、可复用且可供 Agent 调用的独立浏览产品面 |
 | F86 | 具子流程、变量作用域、条件跳转和 OCR 的桌面 RPA 语言 | AIO Hub | - | 窗口操作从录制回放提升为可持久、可组合的小型流程语言 |
 | F87 | 屏幕区域持续 OCR、字幕合并与聊天回注 | AIO Hub | - | 高频截屏、帧去重、字幕时间轴、SRT 导出和跨窗口回注形成连续工作流 |
 | F95 | 多观点 Agent 会议与主持综合 | VCPToolBox | - | 多角色并行作答、主持人综合和结构化会议信息构成区别于普通子 Agent 委托的审议形态 |
 | F96 | 带验收、质量门或阻塞判定的有界目标闭环 | LobeHub | DeepSeek Harness、Hermes Agent | LobeHub 以持久任务对象、验收标准、轮次与花费双上限定义完整产品面。DeepSeek Harness 在同一会话中以事件溯源目标、严格 revision、轮次上限和连续阻塞阈值自动续跑；Hermes 在候选完成时增加 judge 与确定性命令质量门。两者均形成关键辅助形态，但未取代 LobeHub 的任务、验收和界面闭环 |
-| F99 | 异构外部 Agent runtime 的发现、托管与会话续接 | LobeHub | DeepChat、Cherry Studio | LobeHub 统一多种 CLI/平台任务的发现、原生会话、工作目录、事件投影、干预与取消；DeepChat 补 ACP runtime 安装和会话，Cherry Studio 补 Claude Agent SDK 会话与工作区 |
+| F99 | 异构外部 Agent runtime 的发现、托管与会话续接 | LobeHub | DeepChat、Cherry Studio | LobeHub 统一多种 CLI/平台任务的发现、原生会话、工作目录、事件投影、干预与取消；DeepChat 补 ACP runtime 安装和会话，Cherry Studio 补多运行时会话与工作区交接 |
 | F100 | 业务应用账号连接、作用域与逐动作治理 | LobeHub | - | Connector/Composio 把外部账号、凭据、工具目录和 `auto / needs_approval / disabled` 权限组织成可持久协作对象，不是普通 MCP 或单次 API 调用 |
 | F107 | Agent 自检查、定义和管理自身插件运行时 | DeepSeek Harness | - | 模型可查询当前 Cordis 服务目录，定义 host/browser 插件包并在同一进程运行、停止或删除；定义仅会话可见且重启即失，Node vm 明确不是安全边界，但从检查到删除的主链完整 |
 | F114 | 以可重放制品证据推进检查点 | Octopus-SI-OS | - | 用户为持续目标下的 run 声明必需证据；验证结果与具体到达配对，满足同代要求才推进下游，重启可依据账本补记转交 |

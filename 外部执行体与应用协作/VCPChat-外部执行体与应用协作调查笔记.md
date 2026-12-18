@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
+> 代码快照：`636bf2f1b4023521b8ff8b34988aec25fcb80db3`（分支：`main`）
 >
 > 调查方式：静态阅读 VCPChat 分布式节点启动、连接、注册与执行回流代码，并交叉阅读 VCPToolBox 的 WebSocket 调度、文件回取和人类工具端点；复用既有 VCPChat Agent 工具与独特功能笔记；未启动 Electron、VCPToolBox 或真实节点
 >
-> 调查范围：VCPChat 作为连接 VCPToolBox 的外部执行节点，以及 VCPToolBox 人类工具面和跨节点文件回流；排除普通模型 Provider、仅展示工具文本块、DESKTOP_PUSH 本地旁路和宿主内的 Flowlock 续写
+> 调查范围：节点启动与人类工具箱依据页首快照，服务端接收路径依据 VCPToolBox `08d04771`。其余分布式执行和文件回流细节依据 `ce988226`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -18,7 +18,7 @@ VCPChat 达到外部执行体 `主链确认`（静态证据）：Electron 主进
 
 关系中的执行权分层明确：VCPToolBox 保存已连接节点、可发现工具和在途请求；VCPChat 保存本机插件、Electron 窗口与本地文件/设备能力。普通模型输出中的工具文本块不会在 VCPChat 聊天 renderer 内解析执行，执行调度在上游服务与本地节点之间完成。DESKTOP_PUSH 直接由 renderer 创建桌面挂件，未经过该协议，故不纳入本篇主链。
 
-VCPToolBox 也提供 `/v1/human/tool`，使 VCPChat 的 HumanToolBox 等外部控制表面能够以文本工具协议发起同一插件执行路径。跨节点文件则通过请求来源 IP 找到节点，向节点发出内部 `internal_request_file`，取回 Base64 后缓存到服务端。本次未确认这些链路的端到端鉴权、真实取消、断线恢复或多节点竞争行为。
+桌面端还可以作为人类工具的调用方。人类工具箱发出 JSON 请求，服务端独立监听器完成验证并调度插件。这个方向与桌面节点接收远端派发相反，见下文的[人类工具箱控制链](#人类工具箱控制链)。
 
 ## 接入角色与系统边界
 
@@ -27,7 +27,7 @@ VCPToolBox 也提供 `/v1/human/tool`，使 VCPChat 的 HumanToolBox 等外部�
 | VCPChat VCPDistributedServer | 外部执行体 | 节点名称、WebSocket 连接、本机插件、Electron 注入服务和本地执行结果 |
 | VCPToolBox WebSocketServer | 协作宿主/调度者 | 节点 ID、注册的分布式工具、在途请求、超时与断线清理 |
 | VCPChat 本机插件与主进程 handler | 实际执行资源 | Node/Python 子进程，或音乐、骰子、Flowlock、桌面控制等 Electron handler |
-| VCP HumanToolBox / 人类客户端 | 外部控制表面 | 用户填写的工具块，经 HTTP 请求 VCPToolBox 触发执行 |
+| VCP 人类工具箱 | 外部控制表面 | 桌面表单通过独立 HTTP 入口提交工具名和结构化参数 |
 | 跨节点文件来源 | 外部资源 | file URL 所属节点、本机读取结果、VCPToolBox 文件缓存 |
 
 VCPChat 的节点不是单次 MCP 调用：它具有可识别连接身份、连接/重连生命周期、工具注册、双向请求结果、节点与远端工具映射及服务端超时/断线治理。因此符合本类目的外部执行体准入。聊天中渲染的工具请求和结果卡仅为显示，不拥有独立 runtime，不纳入。
@@ -50,7 +50,7 @@ VCPChat 启动且 enableDistributedServer 为真
 
 ## 身份、协议与状态映射
 
-VCPChat 在 renderer 可用后读取设置；关闭 `enableDistributedServer` 时不启动节点，默认值为 true。启动参数将 `vcpLogUrl`、`vcpLogKey`、稳定的显示名、renderer WebContents 与若干主进程 handler 注入节点实例（`main.js:521-548`；`modules/utils/appSettingsManager.js:355-372`）。节点据 URL 将 HTTP(S) 形式转换为 WebSocket，并以 URL 中的 VCP key 连接服务端（`VCPDistributedServer/VCPDistributedServer.js:279-300`）。
+渲染器就绪后，主进程异步启动节点。就绪事件和主动探测共用启动任务，开关默认启用。主进程把连接设置和本机操作接口注入节点，再由节点建立 WebSocket 连接。见 `main.js:441-451,551-613,2146-2154`、`modules/utils/appSettingsManager.js:398`。
 
 连接建立后，节点扫描可注册插件并发送 `register_tools`。VCPToolBox 从消息中排除内部文件工具，登记其余 manifest 到该 server ID，同时保存显示名、能力和最后活动时间。节点断线时服务端注销同一 server ID 的所有工具，故“本机能力属于哪个执行体”的映射随连接生命周期建立和撤销（`VCPDistributedServer/VCPDistributedServer.js:340-377`；`VCPToolBox/WebSocketServer.js:724-746,506-514`）。
 
@@ -64,7 +64,11 @@ LoomController 的 direct 执行面可把多步页面动作保存为 LoomSkill�
 
 文件回流是一条专用协作链：VCPToolBox 从请求 IP 找到节点，调用 `internal_request_file`；节点只接受 `file://` URL，在其本地文件系统读取并将 Base64 与 MIME 类型作为工具结果返回。服务端将成功结果缓存成本地文件，之后以缓存 URL 继续处理（`VCPToolBox/FileFetcherServer.js:102-143,154-184`；`VCPChat/VCPDistributedServer/VCPDistributedServer.js:619-657`）。这形成外部节点提供资源、宿主保存可消费副本的双向链，而非把远端路径误当服务端本地路径。
 
-人类控制表面使用另一条入口：VCPToolBox 的 `/v1/human/tool` 解析文本工具请求，保留请求 IP 并交给 Plugin Manager。该 API 可将 VCPChat HumanToolBox 等独立应用的表单操作接入同一工具执行生态，但具体客户端的 Bearer 鉴权配置、用户身份与工具审批回合需要结合运行环境验证（`VCPToolBox/server.js:1248-1298`）。
+### 人类工具箱控制链
+
+用户提交工具表单时，渲染器把工具名称和参数传给主进程。主进程读取设置，使用专用工具凭据发送 JSON，响应成功后解析结果，失败时将错误返回给原表单。工作流编辑器的插件节点也经过这条代理。见 `VCPHumanToolBox/main.js:276-303` 和 `VCPHumanToolBox/WorkflowEditormodules/WorkflowEditor_ExecutionEngine.js:726`。
+
+地址可以单独配置。缺省时，客户端沿用聊天服务的协议和主机，把端口加 2，再拼接 `/v1/human/tool`。服务端若另外指定监听端口，实际连接取决于两端配置是否对应。见 `modules/utils/vcpServerRoutes.js:33-70` 与 [VCPToolBox 的接收路径](VCPToolBox-外部执行体与应用协作调查笔记.md)。
 
 ## 权限、凭据与治理边界
 
@@ -86,17 +90,17 @@ LoomController 的 direct 执行面可把多步页面动作保存为 LoomSkill�
 - 未运行多节点同时注册同名工具、节点重连后的重新注册、在途请求与重连的竞态，以及 IP 到节点的来源识别准确性。
 - 未验证服务端超时后的取消帧是否被当前 VCPChat 节点消费并进一步杀灭对应 Node/Python 子进程；已确认的是服务端 pending 状态清理。
 - 未验证 VCPChat 本机 `internal_request_file` 的真实文件访问范围、超大文件内存占用、缓存失效和请求 IP 在反向代理部署中的语义。
-- 未验证 HumanToolBox 到 `/v1/human/tool` 的真实认证、审批、审计和用户身份映射；本页只确认服务端解析与执行入口。
+- 工具箱代理与服务端分派已经静态核对。实际部署下的连接、审批结果和插件执行仍待联调。
 - DESKTOP_PUSH、Flowlock 的 renderer 自主续写和聊天中工具块展示具有本地或 UI 语义，但不构成此篇的外部协作主链。
 
 ## 关键源码索引
 
-- `main.js:521-548`：VCPChat 节点按设置启动及 Electron handler 注入。
-- `modules/utils/appSettingsManager.js:355-372`：分布式节点默认设置。
+- `main.js:551-613` 负责节点启动与本机操作接口装配。
+- `modules/utils/appSettingsManager.js:398` 定义分布式节点的默认开关。
 - `VCPDistributedServer/VCPDistributedServer.js:279-377`：连接、重连与 manifest 注册。
 - `VCPDistributedServer/VCPDistributedServer.js:614-794`：工具接收、本机执行、文件读取和特例 handler。
 - `VCPDistributedServer/Plugin/LoomController/LoomSkillService.js:109-269`：持久技能与进程内执行任务的生命周期边界。
 - `VCPToolBox/WebSocketServer.js:724-746`：节点工具注册与状态映射。
 - `VCPToolBox/WebSocketServer.js:900-970`：分布式分派、超时与 pending request。
 - `VCPToolBox/FileFetcherServer.js:102-184`：跨节点文件识别、拉取与缓存。
-- `VCPToolBox/server.js:1248-1298`：人类工具控制入口。
+- `VCPToolBox/server.js:1466-1493` 启动独立的人类工具监听器。

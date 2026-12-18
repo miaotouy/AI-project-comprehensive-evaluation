@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/miaotouy/aio-hub`
 >
-> 调查更新日期：2026-12-10
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`b2b73fc555337cfbc44fc6ff5c165da653f93de1`（分支：`dev`）
+> 代码快照：`76334e8a4251ab846343816cf509e3e244439266`（分支：`dev`）
 >
 > 调查方式：静态追踪当前源码的入口、条件、状态流转与结果处理；未启动应用、调用真实模型或运行测试
 >
@@ -35,6 +35,8 @@
 角色配置区分格式版本、用户识别的角色版本和仓储修订号。仓储以角色 ID 寻址，版本化记录保留规范文档、投影状态与操作回执，并写出角色目录内的兼容 `agent.json`。过期预期版本会阻止覆盖，文档被接受后发生的投影失败另行记录。依据：`src/backend/agents/repository.ts:RecordFile/save`。
 
 大厅和侧栏复用角色操作、编辑及导入导出组件。创建、复制、删除、内置角色升级和私有资源整理由后台服务执行，选择状态与尚未保存的编辑属于窗口投影。依据：`src/tools/agent-manager/ARCHITECTURE.md`、`src/backend/agents/copies.ts`。
+
+内置模板更新允许另建角色，也能对照现有角色按组更新指令和开局，或逐条采纳选中的指令。对话框保存最近一次操作前的内容和写入版本，关闭前可以尝试撤销，版本已改变时需重新核对。见 `src/tools/agent-manager/components/management/AgentPresetUpdatesDialog.vue:110-126,201-260`。
 
 ## 2. 人格、预设与开场白
 
@@ -68,13 +70,19 @@
 
 角色管理工具与大厅使用同一仓储，可创建、更新配置并保存私有素材。工具返回新的仓储版本；由 Agent 修改工具权限配置时，管理服务请求独立权限确认，再提交保存。依据：`src/backend/agents/agent-tool.ts:createAgentManagementTool/confirmToolConfig`。
 
+角色可以收藏自己在当前聊天中生成的图片。后台从调用上下文确定角色，并按本轮可收藏资产、目标分组和容量检查请求。用户手动收藏走单独入口。保存消息时，素材引用可绑定作者和稳定条目 ID，之后按该身份找回图片。见 `src/backend/agents/asset-library.ts:236-329` 与 `src/shared/agents/asset-bindings.ts:17-46`。
+
+图片读取与发送分两个时点。看图和生成使用各自工具开关与模型绑定，发出请求前再核对条目 ID 和路径。若图片已被替换，后台要求重新选择。见 `src/backend/agents/image-access.ts:47-105`。
+
 变量和用户档案在编译作用域中读取；历史消息可保存推演后的变量等元数据。它们与角色本体的编辑版本分开，见 `src/backend/chat/pipeline/processors/variable-processor.ts`、`src/backend/user-profiles/repository.ts`。
 
 ## 6. 导入、导出与兼容
 
 后台导出支持 JSON/YAML 配置，以及 ZIP、文件夹、单文件或带预览图的 PNG 包装；资源、世界书和组合预设特征在打包时处理。导入先验证包、条目、身份及资源路径，再按选择创建或升级角色，并清理/限制外来敏感配置。依据：`src/backend/agents/exports.ts:AgentExports`、`imports.ts:AgentImports`。
 
-SillyTavern 等兼容格式要经过格式解析和字段转换；组合预设能力可按目标兼容要求转换。导入保留、降级和最终请求生效属于不同步骤，具体兼容字段以共享交换核心与后台转换路径为准。依据：`packages/agent-preset-core/src/`、`src/backend/agents/exports.ts:requiredPresetFeatures`。
+桌面与移动导入共用角色结构版本。当前版本为 5，旧版预设正文会转成有序内容块，旧图片渠道列表在迁移时清理。新旧版本字段并存或版本超出支持范围会触发导入错误。共享结构决定数据能否读入，各端仍需单独解析本机模型和资源。见 `src/shared/agents/agent-schema.ts:10-58` 和 `mobile/src/tools/agent-manager/composables/useAgentImporter.ts:161`。
+
+SillyTavern 角色卡先转换为本地字段。导出 AIO 角色包时，后台依据组合预设计算所需特性，并声明有序消息能力。显式选择旧格式时才走兼容写入。见 `src/shared/agents/exchange-policy.ts:130-145` 和 `packages/agent-preset-core/src/index.ts:requiredPresetFeatures`。
 
 ## 设计取舍与未验证事项
 

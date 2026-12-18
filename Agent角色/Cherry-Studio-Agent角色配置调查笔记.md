@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/CherryHQ/cherry-studio`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`e2fd716e569c73c1baa4ac226b6b0607792cdb9d`（分支：`main`）
+> 代码快照：`9ef321d34e58aaabea2e9d241e43ba3d4c4f0036`（分支：`main`）
 >
 > 调查方式：只读核对 Assistant 类型定义、数据库 Schema、AssistantSettings、默认预设、系统提示词装配逻辑和 AgentSession 入口；未修改被调查仓库源码
 >
@@ -22,7 +22,7 @@ Cherry Studio 的角色系统核心对象是 **`Assistant`**（助手），一�
 - `modelId`（`"providerId::modelId"` 格式）：绑定默认模型
 - `groupId`：加入分组
 
-除普通助手会话外，Cherry Studio 还支持 **Agent Session**（`AgentSessionRuntimeService`）。它基于 Claude Code SDK 进入工具调用循环，消息使用独立的 `AgentSessionMessageBackend` 持久化。
+Agent 工作台另用 Agent 配置和独立的会话消息表。会话可交给 Claude Code、Pi Durable 或本地驱动，驱动负责适配原生会话，主进程保存产品消息和分支。
 
 ## 2. 配置入口与数据格式
 
@@ -51,7 +51,7 @@ assistant(
 
 ### 2.2 默认助手预设
 
-首次启动时，`DefaultAssistantSeeder` 自动写入一个空提示词的助手（Cherry 助手 / Cherry Assistant），绑定内置默认模型（`CHERRYAI_DEFAULT_UNIQUE_MODEL_ID`）。这是唯一的内置实例，不是多个预设角色的集合。
+首次初始化时，主进程确认库中没有活跃助手、话题和消息，再在事务中建立普通助手、空话题及根消息。系统首选语言为中文时助手名为 Cherry 助手，其余为 Cherie。默认提示词为空，模型来自内置预设。见 `src/main/data/db/seeding/seeders/defaultAssistantSeeder.ts:29-54` 和 `src/shared/data/presets/defaultAssistant.ts:5-20`。
 
 ### 2.3 资源目录（Catalog）
 
@@ -65,7 +65,7 @@ assistant(
 interface Assistant {
   id: string                  // UUID v4
   name: string                // 显示名称（min 1 字符）
-  prompt: string              // 系统提示词；空字符串 = 不注入 system 消息
+  prompt: string              // 系统提示词，空值时跳过人格段
   emoji: string               // Emoji 图标
   description: string         // 长描述
   settings: AssistantSettings // 见下节
@@ -82,18 +82,13 @@ interface Assistant {
 
 ### 3.2 系统提示词装配
 
-`assembleSystemPrompt` 函数（`src/main/ai/runtime/aiSdk/params/assembleSystemPrompt.ts`）：
+普通 Assistant 的系统提示按顺序拼接。先展开助手提示词中的变量，再按实际工具集补入延迟工具目录、引用规则、联网图片说明、Inline UI 指引与搜索日期。MCP 提供的指令在这些段落之后。最后附上默认回复语言，语言说明本身要求优先遵从上文指定的语言。详见 `src/main/ai/runtime/aiSdk/params/assembleSystemPrompt.ts:35-82`。
 
-1. 该函数在助手提示词字段非空时，先代入模型名等上下文完成变量替换，再写入系统提示；
-2. 工具集包含 `tool_search` 时，追加推迟工具的命名空间目录提示词；
-3. 首方查询工具带 citation-id 契约时，追加引用格式说明段，拼接位置见 `assembleSystemPrompt.ts:19-25,41-49`；
-4. 多段之间以空行连接，全部为空时返回 `undefined`。
-
-目前 `prompt` 是纯文本，支持变量替换但没有类似 AIO Hub 的多节点消息树；没有 few-shot 示例对话的原生存储字段。
+这意味着空提示词只会使人格段留空。工具、MCP 或语言偏好仍可生成系统消息，所有段落都为空时才省略整个系统提示。
 
 ### 3.3 会话绑定与历史快照语义
 
-会话（topic）只保存 `assistantId` 引用（`src/main/data/db/schemas/topic.ts:20`，另有 `activeNodeId`），不保存助手配置副本；每次发送请求都按 id 重读当前助手，因此修改助手后，既有会话的下一次请求立即使用新配置，属于"运行时引用"语义。
+会话（topic）只保存 `assistantId` 引用（`src/main/data/db/schemas/topic.ts:22`，另有 `activeNodeId`），不保存助手配置副本；每次发送请求都按 id 重读当前助手，因此修改助手后，既有会话的下一次请求立即使用新配置，属于"运行时引用"语义。
 
 重读发生在请求构造阶段：先解析模型，再按 id 读取助手，最后用当前 prompt/settings/tools 构建请求参数（链路见本节末尾源码定位）。
 
@@ -105,14 +100,14 @@ interface Assistant {
 
 | 链路环节 | 源码定位 | 说明 |
 | --- | --- | --- |
-| 模型解析与助手读取 | `modelResolution.ts:32-45` | `resolveAssistantModelId` 解析助手模型后，助手数据服务按 id 读取助手记录 |
+| 模型解析与助手读取 | `modelResolution.ts:36-49` | `resolveAssistantModelId` 解析助手模型后，助手数据服务按 id 读取助手记录 |
 | 请求构造 | `AiService.ts` | `getProviderAndModel` 再次按 `request.assistantId` 读取助手 |
 | 参数构建 | `assembleSystemPrompt.ts` | `buildAgentParams` 直接读取助手提示词 |
-| 消息快照字段 | `src/main/data/db/schemas/message.ts:39-41`、`src/shared/data/types/message.ts:396-402` | 快照字段定义 |
+| 消息快照字段 | `src/main/data/db/schemas/message.ts:39-41`、`src/shared/data/types/message.ts:423-429` | 快照字段定义 |
 | 快照写入 | `PersistentChatContextProvider.ts:39-55,246` | `buildAssistantMessageSnapshot` 写入点 |
-| 重新生成分支 | `modelResolution.ts:53-64` | `resolvePersistentSiblingsGroupId` 解析兄弟分组 id |
+| 重新生成分支 | `modelResolution.ts:57-68` | `resolvePersistentSiblingsGroupId` 解析兄弟分组 id |
 
-重新生成不是覆盖：前端入口 `regenerateWithCapabilities`（`src/renderer/pages/home/hooks/useChatWriteActions.ts:304`）发起流式请求，主进程在重生成分支中为回复继承或新分配 `siblingsGroupId`，在原用户消息下新建 assistant 兄弟占位，旧回复保留——与 AIO Hub 的"同历史分支重新生成对比"语义一致。
+重新生成会在原用户消息下建立新的兄弟回复，旧回复仍可查看。前端入口见 `src/renderer/pages/home/hooks/useChatWriteActions.ts`，活动路径与持久化见 [会话与消息管理](../会话与消息管理/Cherry-Studio-会话与消息管理调查笔记.md)。
 
 另外，"从历史节点开新分支"采用持久化空 user 叶子（`reserveBranch`/`fill-reserved`），该语义属会话与消息管理类目。
 
@@ -170,53 +165,35 @@ interface AssistantSettings {
 
 ### 5.1 知识库
 
-`knowledgeBaseIds` 关联的知识库在对话时参与 RAG 召回。每个知识库有独立的向量索引；调用方式和召回策略由全局设置决定，不在 Assistant 层单独配置。
+助手绑定和本轮选择共同限定知识工具的检索范围。模型先搜索候选，再决定是否读取命中原文。详见 [检索增强与认知编排](../检索增强与认知编排/Cherry-Studio-检索增强与认知编排调查笔记.md)。
 
 ### 5.2 Web 搜索
 
-`enableWebSearch` 开启后，`web_search` 工具注入工具集；实际执行由全局 `extension.webSearch` 设置决定使用哪个搜索 provider（内置、bing、tavily、bocha、querit 五选一）。
+助手的联网开关参与搜索工具选择，具体服务由桌面端搜索设置提供。联网还影响系统提示中的图片说明和日期上下文。
 
 ### 5.3 图像生成
 
 `enableGenerateImage: true` 注入 `generate_image` 工具；依赖 Settings 中的 "画图模型" 配置（`defaultEmbeddingModel` 同层级的专用画图模型设置）。
 
-### 5.4 Claude Code Agent Session
+### 5.4 Agent 会话
 
-`src/main/ai/agentSession/AgentSessionRuntimeService.ts` 实现了独立的 Agent 会话路径，基于 Claude Code SDK 运行 Agent 循环，使用独立的持久化后端（`AgentSessionMessageBackend`）。这条路径不依赖 `AssistantSettings.mcpMode`，直接走 Claude Code 自己的工具注册表。启用入口在助手编辑器的"代码解释器"或 Agent 模式开关；工具权限和审批策略参见 [Cherry-Studio-Agent工具调查笔记.md](../Agent工具/Cherry-Studio-Agent工具调查笔记.md)。
+Agent 配置声明运行时类型，会话服务按类型选择驱动。内建的 Claude Code 和 Pi Durable 各有原生循环，本地 Agent 由外部程序的预设适配器连接。类型定义见 `src/shared/data/api/schemas/agents.ts:53-54`，注册见 `src/main/ai/runtime/registerDrivers.ts:255-258`。
+
+Agent 的提示词还包括工作区和插件上下文。构造器把角色指令、记忆及当前目录等内容分段组合，对可编辑段应用覆盖值。封闭环境和系统工作区跳过插件上下文采集，其他工作区可以按实际路径查询插件。见 `src/main/ai/agents/prompt/buildAgentPrompt.ts:102-104,145-182`。
 
 ## 6. 内置角色方向
 
-Cherry Studio 只有一个内置助手实例（空提示词的 "Cherry 助手"），不预置多个角色人格。角色的个性化完全靠用户的 `prompt` 字段，以及从资源目录市场导入的模板。
-
-需要区分：**内置 cherry-assistant Agent**（`resources/builtin-agents/cherry-assistant/`）走的是 Claude Code Agent 路径的内置 Agent 体系，与 `DefaultAssistantSeeder` 生成的普通 Assistant 实例是两套对象：前者是 Agent（有 SOUL/工具白名单），后者是空提示词助手——"只有一个内置助手、不预置多角色人格"的结论只适用于 Assistant 体系。Agent 目录包含以下文件：
-
-- `SOUL.md`
-- `agent.json`
-- `product-manifest.json`
-
-Legacy v1 代码（`LegacyAssistant` 类型）显示旧版本曾有更多字段，v2 迁移时做了精简：主要能力保留在 `AssistantSettings` 中，或移到了独立关联表。旧版字段（部分列举）包括：
-
-| 旧版字段 | 说明 |
-| --- | --- |
-| `type`、`group` | — |
-| `messages` | 少样本示例对话 |
-| `enableUrlContext` | — |
-| `knowledgeRecognition` | — |
-| `regularPhrases` | — |
+默认普通助手与内建 Cherry Assistant 分属两个实体。后者随应用提供多语言指令、技能和运行时类型，资源清单选择 Pi Durable。宿主在代码中按内建角色授予工具与知识范围，角色描述文件只负责内容。见 `resources/builtin-agents/cherry-assistant/agent.json:1-26` 和 `src/main/ai/agents/builtin/builtinAgentCapabilities.ts:63-110`。
 
 ## 7. 导入与兼容性
 
-| 迁移路径 | 做法与边界 |
-| --- | --- |
-| 资源目录导入 | 助手模板可从市场导入，转换逻辑在 `resourceCatalog/` 与 `assistantTransfer.ts`；工具配置不随助手迁移，需在目标机器重新绑定 |
-| v1 → v2 迁移 | `AssistantMigrator.ts` 把旧版字段映射到新 Schema，`contextCount`、`toolUseMode` 等被废弃或并入助手设置层 |
-| SillyTavern / AIO Hub 迁移 | 没有官方路径，把源角色的系统提示词写入 `prompt` 字段即可；少样本对话与世界书没有原生对应字段 |
+助手导出支持单个对象和多条记录。导出项包含名称、图标、分组、提示词、描述及有序快捷短语。导入器接受单个对象或数组，规范化为可编辑草稿。这个格式主要迁移角色内容，目标端的模型、知识库和 MCP 绑定需要按本机资源选择。见 `src/renderer/utils/assistantTransfer.ts:78-163`。
 
 ## 8. 当前角色能力边界
 
-Agent 的运行时选项由 `AGENT_TYPES` 固定为 claude-code、pi、pi-durable 三种。创建与编辑界面依据模型兼容性筛选可选模型；`reasoning_effort` 已成为 Agent configuration 的持久字段，并进入运行时连接或 reconcile 判断，使同一 Agent 可按会话目标选择推理强度。清空 plan/small model tier 时服务层会持久化清除值，不再被旧配置回填。依据：`src/shared/data/api/schemas/agents.ts:54`、`src/main/ai/runtime/{claudeCode/ClaudeCodeRuntimeDriver,pi/PiRuntimeConnection,piDurable/PiDurableRuntimeConnection}.ts`、`src/shared/ai/agentRuntimeCapabilities.ts`。
+Agent 可持久化推理强度。更新配置时可以传入会话实际选中的模型作为校验依据，否则回到 Agent 的模型。运行时类型和推理强度分别决定驱动及模型参数。见 `src/shared/data/api/schemas/agents.ts:75-83,270-290`。
 
-Prompt 可按 Assistant 或 Agent 目标建立可见性绑定，配置对象仍由资源目录和数据服务持久化，而非在单次聊天中临时拼接。
+Prompt 可按 Assistant 或 Agent 目标建立可见性绑定，配置对象仍由资源目录和数据服务持久化。
 
 Global Memory 的范围说明与概览文档明确了记忆的归属边界，但本次未运行验证跨会话召回的实际效果。依据：`src/shared/ai/agentRuntimeCapabilities.ts`、`src/shared/ai/piModelCompatibility.ts`、`src/renderer/pages/settings/PromptSettings.tsx`、`src/main/data/services/PromptService.ts`、`docs/dev/references/memory/overview.md`。
 
@@ -224,11 +201,11 @@ Global Memory 的范围说明与概览文档明确了记忆的归属边界，但
 
 - `cherry-studio/src/shared/data/types/assistant.ts`：`AssistantSchema`、`AssistantSettingsSchema`、`DEFAULT_ASSISTANT_SETTINGS`。
 - `cherry-studio/src/main/data/db/schemas/assistant.ts`：数据库表定义及 `AssistantSettings` 存储策略。
-- `cherry-studio/src/main/data/db/seeding/seeders/defaultAssistantSeeder.ts`：默认助手种子逻辑。
-- `cherry-studio/src/shared/data/presets/defaultAssistant.ts`：默认助手预设数据。
-- `cherry-studio/src/main/ai/runtime/aiSdk/params/assembleSystemPrompt.ts`：提示词装配逻辑。
-- `cherry-studio/src/main/ai/runtime/aiSdk/params/buildAgentParams.ts`：API 参数构建总控。
-- `cherry-studio/src/main/ai/agentSession/AgentSessionRuntimeService.ts`：Agent Session 运行时。
+- `src/main/data/db/seeding/seeders/defaultAssistantSeeder.ts`：默认助手种子逻辑。
+- `src/shared/data/presets/defaultAssistant.ts`：默认助手预设数据。
+- `src/main/ai/runtime/aiSdk/params/assembleSystemPrompt.ts`：提示词装配逻辑。
+- `src/main/ai/runtime/aiSdk/params/buildAgentParams.ts`：API 参数构建总控。
+- `src/main/ai/agentSession/AgentSessionRuntimeService.ts`：Agent Session 运行时。
 - `cherry-studio/src/renderer/types/assistant.ts`：渲染层类型（含 `LegacyAssistant` 废弃类型）。
 
 ## 10. 调查边界

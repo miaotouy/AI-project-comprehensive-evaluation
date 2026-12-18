@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Hermes Agent、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenClaw、OpenCode、Pi、RikkaHub、Risuai、SillyTavern、VCPChat、VCPMobile、VCPToolBox
 >
-> 对比更新日期：2026-12-11
+> 对比更新日期：2026-12-18
 >
 > 依据：会话与消息管理、对话请求与上下文、Chat UI、消息渲染器四个类目的单项目调查笔记及横向对比（含 VCPMobile 2026-11-04 调查，快照 `5fa2eb09`）；OpenClaw 依据 [OpenClaw-Chat 调查笔记](OpenClaw-Chat调查笔记.md)（端到端主链、会话与消息事实源、专项交接点，均为静态源码主链确认、未运行验证）；RikkaHub 依据本目录 2026-11-04 的 [RikkaHub-Chat 调查笔记](RikkaHub-Chat调查笔记.md)（端到端主链、Room 双表节点与候选分支、回合制整会话落库、内嵌 Web 服务复用同一 ChatService，快照 `903e058b`，均为静态源码确认、未运行验证）；本文档只保留跨层综合结论
 >
@@ -16,7 +16,7 @@
 
 二十二个项目里，"消息构建""分支""搜索""流式持久化""中断"虽然名称相近，底层实现却分属不同层次。样本覆盖 IM 事件流水线（AstrBot）、主进程会话运行时（DeepChat）、已发布应用的服务端聊天/工作流调用面（Dify）、独立 Agent 后端（Hermes Agent）、前端直连模型（Jan、NextChat）、服务端协同聊天系统（Open WebUI）、主链尚未接通持久化的薄客户端（Manifold Desktop）、前端内存权威 + 整库增量编码落盘的无路由单页应用（Risuai）、终端本地 Agent 会话运行时（Pi）、服务端 Agent 会话运行时（OpenCode）、事件溯源驱动循环的 Agent 会话运行时（DeepSeek Harness）、以本机 Gateway 为控制平面、多渠道与自有界面共用同一会话主链的本地 Agent 运行时（OpenClaw）、原生 Android 上把消息拆成「节点 + 候选」两表、分支用选中下标表达、回合成功才整会话落库、并由内嵌 Web 服务复用同一 ChatService 的 RikkaHub，以及 Android 优先、本地 SQLite 投影远端 VCP 服务 SSE 的客户端（VCPMobile）。VCPToolBox 不提供最终用户聊天 UI，仅参与消息构建与网关编排对比。
 
-AIO Hub 的排队语义已明确到“目标父节点至根路径”：同一路径顺序等待，空闲分支可并行生成；Cherry Studio 的 Agent 聊天统一接入 Claude Code、Pi 与 Pi-Durable，DeepSeek Harness 则由独立服务托管 Web 子进程。VCPChat 的聊天视图、流投影和历史写入已拆为各自的所有者，因此也进一步说明聊天主链的生命周期与消息磁盘事实源是两层问题。
+AIO Hub 的排队语义已明确到“目标父节点至根路径”：同一路径顺序等待，空闲分支可并行生成；Cherry Studio 的 Agent 聊天统一接入 Claude Code、Pi Durable 与本地 Agent，DeepSeek Harness 则由独立服务托管 Web 子进程。VCPChat 的聊天视图、流投影和历史写入已拆为各自的所有者，因此也进一步说明聊天主链的生命周期与消息磁盘事实源是两层问题。
 
 ## 跨层综合结论
 
@@ -24,7 +24,7 @@ AIO Hub 的排队语义已明确到“目标父节点至根路径”：同一路
 
 1. **谁是消息的规范拥有者。** Chatbox、Cherry Studio、Jan 把 SDK 当作调用层契约，Session/Topic/Thread 仍由应用定义；AIO Hub、LobeHub、DeepChat 把规范放在自研运行时；Hermes Agent、Open WebUI 放在独立后端；SillyTavern 和 VCPChat 则依靠原始消息与扩展字段/协议标记。这个边界影响历史数据能否脱离当前 Provider 解释，也影响接入新 Provider 时只需增加适配器，还是要增加一套请求分支。
 2. **标准化发生在哪一层。** 调用层标准化（Chatbox、Cherry Studio、Jan）主要处理 Provider 流差异；主进程/运行时标准化（LobeHub、AIO Hub、DeepChat）还统一工具、上下文和展示投影；AstrBot、Hermes Agent、Open WebUI 分别通过事件准入与运行时会话、Agent 会话后端和协同服务承接这些职责；VCPToolBox 的普通兼容转发多由调用方持有历史，OneRing 分支另有按 Agent 的 SQLite 消息与提交记录。仅看依赖中是否出现 SDK，无法判断系统的标准化范围，比较时要先区分所在层级。
-3. **Agent 是否被视为普通消息的扩展。** Cherry Studio 选择单独的 Claude Code SDK；DeepChat 把 Agent turn、pending input 和工具交互变成主进程 transcript 的一部分；Hermes Agent 让子代理本身成为真实子会话；LobeHub/AIO Hub 在自研运行时中统一承接；SillyTavern/VCPChat 则通过字段或协议标记扩展。它们对审批、工具步骤、恢复状态和子会话可见性的表达能力并不相同。
+3. **Agent 是否被视为普通消息的扩展。** Cherry Studio 通过独立会话接入多种 Agent 运行时；DeepChat 把 Agent turn、pending input 和工具交互变成主进程 transcript 的一部分；Hermes Agent 让子代理本身成为真实子会话；LobeHub/AIO Hub 在自研运行时中统一承接；SillyTavern/VCPChat 则通过字段或协议标记扩展。它们对审批、工具步骤、恢复状态和子会话可见性的表达能力并不相同。
 4. **短期接入速度与长期语义控制的交换。** 成熟 SDK 可以减少 Provider 适配工作，但项目需要接受其事件模型和升级节奏；自研主链可以按产品语义设计消息树、流式落盘和工具循环，同时承担兼容性、测试和迁移责任。SillyTavern 的多分支兼容、AIO Hub 的协议一致性，分别体现了这两种取向。
 5. **故障应归因到哪里。** SDK 边界清晰时，可以把 Provider 错误与应用状态错误分层定位；协议/网关自研较多时，错误可能发生在消息重写、标记解释或递归工具循环中。排查这类问题需要同时保留原始请求、转换后请求和执行快照，否则很难定位模型输出偏差的具体环节。
 
@@ -75,18 +75,18 @@ OpenClaw 的聊天表面分自有界面与外部消息渠道两层，但两层�
 | 主进程权威 transcript、Agent 输入队列与工具交互 | DeepChat | main/renderer 之间仍有 IPC revision、cursor 和事件顺序边界 |
 | CLI/TUI/桌面共用 Agent 后端、跨压缩 lineage | Hermes Agent | 会话句柄（sid）与持久 session id 必须区分，压缩轮转后按 lineage root 重锚 |
 | 本地模型、AI SDK 流式 UI 与消息版本树 | Jan | 桌面端每轮整写 JSONL，未完成回合不恢复；对话面已扩展为普通 Chat、Cowork 与独立 Agent CLI/TUI（Rust Agent 后端、可用远程 Provider 或本机模型）三个 |
-| 应用层树与分支记忆 | AIO Hub | 共享后台持有生成与 SQLite 会话；持久化搜索投影可定位消息；重启结算遗留任务，窗口通过事件游标重连，真实恢复未运行复现 |
+| 应用层树与分支记忆 | AIO Hub | 共享后台持有生成与 SQLite 会话；会话按最近用户发言排序，工作区作品与画布审查卡可随回复交付；重启结算遗留任务，窗口通过事件游标重连，真实恢复未运行复现 |
 | 简单会话记录、归档优先于删除 | Chatbox | 恢复归档不会重排，拖拽排序仅限同分组 |
 | Agent 工具过程的可观察流程 | LobeHub | 主聊天 Provider 不传静态 messages；全局 transcript 单向镜像至会话投影，不能再按双份事实源解释；生成中允许发送后续内容并保留停止入口 |
 | 纯客户端部署，集中保存 Mask、摘要和工具状态 | NextChat | IndexedDB/localStorage 是主存储，本地数据与同步边界需单独评估 |
 | 服务端权限、分享、多模型与跨实例任务控制 | Open WebUI | history/消息表双写，Socket.IO 事件状态组合较多 |
 | 文件级分支、检查点与社区扩展 | SillyTavern | 长聊天不虚拟化；正则按展示、prompt、存储位置分层，渲染结果可能随聊天长度变化；删除消息默认级联删除其前的工具调用系统消息 |
-| 多角色群聊与长期 Topic 关系 | VCPChat | 单聊本地与远端中止分别交接，部分失败/取消仍保存；FlowLock 内存运行与 Topic 持久请求区分，桌宠闲时搭话另有条件唤醒链 |
+| 多角色群聊与长期 Topic 关系 | VCPChat | 单聊先停本地流，短时停止可撤回问答，其他取消可保存部分内容；FlowLock 内存运行与 Topic 持久请求区分，桌宠闲时搭话另有条件唤醒链 |
 | 终端编码 Agent、追加树与可编辑模型投影 | Pi | 首用户消息即可建会话文件，context_edit 追加记录覆盖/排除当前分支投影；MCP与脚本工具已装配。durable第二栈按副作用安全声明决定重放，消息级FTS仍只在p2插件链 |
 | 服务端 Agent 会话运行时、事件广播与多前端共用 | OpenCode | SQLite 权威 + SSE 投影；删除式 revert 与复制式 fork；无消息级全文搜索；Web/TUI 两套渲染栈 |
 | 事件溯源驱动循环、插件层循环控制与 headless 一键任务 | DeepSeek Harness | turn/step 边界全部是 durable 事件、可重放重建；模型可见 ⟺ 已记录；内置无 turn 预算；与 pi 无循环继承证据（仅 llm-pi-ai 适配层） |
 | 前端内存权威、无路由多载体单页应用与整库增量编码存档 | Risuai | 重roll 候选不落盘；分支为整份会话副本加注释回链，非消息树；未找到消息级搜索索引 |
-| Android 优先的 SQLite 投影、Rust 焦点与窗口仲裁 | VCPMobile | Topic 线性历史，终态事务维护 FTS/缓存；全局搜索带消息身份跳转，锚点阅读窗口由 Rust 加载；执行循环归远端，设备 CLI 另有本机 job |
+| Android 优先的 SQLite 投影、Rust 焦点与窗口仲裁 | VCPMobile | Topic 内为线性历史，分支复制到独立话题，终态事务维护全文索引与缓存；全局搜索带消息身份跳转，锚点阅读窗口由 Rust 加载；执行循环归远端，设备 CLI 另有本机 job |
 | 本机 Gateway 控制平面、多渠道与自有界面共用会话主链 | OpenClaw | per-agent SQLite 追加型 transcript 是消息唯一事实源，session key 与 generation 分离、轮换保留历史；FTS 只索引活动路径文本；渠道消息框与自有界面都不持有消息主副本；控制消息/工具卡与聊天气泡分开建模；实时事件为派生投影（静态主链确认，未运行验证） |
 | 原生 Android、Room 双表节点与候选分支、回合制整会话落库、内嵌 Web 复用同一会话主链 | RikkaHub | 消息与节点分两表、分支为节点内候选加选中下标而非消息树，没有独立分支实体；生成期只改内存、成功回合才整会话重写落库；同会话严格串行、无 steer，再次发送即排队；后台记忆整理按条件独立唤醒，用户定时任务与系统级调度未确认；未找到向量检索（静态主链确认，未运行验证） |
 

@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/CherryHQ/cherry-studio`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`e2fd716e569c73c1baa4ac226b6b0607792cdb9d`（分支：`main`）
+> 代码快照：`9ef321d34e58aaabea2e9d241e43ba3d4c4f0036`（分支：`main`）
 >
 > 调查方式：只读源码梳理；未修改目标仓库；调查时无未提交修改
 >
@@ -26,13 +26,9 @@ Cherry Studio 当前生产代码把一条 LLM 渠道表示为 SQLite 中的一�
 
 凭据管理上，一条 Provider 可保存多个带 ID、标签和启停状态的 API Key，并在请求之间 round-robin；OAuth、AWS、GCP、Azure 等认证也统一进入 `authConfig`。Renderer 读取普通 Provider 时看不到 Key 或 Token，真实凭据只在 Main/Data API 内部使用。
 
-但高可用能力仍然有限（用户可配置的重试/fallback 默认关闭）：
-
-- 多 Key 的基础选择仍是跨请求轮询，没有持久化失败计数、Key 健康状态、429 熔断或自动恢复；启用 model-retry 后，同一请求可把同一 Provider 的其他已启用 Key 解析为临时候补。
-- 普通聊天默认 `maxRetries: 0`，除非调用方显式覆盖（AI SDK 层）；
-- **model-retry**：聊天调用入口用 ai-retry 的重试包装包住普通模型，同一模型的瞬态错误（429/503/529 等）按 `chat.retry.*` 偏好重试，并可配置按能力约束解析的 fallback 模型；但偏好 `chat.retry.enabled` **默认 false**，且请求级 `maxRetries: 0` 会显式关闭包装。因此普通聊天默认不重试，跨 Provider failover **默认没有**，用户可在设置里开启同模型重试 + 模型 fallback；
+普通聊天有三层选择。跨请求的轮询决定首个 Key，同一请求遇到 401 或 429 可以继续尝试同渠道的其他 Key，用户配置的模型重试和候补模型另行生效。即使模型重试偏好关闭，符合条件的请求仍可换 Key。具体条件见第 4、8 节。
 - 没有渠道权重、优先级、成本或延迟路由；
-- 设置页的批量健康检查会测试每个模型与每个 Key 并显示延迟，但结果不参与运行时调度。
+设置页批量检查各模型与 Key 并显示延迟。诊断结果仅用于展示。
 
 Provider Key、OAuth Token 和云 IAM 凭据以 SQLite JSON 文本字段落在 `<Electron userData>/cherrystudio.sqlite`，当前没有 SQLCipher、字段加密或系统 Keychain。**备份覆盖已接通 SQLite**（见 §3.4）：v7 直接备份的 full/slim 两种布局都包含 `cherrystudio.sqlite`，恢复时经 checkpoint + 崩溃安全 promotion 门落回数据库。
 
@@ -68,7 +64,7 @@ Assistant / 全局默认模型 / @模型
 
 ## 1. Provider Registry 与用户实例
 
-### 1.1 三层数据，而不是一份完整配置
+### 1.1 渠道配置的三个层次
 
 内置 Provider 和模型目录的真源在 provider-registry 包的数据目录。预设 seeder 只插入数据库中不存在的 Provider，不覆盖用户已经修改的行。
 
@@ -113,13 +109,13 @@ Provider 创建后默认 `isEnabled: false`。启用动作会把它移到同组�
 - 启停状态和排序；
 - 模型差量。
 
-因此“官方 OpenAI + 两个 OpenAI 兼容中转”可以表达为三个 Provider 实例，而不是挤在一个 Provider 的上游数组中。
+因此“官方 OpenAI + 两个 OpenAI 兼容中转”可以表达为三个 Provider 实例，各有独立身份。
 
 内置预设行不能删除；用户复制出的预设实例和纯自定义 Provider 可以删除。删除 Provider 时关联模型通过外键级联处理，模型 Pin 等引用也由服务层清理。
 
 ### 1.4 配置生命周期与管理入口
 
-Cherry Studio 的渠道配置管理入口是 Electron 桌面端的 Provider Settings 页面。Renderer 通过 Data API 访问 Main 进程中的 ProviderService；ProviderService 再以 SQLite 的 `user_provider` 行为写入单位。设置页列表支持查看、搜索、按启用状态过滤和拖拽排序；详情页显示认证、模型列表、连接测试以及启停开关。列表项的上下文菜单和详情页 Header 分别提供编辑、复制、删除和启停入口，静态代码确认了这些事件绑定，但本次没有启动应用验证弹窗、保存后的刷新和不同平台上的实际表现（`src/renderer/pages/settings/ProviderSettings/ProviderList/ProviderList.tsx:36-328`、`ProviderListItemWithContextMenu.tsx:43-80`、`ProviderHeader.tsx:16-91`）。
+Cherry Studio 的渠道配置管理入口是 Electron 桌面端的 Provider Settings 页面。Renderer 通过 Data API 访问 Main 进程中的 ProviderService；ProviderService 再以 SQLite 的 `user_provider` 行为写入单位。设置页列表支持查看、搜索、按启用状态过滤和拖拽排序；详情页显示认证、模型列表、连接测试以及启停开关。列表项的上下文菜单和详情页 Header 分别提供编辑、复制、删除和启停入口，静态代码确认了这些事件绑定，但本次没有启动应用验证弹窗、保存后的刷新和不同平台上的实际表现（`src/renderer/pages/settings/ProviderSettings/ProviderList/ProviderList.tsx:36-330`、`ProviderListItemWithContextMenu.tsx:42-72`、`ProviderHeader.tsx:17-93`）。
 
 已有渠道和新建渠道的操作范围并不完全相同：
 
@@ -129,27 +125,27 @@ Cherry Studio 的渠道配置管理入口是 Electron 桌面端的 Provider Sett
 |---|---|---|---|
 | 查看 | **源码确认**：列表读有效 Provider，详情读单个 Provider、认证资源和模型资源 | **源码确认**：创建成功后选中并进入同一详情页 | `useProvider.ts` 的 `/providers`、`/providers/:providerId` 及子资源查询 |
 | 新增 | **不适用**：已有行不能通过“新增”改变 ID | **源码确认**：可从空白自定义流程创建，也可复制一个 Provider 作为新实例；新 ID 由 Renderer 生成，数据库默认禁用 | `useProviderEditor.ts:21-53,136-149`；`ProviderService.create()` 默认 `isEnabled: false` |
-| 编辑 | **源码确认**：可改名称、默认文本端点、认证配置、Endpoint 覆盖、Provider 设置、能力覆盖和 API Key；列表编辑抽屉当前只提交名称、默认端点和 Logo，Base URL/Key 等在详情页管理 | **源码确认**：创建表单可填写名称、首个 API Key、自定义 Endpoint；复制流程只把来源的预设关系和部分端点信息带入，不复制凭据 | `ProviderEditorDrawer.tsx:352-425`；`providers.ts:61-115`；`ProviderService.update():386-488` |
-| 复制 | **源码确认**：预设实例可作为模板复制；复制后生成独立 API Key 池、Endpoint 覆盖、设置、模型差量、启停状态和排序 | **源码确认**：复制结果本身仍是新建流程，可继续选择预设实例来源 | `ProviderList.tsx:248-265`；`ProviderEditorDrawer.tsx:396-425` |
-| 启用/停用 | **源码确认**：详情 Header 的 Switch 写入 `isEnabled`；从停用变启用时事务内移到同组首位；列表过滤只改变显示 | **源码确认**：创建后保持停用，需用户在详情页手动启用；**静态推断**：有模型时部分 onboarding 流程可自动启用 | `ProviderHeader.tsx:24-85`；`ProviderService.update():382-384,462-471`；`providerEnablement.ts` |
+| 编辑 | **源码确认**：可改名称、默认文本端点、认证配置、Endpoint 覆盖、Provider 设置、能力覆盖和 API Key；列表编辑抽屉当前只提交名称、默认端点和 Logo，Base URL/Key 等在详情页管理 | **源码确认**：创建表单可填写名称、首个 API Key、自定义 Endpoint；复制流程只把来源的预设关系和部分端点信息带入，不复制凭据 | `ProviderEditorDrawer.tsx:352-426`；`providers.ts:61-115`；`ProviderService.update():386-488` |
+| 复制 | **源码确认**：预设实例可作为模板复制；复制后生成独立 API Key 池、Endpoint 覆盖、设置、模型差量、启停状态和排序 | **源码确认**：复制结果本身仍是新建流程，可继续选择预设实例来源 | `ProviderList.tsx:250-267`；`ProviderEditorDrawer.tsx:396-426` |
+| 启用/停用 | **源码确认**：详情 Header 的 Switch 写入 `isEnabled`；从停用变启用时事务内移到同组首位；列表过滤只改变显示 | **源码确认**：创建后保持停用，需用户在详情页手动启用；**静态推断**：有模型时部分 onboarding 流程可自动启用 | `ProviderHeader.tsx:25-87`；`ProviderService.update():382-384,462-471`；`providerEnablement.ts` |
 | 删除 | **源码确认**：自定义渠道和复制出的预设实例可删除；规范预设行被 Main 侧拒绝；删除同时清理关联模型 Pin 和 Logo 引用 | **源码确认**：新建但尚未成为规范预设的实例适用同一删除规则 | `ProviderService.delete():811-868`；删除前由 `ConfirmActionPopup` 二次确认 |
-| 导入 | **未找到**通用文件导入；**源码确认**已找到 Provider deep link 导入，先确认再按 ID 新建或更新端点，并追加 API Key | **源码确认**：新 ID 走 create；已有 ID 走 update，因而不是纯新增操作 | `useProviderDeepLinkImport.ts:41-136` |
-| 导出 | **未找到** Provider 专用导出按钮、导出 DTO 或导出文件格式；**源码确认**通用备份会包含 SQLite，因此属于数据库级备份而不是脱敏渠道导出 | **静态推断**：同样随 SQLite 备份，没有单独的新建渠道导出路径 | `LegacyBackupManager.ts` 的 v7 full/slim 备份路径；Provider API schema 未声明 export 路由 |
-| 连接测试 | **源码确认**详情页可对单个渠道选择模型和 Key 发起最小请求，也可批量检查模型与 Key；**源码确认**诊断结果不改变启停或 Key 健康状态 | **源码确认**新建流程保存后才有正式 Provider ID；创建抽屉自身没有独立连接测试按钮 | `useProviderConnectionCheck.ts`、`checkModelsHealth.ts`；`ProviderEditorDrawer.tsx:508-516` |
+| 导入 | **未找到**通用文件导入；**源码确认**已找到 Provider deep link 导入，先确认再按 ID 新建或更新端点，并追加 API Key | **源码确认**：新 ID 走 create；已有 ID 走 update | `useProviderDeepLinkImport.ts:41-136` |
+| 导出 | **未找到** Provider 专用导出按钮、导出 DTO 或导出文件格式；**源码确认**通用备份会包含 SQLite，因此属于数据库级备份，内含渠道凭据 | **静态推断**：同样随 SQLite 备份，没有单独的新建渠道导出路径 | `LegacyBackupManager.ts` 的 v7 full/slim 备份路径；Provider API schema 未声明 export 路由 |
+| 连接测试 | **源码确认**详情页可对单个渠道选择模型和 Key 发起最小请求，也可批量检查模型与 Key；**源码确认**诊断结果不改变启停或 Key 健康状态 | **源码确认**新建流程保存后才有正式 Provider ID；创建抽屉自身没有独立连接测试按钮 | `useProviderConnectionCheck.ts`、`checkModelsHealth.ts`；`ProviderEditorDrawer.tsx:509-521` |
 
-这里的“配置文件”需要分成两种含义。SQLite 文件 `<Electron userData>/cherrystudio.sqlite` 是渠道和凭据的持久化文件，但源码没有把它暴露为面向用户的逐渠道编辑器；直接修改数据库属于未支持的外部操作。另一种是 Code CLI 的外部配置文件，例如 Claude、Codex、OpenCode、Gemini、Qwen、Kimi 和 Pi 的 JSON、TOML 或 dotenv 文件。Code 页面可以读取这些文件生成草稿，也可以在启用或编辑当前 CLI Provider 时写回文件；Main 侧只接受预先枚举的 target，并负责路径解析、原子写入、权限和回滚。这些文件表达的是“当前选中的 Provider/模型如何注入外部 CLI”，不是 `user_provider` 的替代存储，也没有 Provider 列表级的复制、删除或渠道健康测试（`src/shared/utils/cliConfig.ts:11-98`、`src/shared/ipc/schemas/codeCli.ts:61-82`、`src/renderer/pages/code/cliConfig/draft.ts:24-33,108-185`）。
+渠道实例和凭据保存在应用数据目录的 SQLite 数据库。外部 CLI 还有各自的配置文件。本地 Agent 页从这些文件生成草稿，主进程按工具允许的目标写回。配置范围见 `src/shared/cliConfig/targets.ts`，草稿转换见 `src/renderer/services/cliConfig/draft.ts`。
 
-Code CLI 的启停语义也不同于普通 Provider。选择外部 CLI Provider 时，页面先解析保存的模型和凭据、写入 CLI 配置文件，成功后才把该 Provider 记为当前项；取消选择时先清理 Cherry 管理的配置文件，再清除当前项。若没有可解析模型，启用操作会打开配置面板而不是创建一个新的 LLM Provider。所谓 own login 是外部 CLI 自己的登录配置，Cherry 会清理其管理的凭据和模型字段，但可以保留工具参数；这属于 CLI 连接选择，不是普通 Provider 的 `isEnabled` 开关（`useConfigPanelController.ts:222-325`）。
+启用 CLI 配置时，页面先解析模型和凭据，成功写入文件后才切换当前项。若缺少可解析的模型，页面打开配置面板。切回外部程序自行登录时，Cherry 清理自己管理的模型及凭据字段，其他工具参数可以保留。
 
 按入口归纳，本次源码范围得到以下边界：
 
 - **配置文件**：SQLite 可确认是持久化真源；Code CLI 文件可读、编辑和写回，支持按工具批量写入以及 Codex `auth.json` 删除。未找到面向普通 Provider 的 JSON/YAML 导入导出文件格式，也未找到文件级渠道复制或连接测试。
 - **CLI**：仓库中的 Code CLI 功能负责启动外部 Claude Code、Codex 等工具，并为其写入配置；未找到 Cherry 自身用于 Provider CRUD 的命令行入口。外部 CLI 的命令和登录界面属于外部项目，本次未调查。
 - **TUI**：本仓库未找到 TUI 组件、终端渠道管理命令或 TUI Provider CRUD 入口；结论是“本次未找到”，不是对外部 CLI TUI 能力的否定。
-- **Web**：API Gateway 是本地 HTTP 推理网关，提供 `/v1/models` 和聊天协议接口，读取已启用 Provider/模型；未找到通过 Web API 管理 `user_provider` 的 CRUD、导入导出或连接测试路由。它可以启停网关本身，但这不是渠道启停（`src/main/features/apiGateway/utils/models.ts:42-123`、`docs/dev/references/api-gateway/README.md`）。
+- **Web**：API Gateway 是本地 HTTP 推理网关，提供 `/v1/models` 和聊天协议接口，读取已启用 Provider/模型；未找到通过 Web API 管理 `user_provider` 的 CRUD、导入导出或连接测试路由。它可以启停网关本身，但这不是渠道启停（`src/main/features/apiGateway/utils/models.ts:45-149`、`docs/dev/references/api-gateway/README.md`）。
 - **桌面端**：这是源码确认的完整渠道管理入口，覆盖查看、新增、编辑、复制、启停、删除、deep link 导入和连接检查；没有 Provider 专用导出，数据库级备份另见 §3.4。
 
-默认预设与用户配置的生命周期是 insert-only seed 加读取时合并。应用启动或 Registry 变更不会覆盖用户行；未被用户覆盖的端点、适配器和模型元数据可以随 Registry 更新。新建自定义 Provider 没有 `presetProviderId` 时只拥有用户提交的配置，复制预设则继续继承来源的 Registry 元数据。更新 Endpoint 时服务层会把等于 Registry 基线的字段投影掉，避免一次普通编辑把默认值永久冻结到用户行（`ProviderService.ts:160-200,335-378,424-445`）。
+默认预设与用户配置的生命周期是 insert-only seed 加读取时合并。应用启动或 Registry 变更不会覆盖用户行；未被用户覆盖的端点、适配器和模型元数据可以随 Registry 更新。新建自定义 Provider 没有 `presetProviderId` 时只拥有用户提交的配置，复制预设则继续继承来源的 Registry 元数据。更新 Endpoint 时服务层会把等于 Registry 基线的字段投影掉，避免一次普通编辑把默认值永久冻结到用户行（`ProviderService.ts:152-192,334-377,426-446`）。
 
 ## 2. Endpoint 与 Adapter 路由
 
@@ -195,7 +191,7 @@ API Key 独立保存在 `apiKeys` 数组中；OAuth access/refresh token、AWS a
 
 外部 CLI 认证是另一类边界：Claude Code Agent Runtime 等可以依赖 SDK/CLI 自己的认证与重试事件，不应把它们当成普通 Chat Provider 的 API Key 路由能力。
 
-### 3.2 Renderer 默认拿不到秘密
+### 3.2 渲染进程的凭据可见范围
 
 合并入口将 `apiKeys` 映射为不含 `key` 的运行时条目，只暴露 ID、标签和启停状态；认证配置也只投影为 `authType`。需要编辑凭据时，设置页调用专用 Data API 资源；普通 Provider 列表和聊天业务不会收到完整秘密。
 
@@ -215,14 +211,14 @@ API Key 独立保存在 `apiKeys` 数组中；OAuth access/refresh token、AWS a
 
 ### 3.4 备份已覆盖 SQLite
 
-当前真实接线的备份引擎是 `LegacyBackupManager`——类名 `BackupManager`，文件头仍标注 `@deprecated LEGACY v1 CODE — retained as the active compatibility backup engine while v2 backup is unfinished`；其 direct backup 采用 **v7 full/slim 双布局**（`LegacyBackupManager.ts:1-15,192-230,292-406`）：
+文件头把备份管理器标为旧版兼容实现。当前直接备份仍由该服务处理，版本号为 7，完整与精简备份都包含 SQLite 数据库。见 `src/main/services/LegacyBackupManager.ts:1-13,69,245-274`。
 
 ```text
 full 布局：Data/ + IndexedDB/ + Local Storage/ + cache.json + metadata.json
 slim 布局：Data/cherrystudio.sqlite + cache.json（可选）
 ```
 
-也就是说 **`cherrystudio.sqlite`（含 Provider、模型、聊天等全部 v2 业务数据与凭据）会进入真实备份**，full 与 slim 两种布局都包含它，不再局限于 IndexedDB/Local Storage/Data 三件套。恢复侧把归档里的 SQLite 先复制到 work 库，再经 `src/main/data/db/restore/` 的 checkpoint + 崩溃安全 promotion 门原子替换（`LegacyBackupManager.ts:972-973,1063`），失败时保留旧库。另有配套行为：备份前对 AI stream/agent/channel 写方做 quiesce（`BACKUP_ACTIVE_WRITERS_ERROR_CODE`）、跳过 LevelDB `LOCK` 等被占用文件、自动备份间隔跨重启保持。
+也就是说 **`cherrystudio.sqlite`（含 Provider、模型、聊天等全部 v2 业务数据与凭据）会进入真实备份**，full 与 slim 两种布局都包含它，不再局限于 IndexedDB/Local Storage/Data 三件套。恢复侧把归档里的 SQLite 先复制到 work 库，再经 `src/main/data/db/restore/` 的 checkpoint + 崩溃安全 promotion 门原子替换（`LegacyBackupManager.ts:1022-1023,1118`），失败时保留旧库。另有配套行为：备份前对 AI stream/agent/channel 写方做 quiesce（`BACKUP_ACTIVE_WRITERS_ERROR_CODE`）、跳过 LevelDB `LOCK` 等被占用文件、自动备份间隔跨重启保持。
 
 备份文件与数据库一样没有静态加密，凭据在归档里仍是明文 JSON 文本，因此备份会扩散 Provider 密钥；这与 §3.3 的磁盘明文结论同源。
 
@@ -240,19 +236,18 @@ slim 布局：Data/cherrystudio.sqlite + cache.json（可选）
 
 SDK 配置构建入口每次构造配置时调用一次该方法。连接检查可传 `apiKeyOverride`，从而精确测试某一个 Key 而不受轮询影响。
 
-### 4.2 无持久健康状态；可选重试层支持同请求换 Key
+### 4.2 单次请求中的候补 Key
 
-Key 条目没有错误次数、429 时间、熔断截止时间或健康分。普通请求失败后也不会调用 ProviderService 把该 Key 持久标坏。
+普通聊天从主凭据的记录标识出发，为当前渠道内其余已启用的 Key 建立候选。指定凭据覆盖值、主凭据缺少记录标识时，候选列表为空。显式要求零次重试或由调用方自行管理上下文时，流式入口跳过这条聊天包装路径。见 `src/main/ai/AiService.ts:971-1017` 和 `src/main/ai/runtime/aiSdk/retry/buildApiKeyFallbackModels.ts:26-38`。
 
-基础轮询的准确语义仍是“请求之间平均分配”。当用户启用 `chat.retry.*` 时，`buildApiKeyFallbackModels` 会把当前 Provider 其余已启用 Key 包装为同模型候补，供同一请求在认证或限流失败后继续尝试；这是请求内临时 failover，不会改变 Key 的持久状态。解析与构建见 `src/main/ai/runtime/aiSdk/retry/resolveApiKeyFallbacks.ts:5`、`buildApiKeyFallbackModels.ts:27`，调用点见 `src/main/ai/AiService.ts:639,802`。
+| 条件 | 当前请求的行为 |
+| --- | --- |
+| 主调用返回 SDK 可识别的 401 或 429，且有候选 | 依次尝试余下凭据，保持 Provider 和模型相同 |
+| 替换凭据已激活 | 同一包装实例保留当前候选位置，后续步骤可沿用 |
+| 候选耗尽 | 记录本次耗尽错误，外围模型策略决定是否还能继续 |
+| 新请求开始 | 重新按轮询状态选择首个凭据 |
 
-它仍不是：
-
-- 持久跳过认证失败 Key；
-- 按剩余额度、延迟或价格选择 Key；
-- 熔断一段时间后自动恢复。
-
-如果重试关闭，一个坏 Key 与一个好 Key 同时启用，请求仍可能按轮询节奏交替失败和成功；重试开启时可在当前请求内尝试其他 Key，但下一次请求仍从基础轮询状态开始。
+候选切换由 `src/main/ai/runtime/aiSdk/retry/createRetryableWrap.ts:297-350` 负责。临时选择和耗尽状态保留在请求包装器中。检查 Key 记录与轮询缓存时，本次未找到按失败次数持续熔断 Key 的写入路径。
 
 ## 5. 模型目录与同步
 
@@ -390,23 +385,16 @@ Assistant 保存一个 `UniqueModelId` 模型 ID；无 Assistant 的 Topic 使�
 
 ## 8. 重试、容错与网络
 
-普通 AI SDK Chat 在 `buildAgentParams()` 中显式设置：
+普通聊天的 SDK 重试次数默认是零，模型级开关默认关闭。主进程在 SDK 外层分别处理请求格式修正、候补 Key、瞬态故障重试和候补模型。开启模型重试或存在候补 Key 时，入口把 SDK 内层重试次数设为零，以便由外层统一处理。见 `src/main/ai/runtime/aiSdk/params/buildAgentParams.ts:931-943` 和 `src/main/ai/AiService.ts:1005-1017`。
 
-```ts
-maxRetries: maxRetries ?? 0
-```
+| 场景 | 模型层处理 |
+| --- | --- |
+| 使用默认偏好 | 仍可能按错误类型修正请求参数，或按第 4 节的条件换 Key |
+| 打开模型重试 | 瞬态失败可以重试。候补模型还要满足能力和工具续接路由约束 |
+| 全局偏好关闭，但调用方指定正重试次数且有候补 Key | 使用请求指定的次数，候补模型列表为空 |
+| 请求显式指定零次 | 普通流式聊天跳过该重试包装 |
 
-即 SDK 层默认不重试（`buildAgentParams.ts:583`）。调用方可以通过 `requestOptions.maxRetries` 覆盖，但 SDK 重试仍绑定已经解析完成的同一 Provider、Endpoint、Key 和模型；它不会重新执行渠道决策。
-
-**用户可配置重试/fallback（model-retry）**：重试默认只作用于同一模型，失败后可在配置的候补模型中换兼容者接管。聊天生成入口用 ai-retry 的 `createRetryableWrap` 包住模型调用（`src/main/ai/runtime/aiSdk/retry/`），同一模型对 429/503/529 等瞬态 API 错误按策略重试；启用 fallback 时，由同目录的 `buildFallbackModels` 解析出的候补模型列表接管失败调用，解析时按能力过滤，function-calling、视觉、PDF、原生文件支持等不匹配的候补会被跳过。
-
-重试与 fallback 的开关和参数都通过偏好配置控制，集中在偏好组 `chat.retry.*` 之下：`chat.retry.enabled` 默认关闭，`chat.retry.max_attempts` 默认 3、范围 1-10，另有退避开关与 fallback 模型 ID 列表两项。相关 schema 见 `retryPolicy.ts:14-25、preferenceSchemas.ts:194-200,616-619`。请求级 `maxRetries: 0` 会显式关闭该包装；包装激活时 SDK 侧同一参数被置 0，避免两层重试叠加（`AiService.ts:565-601`）。
-
-重试与切换过程只在消息流中实时可见，持久化前会被剥离：该过程以瞬时 `data-retry` part 呈现在消息里（见消息渲染器笔记）。因此：
-
-- "普通聊天默认不重试"（SDK 层）仍成立；
-- 默认没有跨 Provider、跨模型的自动 failover，但用户可配置"同模型重试 + 能力兼容的 fallback 模型"（fallback 仍属模型级，不按 Key/渠道池调度）；
-- 重试与 fallback 不改变 Key 轮询、渠道权重、成本/延迟路由等缺失项。
+策略计算见 `src/main/ai/runtime/aiSdk/retry/retryPolicy.ts:62-94`。执行时把参数修正、瞬态错误及跨模型切换分开组织。存在候补 Key 时，401 和 429 留给凭据选择处理，见 `src/main/ai/runtime/aiSdk/retry/createRetryableWrap.ts:137-215`。
 
 Claude Code Agent Runtime 会接收其 SDK 的 `api_retry` 事件并向 UI 报告 attempt、delay 和错误类别。这属于外部 Agent Runtime 自带的重试机制，作用范围限于该 Runtime 的调用链；普通聊天的重试由 `chat.retry.*` 配置决定。
 
@@ -428,14 +416,14 @@ API Gateway 仍是本机推理协议的入口，同时把局域网暴露收窄�
 
 已配对设备通过远程访问服务取得两类独立授权：`agent` 能力用于驱动桌面 Agent 会话，`configuration` 能力用于拉取渠道配置。配置交付由 `configuration.export.prepare` 与 `configuration.export.read` 两个 RPC 方法完成，内容仍来自 `providerExport` 的导出载荷；配对时同时批准两类能力，之后各自独立生效。设备身份是 Ed25519 密钥文件，访问 token 只存哈希，邀请有过期时间。
 
-原先的配对码 HTTP 路由（`routes/pairing.ts`）与 `ApiGatewayPairing` 已不存在，Provider 导出现在是远程访问协议里的一个能力方法，而不是 LAN 上的独立端点。
+远程设备通过配对后的配置导出能力获取渠道设置。推理网关与配置交付分别走各自的协议入口。
 ## 11. 当前渠道与模型适配补充
 
-Provider Registry 从应用内模块抽成 `packages/provider-registry` 包，预设与能力目录随包发布。渠道侧的 provider 预设包含 QwenCloud（Qwen AI Platform 品牌）、LongCat 2.5、GPT-6.1 Terra、Kimi K3.1 Pro 等条目，DeepSeek V4 Flash 带可关闭开关。Pi 与 Pi-Durable 的模型选择不直接复用普通聊天的任意 endpoint，而是经过 Pi 兼容性与默认 Chat endpoint 解析，且每次原生调用都落到内部 gateway；LM Studio 预设补齐了该默认 endpoint。模型设置还可选择 token 上限预设，Ollama 的上下文窗口从 `/api/show` 读取。
+预设服务与模型能力由独立的 Provider Registry 包提供。例如，AMD GPU Cloud 的渠道标识、主机和目录定义随预设发布，用户保存的渠道实例仍有自己的身份。见 `packages/provider-registry/src/providers/amd-tokenlab.ts`。
 
-计费元数据也有独立类型：Provider 与模型可以声明按倍率或按价格两种计费模式，倍率支持按时间段切换（例如夜间折扣），未声明时用默认倍率。重排序能力进入目录：Jina 系列按端点家族区分 `jina-rerank` 适配器，OpenRouter 的 rerank 模型可被发现并通过其 Provider 走重排调用。
+Pi Durable 的模型选择还要检查默认聊天端点能否映射到内部网关支持的协议。普通聊天中可见的模型经过这层筛选，才会进入相应的 Agent 模型候选。见 `src/shared/ai/piModelCompatibility.ts:7-43`。
 
-这些变化均在渠道解析、目录或 UI 选择层确认，第三方 endpoint 对所有组合的实际响应仍未运行验证。依据：`packages/provider-registry/src/providers/{qwencloud,ollama}.ts`、`src/shared/data/types/providerBilling.ts`、`src/shared/ai/piModelCompatibility.ts`、`src/shared/data/presets/runtimeTransport.ts`、`src/main/services/remoteAccess/{RemoteConnection,RemotePairing}.ts`、`src/main/features/apiGateway/{lanGuard.ts,providerExport.ts}`。
+渠道和模型还可以提供价格或倍率元数据，按时间段切换倍率。计费信息用于展示与估算，候补选择依据上文的凭据和模型策略。见 `src/shared/data/types/providerBilling.ts`。
 
 ## 12. 能力边界与横向比较要点
 
@@ -454,13 +442,10 @@ Provider Registry 从应用内模块抽成 `packages/provider-registry` 包，�
 - `@模型` 并行比较；
 - 应用代理、HTTP Trace 和取消控制。
 
-### 未实现或不应误判
+### 运行边界
 
-- 没有 Key 错误计数、熔断、自动恢复或配额感知；
-- 多 Key 基础轮询在请求之间轮换 Key，失败计数与健康状态不持久化；只有启用 model-retry 时才会在当前请求内尝试同 Provider 的其他 Key；
-- SDK 层普通聊天默认不重试（`maxRetries ?? 0`）；用户可配置的 model-retry 默认关闭；
-- SDK 重试沿用已解析完成的 Provider、Endpoint、Key 和模型，渠道决策只发生一次；model-retry 的 fallback 是模型级、按能力过滤，Key/渠道池调度不在其范围内；
-- 默认没有跨 Provider、跨模型自动 failover（需用户开启 `chat.retry.*`）；
+- 诊断视图、首选 Key 的轮询位置和单次调用的候补状态各有作用域。
+- 凭据切换保持渠道与模型身份，跨模型接管另由模型策略决定。
 - 没有渠道权重、优先级、成本或延迟路由；
 - 多 Endpoint 是协议路由，不是容灾路由；
 - 模型目录 fallback 只决定可选模型清单，推理请求失败后的切换由 model-retry 负责；
@@ -493,7 +478,7 @@ Provider Registry 从应用内模块抽成 `packages/provider-registry` 包，�
 - Provider 列表操作：[`src/renderer/pages/settings/ProviderSettings/ProviderList/ProviderList.tsx`](../../cherry-studio/src/renderer/pages/settings/ProviderSettings/ProviderList/ProviderList.tsx)
 - Provider 详情启停：[`src/renderer/pages/settings/ProviderSettings/components/ProviderHeader.tsx`](../../cherry-studio/src/renderer/pages/settings/ProviderSettings/components/ProviderHeader.tsx)
 - Provider CRUD Schema：[`src/shared/data/api/schemas/providers.ts`](../../cherry-studio/src/shared/data/api/schemas/providers.ts)
-- Code CLI 配置文件：[`src/shared/utils/cliConfig.ts`](../../cherry-studio/src/shared/utils/cliConfig.ts)、[`src/renderer/pages/code/cliConfig/draft.ts`](../../cherry-studio/src/renderer/pages/code/cliConfig/draft.ts)、[`src/renderer/pages/code/hooks/useConfigPanelController.ts`](../../cherry-studio/src/renderer/pages/code/hooks/useConfigPanelController.ts)
+- 本地 CLI 的文件目标、编辑草稿与配置面板分别见 `src/shared/cliConfig/targets.ts`、`src/renderer/services/cliConfig/draft.ts` 和 `src/renderer/pages/localAgents/hooks/useConfigPanelController.ts`。
 - API Gateway 管理边界：[`src/main/features/apiGateway/utils/models.ts`](../../cherry-studio/src/main/features/apiGateway/utils/models.ts)、[`src/main/features/apiGateway/ApiGatewayService.ts`](../../cherry-studio/src/main/features/apiGateway/ApiGatewayService.ts)
 - 远程访问与配置交付：`src/main/services/remoteAccess/{RemoteAccessService,RemoteConnection,RemotePairing,RemoteTokens}.ts`、`src/main/features/apiGateway/{lanGuard,providerExport}.ts`
 - 自定义多端点：[`src/renderer/pages/settings/ProviderSettings/ProviderList/customProviderCreation.ts`](../../cherry-studio/src/renderer/pages/settings/ProviderSettings/ProviderList/customProviderCreation.ts)

@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/miaotouy/aio-hub`
 >
-> 调查更新日期：2026-12-10
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`b2b73fc555337cfbc44fc6ff5c165da653f93de1`（分支：`dev`）
+> 代码快照：`76334e8a4251ab846343816cf509e3e244439266`（分支：`dev`）
 >
 > 调查方式：静态追踪当前源码的入口、条件、状态流转与结果处理；未启动应用、调用真实模型或运行测试
 >
@@ -42,7 +42,7 @@
 
 会话导出接受 Markdown、文本、JSON、原始数据及备份格式；分支导出接受前四种。会话引用必须携带预期版本，过期数据由后台拒绝，界面需要重新构建预览。依据：`src/backend/chat/exports.ts:command`、`branch-exports.ts:previewCommand`。
 
-正文与思考按有序内容块读取，可读导出在原位置标示思考，关闭思考时仅投影正文。用户档案、角色、模型、用量、时间等由选项控制；工具与上游过程按具体导出转换器处理。依据：`src/shared/chat/content.ts:getReadableMessageContent`、`src/shared/chat/` 的导出转换模块。
+正文与思考按有序内容块读取，可读导出在原位置标示思考，关闭思考时仅投影正文。用户档案、角色、模型、用量、时间等由选项控制；工具与上游过程按具体导出转换器处理。依据：`src/shared/chat/message-parts.ts:getReadableMessageContent` 和 `src/shared/chat/reading-content.ts:39`。
 
 ## 2. 冻结预览与一致文件
 
@@ -54,6 +54,8 @@
 
 截图对话框组织选择内容、显示项、主题和布局，然后把消息组件放入截图渲染区域。渲染器形成的图像承担传播用途，原始会话树和模型请求各有独立数据契约。依据：`src/tools/llm-chat/components/screenshot/ShareScreenshotDialog.vue`。
 
+默认选区随阅读模式变化。普通模式取目标消息和前一条，连续模式取目标所在的完整显示组及前一组。目标落在工具过程中央时，初选范围可以延伸到该组末尾。未指定目标时从序列末尾定位，用户仍可逐条调整。见 `src/tools/llm-chat/components/screenshot/screenshotSelection.ts:resolveScreenshotInitialRange`。
+
 图片、代码、公式与图表依赖截图时的 DOM、字体、资源加载和展开状态；生成结果通过保存或剪贴板交付。截图预览的临时配置与会话持久化分开，实际分辨率、分页/长图上限及跨平台剪贴板行为需运行观察。
 
 分享稿支持逐条消息选择、布局覆盖、背景、水印、品牌及元素显隐；设置变化更新预览，用户点击生成后才创建 PNG。多次生成结果在预览组件的内存历史中保留 Canvas 与图像 URL，可切换、删除、复制和保存；设置变化将旧图标为过时。依据：`src/tools/llm-chat/components/screenshot/ScreenshotPreviewPanel.vue:history/activeItem`、`ShareScreenshotDialog.vue`。
@@ -63,6 +65,8 @@
 ## 4. 附件、交付与治理
 
 文本及结构化文件的附件表现取决于格式和选项，可能为内容抽取、资产引用或原始字段；外部 URL 和本地路径的可读性还受接收环境影响。便携会话格式与整库归档分别负责搬迁和系统级恢复。依据：`src/backend/chat/branch-exports.ts`、`src/shared/chat/session-backup.ts`。
+
+角色素材引用按消息作者解析。会话 Markdown 和分支文本导出会把可解析的引用换成携带作者与条目 ID 的 `agent-asset-entry://` 定位符，无法解析时保留原引用。预览再从本机素材库找图，复制导出文本只带走定位符。见 `src/shared/agents/asset-bindings.ts:exportMessageAssets` 和 `src/tools/llm-chat/components/export/ExportPreviewSection.vue:104`。
 
 用户选定目标文件后，后台文件服务核对输入、目标与保存任务。图片等暂存输入按文件身份/大小复查，保存完成后释放暂存；导出工具明确标为用户操作入口。依据：`src/backend/chat/output-files.ts:ChatOutputFiles`、`src/backend/file-operator/selected-output.ts`。
 

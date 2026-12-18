@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/miaotouy/aio-hub`
 >
-> 调查更新日期：2026-12-10
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`b2b73fc555337cfbc44fc6ff5c165da653f93de1`（分支：`dev`）
+> 代码快照：`76334e8a4251ab846343816cf509e3e244439266`（分支：`dev`）
 >
-> 调查方式：静态追踪当前源码的入口、条件、状态流转与结果处理；未启动应用、调用真实模型或运行测试
+> 调查方式：追踪桌面源码，并在同版本 Windows Tauri 主窗口用随附 CLI 和窗口截图核对既有回复。现场观察限于下文标明的操作与结果。
 >
-> 调查范围：桌面消息块、有序流投影、列表布局、富文本 AST、工具/VCP 节点、HTML 承载和内容交互；运行视觉及性能待验证
+> 调查范围：桌面消息块、有序流投影、列表布局、富文本 AST、工具与 VCP 节点、HTML 承载及内容交互。运行观察限于 Tauri 下的工具分组与交互作品。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -31,9 +31,11 @@
 
 ## 1. 输入模型与流式完成
 
-消息 `content` 是带稳定 ID 的内容块数组，类型为文本或思考；工具调用和上游批次通过消息元数据保留其顺序位置、身份与状态。旧字符串导入经规范化转换，统一正文/思考投影供搜索、复制和请求使用。依据：`src/shared/chat/types/message.ts:ChatMessageNode`、`src/shared/chat/content.ts:normalizeMessageParts`。
+消息 `content` 是带稳定 ID 的内容块数组，类型为文本或思考；工具调用和上游批次通过消息元数据保留其顺序位置、身份与状态。旧字符串导入经规范化转换，统一正文/思考投影供搜索、复制和请求使用。依据：`src/shared/chat/types/message.ts:ChatMessageNode`、`src/shared/chat/message-parts.ts:normalizeMessageParts`。
 
 窗口观察器读取任务快照和增量游标，按版本与流偏移合并内容；传输失败继续保留观察任务。渲染侧的可重放流源负责把当前文本和后续变化送给组件，重挂载可以从已有内容开始。依据：`src/tools/llm-chat/services/backendGenerationObserver.ts:observe`、`composables/chat/useStreamingMessageSources.ts`。
+
+流源同步前检查当前缓冲区是否仍是正文前缀。正常追加时只推送后缀，正文被改写或旧流已结束时则释放旧源，用完整正文创建新源。见 `src/tools/llm-chat/composables/chat/useStreamingMessageSources.ts:85-89,178-181`。
 
 后台持久化、窗口状态更新与 DOM 绘制具有各自节奏。最终化事件把完整内容及终态交给窗口，富文本控制器完成待定区域解析；具体后台写入见 [请求笔记](../对话请求与上下文/AIO-Hub-对话请求与上下文调查笔记.md)。
 
@@ -51,13 +53,29 @@ MessageList 遍历展示槽位，按消息分组和过程折叠组织普通行�
 
 代码块使用高亮/编辑组件，数学与 Mermaid 进入专门承载面。工具节点展示调用方法、参数、状态、审批和结果；VCP 角色、日记、来源引用及工具批次有专用解析或投影逻辑。依据：`src/tools/rich-text-renderer/components/nodes/`、`parser/block/parseVcpRole.ts`。
 
+原生工具还在生成参数时，后台按节点和调用序号累积片段。每个调用向界面传递最近 8192 个 UTF-16 码元以内的尾部，切换节点即清空。进度组件可显示参数片段或可解析的字段，正式调用由协议解码器持有完整参数。见 `src/backend/chat/execution/native-tool-preview.ts:NativeToolPreviewBuffer` 和 `src/tools/llm-chat/components/message/NativeToolProgress.vue:previewText`。
+
+同批调用多个同名工具时，界面用原请求 ID 对齐回执。只有结果能按原顺序完整还原为当前显示正文时，才逐行显示。用户编辑过正文或回执缺失时，保留合并正文。见 `src/tools/llm-chat/utils/toolResultContent.ts:nativeResultRows`。
+
 MessageContent 还处理附件、图片、音频、视频与角色私有资产地址，渲染前按显示规则形成投影。模型工具结果中的媒体先进入资产链，再转为可读取资源，来源与生成对象生命周期分别由工具/资产系统负责。依据：`src/tools/llm-chat/components/message/MessageContent.vue`、`src/backend/vcp/tool-media.ts`。
 
 ## 4. HTML、资源与外链
 
-普通 HTML 块经 DOMPurify 清洗后进入 DOM，专用交互 HTML 查看器则构造 iframe 文档与 CSP，维护日志、尺寸和事件来源。iframe 允许脚本及若干交互能力，外部资源策略由上下文设置控制；聊天预览与画布预览采用不同 sandbox/CSP。依据：`src/tools/rich-text-renderer/components/nodes/HtmlBlockNode.vue`、`components/HtmlInteractiveViewer.vue`。
+普通 HTML 块经 DOMPurify 清洗后进入页面。交互查看器将源码写入 iframe 的 `srcdoc`，根据作品作用域选择沙箱权限。见 `src/tools/rich-text-renderer/components/HtmlInteractiveViewer.vue:136-148,249-250`。
+
+| 入口 | 沙箱授权 | 证据 |
+|---|---|---|
+| 普通交互 HTML 查看器 | 脚本、同源、表单、弹窗和模态框 | 查看器在作品作用域以外的代码分支 |
+| 工作区交互作品 | 仅 `allow-scripts` | Tauri 中对“岬角松林”实际 iframe 的属性匹配，作品组件向下提供作用域 |
+| 独立画布预览 | 仅脚本，另有画布自己的文档策略与通信检查 | [生成式输出与运行时](../生成式输出与运行时/AIO-Hub-生成式输出与运行时调查笔记.md) 中的画布源码路径 |
+
+Tauri 主窗口中的“岬角松林”直接挂在作品容器的 HTML 查看器下。外层容器和 iframe 同高，实测均为 624 CSS 像素，iframe 自身关闭滚动条。组件开启自动高度，并把内容尺寸消息交给宿主处理。见 `src/tools/llm-chat/components/message/ChatPreviewArtifact.vue:26,60-73` 和 `src/tools/rich-text-renderer/components/HtmlInteractiveViewer.vue:590-637`。
 
 外链统一交给宿主默认浏览器。事件委托处理 HTTP(S)、mailto 与协议相对链接，下载和本地锚点继续使用自身路径；失败通过用户错误反馈显示。HTML 预览也安装这一交互处理。依据：`src/tools/rich-text-renderer/utils/externalLinks.ts:handleExternalLinkClick/installExternalLinks`。
+
+助手回复中的工作区标记按普通段落识别，只有匹配预览回执才有对应作品。消息模式复用富文本渲染，交互模式进入 HTML 查看器，SVG 作为图像显示。流式回复可先投影已闭合的标记，历史消息随后从保存的作品快照重建。见 `src/tools/llm-chat/components/message/ChatPreviewArtifact.vue:45-78` 与 `src/backend/chat/preview-artifacts.ts:projectStreamingArtifacts`。
+
+消息组件先读取流式作品，再按路径用消息元数据中的已交付版本覆盖。匹配到标记但还没有作品时，生成中显示等待状态，生成结束后显示嵌入失败和路径。该分支由源码确认。见 `src/tools/llm-chat/components/message/MessageContent.vue:426-444,1714-1731`。
 
 独立预览窗口、打开浏览器、复制代码、导出和折叠属于内容交互；可持久化画布项目及其运行错误回流见 [生成式输出笔记](../生成式输出与运行时/AIO-Hub-生成式输出与运行时调查笔记.md)。
 
@@ -69,7 +87,7 @@ MessageContent 还处理附件、图片、音频、视频与角色私有资产�
 
 ## 未验证事项
 
-未启动桌面宿主；流式交错、代码与图表视觉、iframe 网络、默认浏览器打开、键盘/读屏及超长工具回合均待运行观察。移动端渲染器的具体能力与桌面共享程度未逐项调查。
+运行观察覆盖已完成回复的工具折叠、作品框及其画面。流式交错、代码与图表显示、iframe 网络、键盘与读屏、长回合性能和移动端差异仍待实测。
 
 ## 关键源码索引
 

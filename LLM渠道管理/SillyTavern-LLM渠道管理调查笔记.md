@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
+> 代码快照：`210c84f12f8e44d4df1fda517a4f4135da458093`（分支：`release`）
 >
-> 调查方式：只读源码梳理；补查配置文件、Web 操作入口、CLI、TUI 和 Electron 边界；未修改目标仓库
+> 调查方式：静态追踪配置、界面事件、请求组装和服务端转发，核对 OpenRouter 名单维护工作流与前端使用路径
 >
-> 调查范围：LLM 渠道数据模型、配置生命周期、配置文件、CLI/TUI/Web/Electron 操作覆盖、协议适配、模型目录、凭据、导入导出、重试、备份与可观测性
+> 调查范围：LLM 渠道数据模型、配置生命周期、各端操作入口、协议适配、模型目录、OpenRouter 提供商筛选、凭据、导入导出、重试、备份与可观测性。线上路由结果未验证
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -37,7 +37,7 @@ main_api
 - 普通聊天请求没有统一自动重试和指数退避，失败直接返回前端；
 - `/profile-genstream` 专用命令在流式失败时会改成非流式再请求一次，但仍使用同一 Profile、模型和 Secret；
 - 本地没有跨 Profile failover、权重、成本或延迟路由；
-- OpenRouter 的模型 fallback 和 Provider order/allow_fallbacks 会作为参数交给 OpenRouter，实际切换发生在上游；
+- OpenRouter 的提供商选项随前端发布，切换模型时按远端端点信息筛选。用户的顺序与回退偏好交给 OpenRouter 执行。
 - Secret 以明文 JSON 保存到用户目录的 `secrets.json`，使用原子写入但没有字段加密或系统 Keychain；
 - `settings.json` 的自动快照包含 Connection Profile、URL 和普通设置，但不包含独立 `secrets.json`；
 - 全量用户 ZIP 默认排除 `secrets.json` 及 Secret 迁移备份，只有显式开启 `allowKeysExposure` 才把它们纳入归档；
@@ -437,18 +437,36 @@ Connection Manager 的 `/profile-genstream` 命令先请求流式响应；如果
 
 因此不能称为渠道 failover，也不能代表普通聊天统一具有一次 retry。
 
-### 6.3 OpenRouter fallback 属于上游路由
+### 6.3 OpenRouter 提供商名单与上游路由
 
-选择 OpenRouter 时，SillyTavern 可传：
+**候选名称随前端发布。** Chat 和 Text 两个多选框共用内置数组 `OPENROUTER_PROVIDERS`，此快照有 82 个名称。官方仓库的[名单维护工作流](../仓库分布/SillyTavern-仓库分布调查笔记.md#发布与名单维护)从全局提供商接口取数，差异通过面向 staging 的 PR 进入代码。浏览器初始化选项时读取部署版本中的数组，见 `public/scripts/textgen-models.js:27,1403-1409`。
 
-- `route: fallback`：允许替代模型 route；
-- `provider.order`：指定上游 Provider 顺序；
-- `provider.allow_fallbacks`：指定 Provider 不可服务时是否允许替代；
-- `provider.quantizations`：限制量化类型。
+**切换模型只筛选现有选项。** 两条生成路径都调用 `syncOpenRouterProvidersForModel`。浏览器把模型 ID 发给本地服务，服务查询 OpenRouter 的 `/models/{model}/endpoints` 并返回提供商名称。前端按名称匹配已有选项，因此上游新出现的名称还需进入内置名单才可手选。接口实现见 `src/endpoints/openrouter.js:10-33`。
 
-这些字段由 [`src/endpoints/backends/chat-completions.js`](../../SillyTavern/src/endpoints/backends/chat-completions.js) 原样加入 OpenRouter 请求 Body。真实模型/Provider 选择、健康判断和重试发生在 OpenRouter 服务端。
+| 模型或响应状态 | 多选框行为 |
+| --- | --- |
+| 模型 ID 为空或缺少斜杠 | 跳过查询，启用全部选项 |
+| 本地接口返回非空名称数组 | 启用匹配项，禁用其余项 |
+| 返回空数组或解析后的值并非数组 | 启用全部选项。上游返回非成功 HTTP 状态时，本地服务也返回空数组 |
+| 本地接口返回非成功状态、请求异常或 JSON 解析失败 | 保留上一次的启用状态，重新计算提示 |
 
-因此，SillyTavern 暴露的是 OpenRouter 路由控制面，本地并未实现跨 Provider failover。NanoGPT 的 `X-Provider` 等设置也属于向聚合上游传递偏好。
+当用户关闭提供商回退、已选至少一家且所选项全部禁用时，界面显示警告。由于上游查询失败也可能让所有选项恢复可选，实际可用性仍需通过生成请求确认。见 `public/scripts/textgen-models.js:350-416`。
+
+**选择顺序和回退开关分别传递。** 桌面端 Select2 将刚选中的选项移到列表末尾，再触发变更事件。Chat 和 Text 各自保存有序选择，生成时分别把数组传给后端。排序见 `public/scripts/textgen-models.js:1503-1519`。
+
+| 请求条件 | 服务端发送给 OpenRouter 的内容 |
+| --- | --- |
+| 提供商数组非空 | 以 `provider.order` 传递顺序，以 `provider.allow_fallbacks` 传递回退开关，缺省允许回退 |
+| 提供商数组为空 | 省略顺序和提供商回退开关 |
+| 指定了量化类型 | 写入 `provider.quantizations`，可独立于提供商顺序生效 |
+| Chat 开启模型回退 | 另设 `route: fallback`，与提供商回退开关分别判断 |
+
+OpenRouter 决定实际服务端点及回退结果。SillyTavern 在这条路径上沿用当前连接和凭据。NanoGPT 也通过请求头 `X-Provider` 向上游传递偏好。
+
+| 路径 | 选择保存与请求构造 | 服务端参数组装 |
+| --- | --- | --- |
+| Chat | `public/scripts/openai.js:7263-7275,2889-2892` | `src/endpoints/backends/chat-completions.js:2332-2346` |
+| Text | `public/scripts/textgen-settings.js:1063-1075,1752-1756` | `src/endpoints/backends/text-completions.js:361-378` |
 
 ### 6.4 没有本地权重、成本或延迟路由
 

@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPChat`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`ce9882266782ffdd7b958bbf79d8db70480047c0`（分支：`main`）
+> 代码快照：`636bf2f1b4023521b8ff8b34988aec25fcb80db3`（分支：`main`）
 >
-> 调查方式：基于当前 HEAD 的静态源码核对；只读源码梳理；未修改目标仓库；调查时无未提交修改
+> 调查方式：静态追踪界面事件、进程间调用与结果处理，结合 Git 差异核对相关路径
 >
-> 调查范围：配置文件、CLI/TUI/Web/桌面端管理入口，LLM 渠道数据模型、协议适配、模型目录、凭据、重试、备份与连接检测；Agent 管理、VCPToolBox 服务端与一般聊天 UI 属于相邻主题
+> 调查范围：网关地址、工具凭据、单聊请求取消与超时按页首快照核对。其余内容以各节标注为准，未单列版本的历史细节依据 `ce9882266782ffdd7b958bbf79d8db70480047c0`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -27,18 +27,18 @@ Agent config.json
   -> temperature / token limits / stream
 ```
 
-客户端只认识一个 OpenAI-compatible VCP 入口和一个 Bearer Key。Agent 保存裸 `model` ID，请求时把模型名交给 VCP 服务端；模型究竟映射到哪个上游 Provider、Base URL 和 Key，不在 VCPChat 中决定。独立的 VCPToolBox 才是需要另行调查的服务端渠道管理对象。
+聊天使用一个全局 VCP 网关。Agent 保存模型 ID，服务端选择上游 Provider 和推理凭据。人类工具箱有自己的连接设置，作用域限于工具调用。
 
 当前快照的关键结论：
 
 - 全局设置只有一套 `vcpServerUrl + vcpApiKey`，没有 Provider 实体、渠道列表或连接 Profile；
-- 设置页会把 URL 规范到 `/v1/chat/completions`，开启工具注入后运行时改为 `/v1/chatvcp/completions`；
+- 设置保存网关源地址，运行时按普通聊天或工具注入选择请求路径。人类工具箱另用专用凭据。
 - Chat 请求体遵循 OpenAI Chat Completions 风格（消息、模型、采样参数、流式开关），并附加 `requestId`、`contextTokenLimit` 等 VCP 扩展字段；
 - 认证固定为 `Authorization: Bearer <vcpApiKey>`，没有渠道级自定义 Header；
 - 模型目录来自同一网关 origin 的 `/v1/models`，只缓存在主进程内存，失败时清空；
 - Agent、话题摘要和桌面 widget 可以选模型，但都继续使用同一 URL 和 Key；
 - 普通聊天、话题摘要和 widget 调用均为单次 HTTP 请求，没有自动重试、退避、换 Key、换 URL 或跨渠道故障转移；
-- 实际 IPC 请求已有 sender 生命周期 AbortController，可在窗口导航或销毁时取消；主发送 fetch 仍没有客户端超时，中止按钮带 5 秒远端中断超时并在失败时本地兜底取消；
+- 主窗口单聊主动停止时先关闭本地流，再通知同一网关。中断通知设置 5 秒超时。
 - Flowlock 最多 3 次的“重试”是失败后定时触发下一轮自动续写，不是同一 HTTP 请求的传输层重试，也不换渠道；
 - `settings.json` 直接明文保存 VCP Key，没有 DPAPI、Keychain、Electron safeStorage 等系统加密机制，也没有字段级加密；
 - 设置保存使用临时文件、JSON 回读校验、旧文件备份和原子替换，但这些机制保证写入完整性，不提供 Secret 保密性；
@@ -61,7 +61,7 @@ Agent config.json
 ```text
 全局设置
   vcpServerUrl + vcpApiKey
-  -> 设置页补全 /v1/chat/completions
+  -> 规范为协议、主机和端口
 
 Agent config.json
   model + temperature + contextTokenLimit
@@ -71,7 +71,7 @@ Agent config.json
        清理消息私有字段
        enableVcpToolInjection?
          yes -> /v1/chatvcp/completions
-         no  -> 原 vcpServerUrl
+         no  -> /v1/chat/completions
        组装 OpenAI-compatible body + VCP 扩展字段
        Authorization: Bearer vcpApiKey
        单次 fetch
@@ -145,16 +145,11 @@ VCPChat 的配置生命周期分成两类，不能合并为 Provider 生命周�
 
 ### 2.1 URL 规范化
 
-[`modules/settingsManager.js`](../../VCPChat/modules/settingsManager.js) 的 `completeVcpUrl()` 会：
+设置页和主进程共用地址规范化函数。裸主机默认补 HTTP，旧值即使包含完整路径，也只保留协议、主机与端口。保存时的处理见 `modules/utils/appSettingsManager.js:35,473-474`。
 
-1. 去掉输入首尾空白；
-2. 没有协议时补 `http://`；
-3. 用标准 URL 解析；
-4. 强制把路径设为 `/v1/chat/completions`。
+主聊天根据工具注入开关选择普通或带工具信息的路径。路径在发请求时生成，旧 URL 中的路径和查询参数会被移除。见 `modules/utils/vcpServerRoutes.js:16-48` 及 `modules/ipc/chatHandlers.js:1600`。
 
-正常设置流程会把完整的 Chat Completions endpoint 保存到 `vcpServerUrl`，而非只保存 Base URL。
-
-主聊天请求位于 [`modules/ipc/chatHandlers.js`](../../VCPChat/modules/ipc/chatHandlers.js)。当 `enableVcpToolInjection` 开启时，代码保留原 URL 的协议、主机、端口和查询参数，只把路径改为 `/v1/chatvcp/completions`；关闭时直接使用传入的原 URL。
+人类工具箱可以单独指定服务地址，使用 `vcpToolKey`。它与模型调用各自读取凭据，详见[人类工具箱控制链](../外部执行体与应用协作/VCPChat-外部执行体与应用协作调查笔记.md#人类工具箱控制链)。
 
 涉及的主要端点是：
 
@@ -313,7 +308,7 @@ enableVcpToolInjection = true  -> /v1/chatvcp/completions
 
 ### 4.3 超时与取消只在窗口生命周期上成立
 
-生产路径是 main.js 注册的 `send-to-vcp` 入口。该入口把 SenderTaskRegistry 的 signal 传给 fetch，因此窗口导航或销毁可以取消请求；主发送 fetch 本身没有客户端超时，长响应依赖 VCP 服务端的流式行为与前端看门狗收口。中止按钮先向远端 `/v1/interrupt` 发请求并等 5 秒，若上游未受理再本地取消流任务。`modules/ipc/chatHandlers.js:1056-1360,1561-1614`
+主窗口单聊以消息 ID 关联本地流和网关请求。停止时，主进程先按发起窗口取消读取，再向已配置的 VCP 网关发送中断请求。未请求立即关流的调用方在远端拒绝或超时时才走本地取消。5 秒超时只作用于中断通知，见 `modules/ipc/chatHandlers.js:385-386,1986-2045`。
 
 ## 5. 多 Key、轮询、重试与熔断
 
@@ -466,7 +461,7 @@ AppData/UserData/backups/settings-<timestamp>.json
 |---|---|---|
 | 多 Provider 实体 | 无 | 客户端只认识 VCP 网关 |
 | 多连接 Profile | 无 | 仅一套全局 URL/Key |
-| 自定义 Base URL | 有 | 设置页补全为 Chat Completions endpoint |
+| 自定义 Base URL | 有 | 设置保存源地址，发送时选取聊天路径 |
 | 自定义 LLM Header | 无 | 固定 Content-Type + Bearer |
 | 多协议 Adapter | 无 | 统一 OpenAI-compatible/VCP 端点 |
 | 远程模型目录 | 有 | 同一 origin 的 `/v1/models` |
@@ -534,7 +529,7 @@ AppData/UserData/backups/settings-<timestamp>.json
 - 单网关设计简单，但客户端没有备用地址，网关故障会成为单点；
 - 模型只用裸 ID，切换网关后使用统计和收藏可能发生命名碰撞；
 - `/models` 探测不足以验证真实生成和工具端点；
-- 普通请求缺少超时、可重试错误分类、退避和 Retry-After 处理；中止按钮也不直接调用本地生命周期 controller；
+- 主请求等待与中断通知分别计时。主窗口单聊停止的执行顺序见[对话请求与上下文](../对话请求与上下文/VCPChat-对话请求与上下文调查笔记.md)。
 - Flowlock 的工作流重试不应被宣传为传输层可靠性；
 - 单聊主发送没有客户端超时，超时能力只存在于群聊的分阶段定时器与流式看门狗；
 - Key、设置备份和 ZIP 均为明文，备份扩大了凭据副本数量；

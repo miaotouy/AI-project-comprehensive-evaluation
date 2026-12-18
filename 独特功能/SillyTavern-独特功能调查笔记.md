@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
+> 代码快照：`210c84f12f8e44d4df1fda517a4f4135da458093`（分支：`release`）
 >
 > 调查方式：只读盘点根目录（README 无功能清单）、`public/scripts/extensions/` 扩展注册表、`default/content/` 产品资产、`public/scripts/` 核心模块与服务端端点；未修改仓库源码
 >

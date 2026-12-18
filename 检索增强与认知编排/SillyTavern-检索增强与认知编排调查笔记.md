@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
+> 代码快照：`210c84f12f8e44d4df1fda517a4f4135da458093`（分支：`release`）
 >
 > 调查方式：静态追踪当前核心发送链、World Info、随发行版加载的 Summarize/Vector Storage 扩展及其 HTTP 存储端点；未运行实例、Embedding 提供方或外部扩展
 >

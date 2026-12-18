@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/miaotouy/aio-hub`
 >
-> 调查更新日期：2026-12-10
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`b2b73fc555337cfbc44fc6ff5c165da653f93de1`（分支：`dev`）
+> 代码快照：`76334e8a4251ab846343816cf509e3e244439266`（分支：`dev`）
 >
 > 调查方式：静态追踪当前源码的入口、条件、状态流转与结果处理；未启动应用、调用真实模型或运行测试
 >
@@ -46,13 +46,19 @@ Profile 保存稳定 ID、名称、类型、Base URL、多 API Key、模型、�
 
 多 Key 管理在应用作用域保存轮询位置、启停、错误次数、熔断与恢复状态，多个窗口共享同一选择所有者。模型调用报告成功/失败；429 与普通错误按健康策略处理。依据：`src/llm-apis/configuration/keyStateRuntime.ts`、`keyManager.ts`。
 
+聊天传入会话标识且没有显式指定 Key 时，后台以物理渠道和会话为一组，优先复用仍可用的 Key。若触发轮换，下一次选择优先尝试其他可用项。绑定表只保留 Key 指纹与轮换标记，进程内最多 512 组，与渠道健康记录分别维护。见 `src/llm-apis/configuration/keyManager.ts:254-286` 和 `src/llm-apis/execution/modelRequestExecutor.ts:163,858-873`。
+
 ## 3. 模型目录、元数据与协议
 
-模型可以从服务端拉取、手工创建或由导入配置提供。元数据在创建、刷新或显式应用预设时物化写入模型，运行时读取已保存能力。显式应用预设可覆盖命中字段并保留原绑定模式，输出预算、思考等级和协议偏好也参与物化。依据：`packages/model-metadata-core/src/materialization.ts:materializeModelMetadata`、`src/views/Settings/llm-service/composables/useModelEditor.ts`。
+模型可以从服务端拉取、手工创建或由导入配置提供。元数据在创建、刷新或显式应用预设时写入模型，运行时读取已保存能力。编辑器默认只补齐缺项，按住 Shift 再应用才请求覆盖。批量入口同样读取修饰键。见 `src/views/Settings/llm-service/components/ModelEditDialog.vue:338` 与 `packages/model-metadata-core/src/materialization.ts:materializeModelMetadata`。
 
 执行按操作选择 Adapter，聊天、Responses、Embedding、Rerank、媒体和转写可以使用不同协议或端点。共享核心构造/解析 Provider payload，应用执行器负责 Profile、Key、能力过滤、Inspector 和回调。模型自定义参数先合入，再由显式请求值覆盖。依据：`packages/llm-core/src/model-execution-routing.ts`、`src/llm-apis/execution/modelRequestExecutor.ts`。
 
+调用方可以在每次物理请求发出前检查实际接收渠道和模型。检查失败时返回本地拦截错误，执行器将其标为不可重试，并跳过上游 Key 健康处理。角色图片工具利用这个时点重新读取角色，核对发送的图片仍指向原条目与文件。见 `src/llm-apis/execution/modelRequestExecutor.ts:613,858` 和 `src/backend/agents/image-access.ts:86-105`。
+
 虚拟渠道展开物理候选并在适用失败条件下切换；候选需要满足操作、模型能力和工具协议等约束。原生工具执行会核对实际 Adapter 与本轮声明计划，防止切换后使用不匹配的工具历史。依据：`packages/llm-core/src/virtual-channel.ts`、`src/llm-apis/execution/modelServices.ts`。
+
+Responses 适配器遇到视频输入时，会加入客户端执行的视频读取声明。请求体以本轮的本地视频 ID 引用视频，缺少标识时终止构造。协议入口见 `packages/llm-core/src/providers/openai-responses.ts:167-184,865-870`。真实服务端取帧与兼容性尚未实测。
 
 ## 4. 工具通道与 VCP
 
@@ -73,6 +79,8 @@ Profile 保存稳定 ID、名称、类型、Base URL、多 API Key、模型、�
 桌面通用请求归应用后台 Worker，聊天后台直接持有模型作用域。Bun 传输层以 Node 网络服务发起请求，支持代理、取消、流式分段读取及本地输入展开；宿主仍提供部分原生和浏览器端口。当前桌面默认链的实现依据为 `src/background-runtime/worker.ts:createNodeLlmTransport`、`src/background-runtime/host/network/node-transport.ts`。
 
 渠道保留自动、代理和原生策略，以及证书、HTTP 版本等覆盖项。新渠道默认采用自动策略并协商 HTTP 版本；真实连接行为取决于后台传输实现与配置。端口能力见 `src/llm-apis/transports/capabilities.ts`，编辑默认值见 `src/views/Settings/llm-service/composables/useProfileEditor.ts`。
+
+传输策略与代理地址分别解析。后台组装 HTTP 请求时读取应用代理配置，媒体文件下载也接收代理参数。因此排查生成成功但下载失败时，需要区分模型请求和后续下载。见 `src/background-runtime/host/network/node-transport.ts:64-69` 与 `src/background-runtime/media-generation.ts:26-56`。
 
 连接测试与协议探测使用隔离草稿作用域；探测结果由设置页决定如何应用到模型路由和健康状态。聊天自动重试、同渠道 Key 轮换、虚拟候选切换及异步媒体轮询分属不同层级，实际错误按各自策略收口。依据：`src/llm-apis/execution/modelServices.ts:createProbeScope`、`src/views/Settings/llm-service/probe/channel-probe-service.ts`。
 

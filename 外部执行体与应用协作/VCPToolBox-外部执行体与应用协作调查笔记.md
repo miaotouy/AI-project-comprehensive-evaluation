@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf`（分支：`main`）
+> 代码快照：`08d0477189fc871caff0394dfdadc8abbc2c0f67`（分支：`main`）
 >
 > 调查方式：静态复核 AICodeWorker、SSH/WebSocket 节点、跨节点文件、浏览器 runtime、异步回注、人类工具 API 与 MCP 客户端插件；复用 Agent 工具、运行时和独特功能笔记；未启动外部服务
 >
-> 调查范围：VCPToolBox 作为外部执行资源编排与能力供给层；排除普通模型协议桥、仅一次函数调用的插件和 VCPChat 前端产品面
+> 调查范围：人类工具入口依据页首快照，客户端交接依据 VCPChat `636bf2f1`。其他执行体与跨节点文件链依据 `018cd7fa`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -25,7 +25,7 @@ VCPToolBox 是对外执行资源的编排与能力供给层，已形成多条可
 | WebSocket node / SnowBridge | 外部执行节点 | client/node id、能力、在途调用、文件来源与取消 |
 | managed Chrome | 外部应用/运行环境 | browser runtime、页面、动作、截图和验证结果 |
 | MCP 服务与外部数据源 | 可操作外部能力 | 插件配置、请求与结果；缺少统一账号目录 |
-| VCPChat/人类客户端 | 外部控制表面 | Bearer 请求、工具调用、审批与结果 |
+| VCPChat 人类工具箱 | 外部控制表面 | 独立监听器校验工具凭据和协议策略，插件管理器调度执行并返回结果 |
 
 ## 完整主链
 
@@ -64,7 +64,13 @@ AICodeWorker 使用 jobId 管理异步 CLI 任务。分布式节点以 WebSocket
 - 跨节点：`cancel_tool` 传播；SnowBridge 另有 `vcp_tool_status/result/cancel_ack` 帧
 - 浏览器：返回页面快照、截图和动作结果；扩展侧连接以单飞方式建立（`connectAttemptInProgress`），心跳句柄绑定到具体 socket 代次，迟到 socket 的 open/close 只作用于自身代次（`Plugin/ChromeBridge/VCPChrome/background.js:272-344,475-500`）
 - SSH：按会话流返回输出
-- 人类工具 API：复用 Bearer 鉴权和审批链（鉴权在 `/v1/*` 全局中间件层）
+- 人类工具请求直接返回插件结果，调用方负责把结果显示在表单或传给工作流下游。
+
+### 人类工具的独立监听器
+
+服务启动时从信任配置读取人类工具策略。独立服务默认使用主端口加 2，也可显式配置端口。启用 TLS 时选择 HTTPS 对应的策略。缺少有效配置或当前协议的工具范围为空时，监听器保持关闭。见 `server.js:1466-1493,1543`。
+
+[VCPChat 人类工具箱](VCPChat-外部执行体与应用协作调查笔记.md#人类工具箱控制链)提交工具名和参数。服务端先验证专用 Bearer 凭据，再规范化请求。使用清单策略时按工具和命令判断，授权后才调用插件管理器。认证失败、请求无效和策略拒绝分别返回 401、400 和 403。执行抛错则返回 500。见 `modules/localHumanTool.js:33-71`。
 
 AICodeWorker 的取消、SSH 会话中断与断线竞争语义未运行验证。
 
@@ -76,8 +82,8 @@ AICodeWorker 的取消、SSH 会话中断与断线竞争语义未运行验证。
 
 | 接入点 | 鉴权/治理 |
 |---|---|
-| 工具审批（全局） | `toolApprovalManager` + `toolApprovalConfig.json` 的 `approveAll`/`approvalList`/`SilentReject` 策略；`/v1/human/tool` 只是触发源，审批请求经 WebSocket 广播到管理面板 |
-| 人类工具 API | Bearer 鉴权 |
+| 工具审批 | 通过人类工具入口验证后，插件管理器继续按执行策略决定审批。具体规则见[Agent 工具](../Agent工具/VCPToolBox-Agent工具调查笔记.md) |
+| 人类工具 API | 专用凭据与当前协议的工具范围由独立监听器检查 |
 | 浏览器 runtime | 默认关闭、绑定 localhost，managed token 可刷新；私网/云元数据限制未确认 |
 | WebSocket 节点 | 依赖服务端连接身份，SnowBridge 另有 bridge access token |
 | SSH | 凭据按主机配置保存，刷新与作用域未验证 |

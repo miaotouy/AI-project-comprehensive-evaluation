@@ -2,7 +2,7 @@
 
 > 对比对象：AIO Hub、AstrBot、Chatbox、Cherry Studio、DeepChat、DeepSeek Harness、Dify、Jan、LobeHub、Manifold Desktop、NextChat、Open WebUI、OpenCode、Pi、SillyTavern、VCPChat、VCPMobile、VCPToolBox、Hermes Agent、Risuai、OpenClaw、RikkaHub、Codex、OpenOcta、Octopus-SI-OS
 >
-> 对比更新日期：2026-12-15
+> 对比更新日期：2026-12-18
 >
 > 依据：下列单项目角色笔记及其链接的会话、请求与工具专项；调查日期与源码快照分别以各来源元数据为准
 >
@@ -16,10 +16,10 @@
 
 | 项目 | 笔记 | 行数 | 分支 | 代码快照 |
 | --- | --- | ---: | --- | --- |
-| AIO Hub | [AIO-Hub-Agent角色配置调查笔记.md](AIO-Hub-Agent角色配置调查笔记.md) | 488 | `dev` | `b2b73fc555337cfbc44fc6ff5c165da653f93de1` |
+| AIO Hub | [AIO-Hub-Agent角色配置调查笔记.md](AIO-Hub-Agent角色配置调查笔记.md) | 107 | `dev` | `76334e8a4251ab846343816cf509e3e244439266` |
 | AstrBot | [AstrBot-Agent角色配置调查笔记.md](AstrBot-Agent角色配置调查笔记.md) | 86 | `master` | `85a038657f539b358ca9174d80ce910ae88a316d` |
 | Chatbox | [Chatbox-Agent角色配置调查笔记.md](Chatbox-Agent角色配置调查笔记.md) | 248 | `main` | `d17455c5ca8fd3ff44385c6d4d2118599e4c970f` |
-| Cherry Studio | [Cherry-Studio-Agent角色配置调查笔记.md](Cherry-Studio-Agent角色配置调查笔记.md) | 230 | `main` | `e2fd716e569c73c1baa4ac226b6b0607792cdb9d` |
+| Cherry Studio | [Cherry-Studio-Agent角色配置调查笔记.md](Cherry-Studio-Agent角色配置调查笔记.md) | 213 | `main` | `9ef321d34e58aaabea2e9d241e43ba3d4c4f0036` |
 | DeepChat | [DeepChat-Agent角色配置调查笔记.md](DeepChat-Agent角色配置调查笔记.md) | 198 | `dev` | `3db91f876ad903b17215da94cd1a4a6398823dad` |
 | DeepSeek Harness | [DeepSeek-Harness-Agent角色调查笔记.md](DeepSeek-Harness-Agent角色调查笔记.md) | 173 | `master` | `8bd073392eef6f54e921a093b95076248eb08cbb` |
 | Dify | [Dify-Agent角色配置调查笔记.md](Dify-Agent角色配置调查笔记.md) | 94 | `main` | `e568478f8f2b95efc189b698c2f4386a7dbe1c3e` |
@@ -88,7 +88,7 @@
 
 跨项目比较酒馆兼容时，应拆成四层：格式能否导入、字段能否保留/编辑、字段是否在目标运行时生效、原生态协议是否完整复现。AIO 前三层已有相当覆盖，第四层并不完整：部分锚点降级映射，sticky、cooldown、delay 这些状态虽有运行时处理却缺少编辑控件，另一些扩展字段只能保存或编辑但未找到消费链。Risuai 同属酒馆生态入口：V2/V3、PNG、JSON、CharX 都能导入且主要字段进入运行时，但对 ST 扩展字段采用内联装饰符转译，字段能生效却不再保留原结构。用一个“支持/不支持”标签会同时掩盖它已有的能力和真实边界。
 
-Cherry Studio 的 Agent 驱动覆盖 Claude Code、Pi 与 Pi-Durable；DeepSeek Harness 是独立受管 Web 子进程。这些执行配置各有模型与权限交接，普通 Assistant 的角色实体仍保持独立。VCPChat 的当前 Tavern 与群聊调整同样没有新增角色版本、渠道绑定或持久化角色实体，仍应按本地 Agent/群组配置与 Tavern 规则的组合比较。
+Cherry Studio 的 Agent 驱动覆盖 Claude Code、Pi Durable 与本地 Agent；DeepSeek Harness 是独立受管 Web 子进程。这些执行配置各有模型与权限交接，普通 Assistant 的角色实体仍保持独立。VCPChat 的当前 Tavern 与群聊调整同样没有新增角色版本、渠道绑定或持久化角色实体，仍应按本地 Agent/群组配置与 Tavern 规则的组合比较。
 
 ### DeepSeek Harness
 
@@ -193,7 +193,7 @@ AIO Hub 是运行时引用的混合形态：开始对话前，开场白候选仍
 | AIO Hub | 有序消息树与消息组；单条正文可由片段及可选版本组合 | 先验证组与编译有效版本，再展开宏与附件并按深度/锚点注入；动态锚点保留工具链边界 | 模型绑定与参数归 Agent；审批模型配置是全局设置，角色保存审批策略 |
 | AstrBot | 人格提示与成对示例消息 | 人格追加进 system，后续能力与环境仍可追加；示例置于历史前且不入库，每轮重读 | Persona 不绑定模型，渠道与模型归外层配置 |
 | Chatbox | Copilot、Soul 与 Memories 分层 | Work Mode 按身份、Soul 内角色叠加、记忆、工具和运行信息拼接；Chat Mode 不注入 Soul，仍可读冻结记忆 | 模型与采样归 Session，角色不绑定渠道 |
-| Cherry Studio | 单段 `prompt`，支持变量 | Assistant prompt 先写入；存在 `tool_search` 时再追加 deferred-tools 提示 | Assistant 保存 `modelId` 与 `AssistantSettings` |
+| Cherry Studio | 助手使用单段提示词，支持变量 | 先展开角色文本，再按工具和联网能力补充说明。默认回复语言让位于显式指令 | 助手绑定模型和生成设置 |
 | DeepChat | descriptor `systemPrompt` | `PromptAssemblyService.build` → `buildSystemPromptWithSkills` 九段拼接（basePrompt 最前，`systemPromptBuilder.ts:260-268`）；ACP 子会话直返原文 | Agent config 保存多种模型 preset 与生成参数 |
 | DeepSeek Harness | 分层提示 section；persona 前后缀占固定槽位 | Agent、组合、全局就近覆盖，其余按顺序拼接；完整替换可保留单段，工作区指令另作 user 上下文 | 模型选择独立并在每步准备时冻结，该步重试沿用；角色不拥有采样参数 |
 | Dify | AppModelConfig 的 simple/advanced prompt；Agent v2 是版本化 Soul/配置 | simple transform 按模型把预提示、变量、上下文、历史与 query 变为消息或 completion；最终顺序受应用模式影响 | 模型与凭据由租户 Provider 解析；应用配置可选择模型和参数 |
@@ -233,7 +233,7 @@ AIO Hub 是运行时引用的混合形态：开始对话前，开场白候选仍
 | AIO Hub | Agent 保存工具/方法控制与审批策略；是否允许被派发、模型继承与嵌套深度另有子智能体声明；仲裁模型归全局 | 世界书有编辑与运行时；Knowledge 访问授权与 Recall 自动召回分开 | 会话变量、非破坏性摘要压缩与虚拟时间，各有运行消费点 |
 | AstrBot | 按来源选择工具和 Skill，继承、显式成员与来源分组分开；后续可加内置能力 | 知识库由有效会话配置选择，自动或工具查询 | 角色目录、Core 准入与计算机执行权限分层，旧名称选择兼容 |
 | Chatbox | Skills、运行模式、MCP 和工作目录由会话/全局装配 | 附件 RAG 属会话，知识库模型归全局 | Soul 与长期事实分存，Copilot 可独立记忆 scope；会话冻结上下文，作用域改变时刷新记忆切片 |
-| Cherry Studio | Assistant 绑定有序 MCP server 列表和模式；Agent Session 另走 Claude Code 工具路径 | Assistant 绑定有序知识库列表 | 角色笔记未找到 Assistant 长期记忆字段 |
+| Cherry Studio | Assistant 绑定 MCP 服务与模式，Agent 工具随运行时选择 | 助手绑定知识库，单轮选择参与限定范围 | 角色笔记未找到 Assistant 长期记忆字段 |
 | DeepChat | Agent 保存权限模式、禁用工具、Skills、MCP 和 subagent slots | 未作为独立角色字段总结 | Agent 保存 memory 检索/抽取/预算、自动压缩和 persona evolution 开关 |
 | DeepSeek Harness | 插件组合声明工具与服务，实际可见性叠加每步准入；组合本身不构成沙箱 | 工作区指令由独立插件注入，Skill 资源随安装组合提供 | 会话日志与压缩；角色层未找到跨会话自动记忆 |
 | Dify | 传统 Agent/Agent v2 可配置内置、API、插件、MCP 与 workflow 工具 | 数据集和检索是应用配置/工作流资源，不是通用角色卡字段 | 记忆、检索和运行时效果依赖应用模式；未归纳为统一角色字段 |
@@ -266,10 +266,10 @@ AIO Hub 是运行时引用的混合形态：开始对话前，开场白候选仍
 
 | 项目 | 已确认格式或入口 | 可移植范围与边界 |
 | --- | --- | --- |
-| AIO Hub | JSON/YAML；ZIP、文件夹、单文件、带数据 PNG；可导入 SillyTavern JSON/PNG | 可携带资产、世界书和多数 Agent 配置；本地 id/profileId 等实例字段剥离，目标端仍需重绑模型 |
+| AIO Hub | JSON/YAML；ZIP、文件夹、单文件、带数据 PNG；可导入 SillyTavern JSON/PNG | 桌面与移动端共享版本迁移，支持携带资产和世界书；本地 id/profileId 等实例字段剥离，目标端仍需重绑模型 |
 | AstrBot | Dashboard JSON 导入；v3 config persona 自动迁移到 v4 DB | 冲突名称自动加后缀；旧 mood dialogs 拼入 system prompt；未见通用角色卡格式 |
 | Chatbox | 应用备份 ZIP/JSON、远端 Copilot 市场；备份导出/导入逻辑位于 `chatbox-core` 包的 `backup-v3` | 主要携带单段 prompt 和元数据；模型、few-shot、工具不在 Copilot 中 |
-| Cherry Studio | Resource Catalog / assistant transfer；v1 -> v2 migrator | 工具配置不随模板跨机器迁移；少样本和世界书没有 v2 原生对应 |
+| Cherry Studio | 资源目录与助手文件导入导出 | 可迁移角色文本和快捷短语，模型与工具绑定按目标环境选择 |
 | DeepChat | 未调查独立 Agent 导入/导出 | descriptor 迁移和 UI 兼容分支未覆盖 |
 | DeepSeek Harness | 通过 bundle patch 新增或覆盖声明行；读取面可呈现组合文本 | 注册表不接受目录复制或 YAML 写回；整份插件列表替换，失败声明仍可见并阻止新绑定 |
 | Dify | 应用 DSL、Agent DSL | 迁移的是应用或 Agent 定义；跨租户会清理凭据、secret、token 和部分源工作区字段，不是角色卡交换格式 |

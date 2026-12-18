@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
+> 代码快照：`210c84f12f8e44d4df1fda517a4f4135da458093`（分支：`release`）
 >
 > 调查方式：直接阅读源码（前端 JS 脚本、服务端端点 `src/endpoints/chats.js`/`groups.js`/`characters.js`、IndexedDB/localStorage 客户端存储），针对全部必查问题逐一核对当前 HEAD 的可执行路径
 >

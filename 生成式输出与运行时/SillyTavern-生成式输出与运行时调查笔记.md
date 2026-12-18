@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/SillyTavern/SillyTavern`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`（分支：`release`）
+> 代码快照：`210c84f12f8e44d4df1fda517a4f4135da458093`（分支：`release`）
 >
 > 调查方式：静态代码审查；关键词 grep（artifact/canvas/sandbox/iframe/webview/notebook/exec/interpreter 等）定位能力边界，通读渲染管线（script.js 消息格式化与流式处理器）、正则引擎、工具调用、宏引擎、变量、媒体附件与后端持久化相关文件
 >

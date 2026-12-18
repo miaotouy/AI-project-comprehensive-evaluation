@@ -2,13 +2,13 @@
 
 > 调查对象：`https://github.com/lioensky/VCPToolBox`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`018cd7fae1bbcf6a993bc45dcdd0914f909ca3bf`（分支：`main`）
+> 代码快照：`08d0477189fc871caff0394dfdadc8abbc2c0f67`（分支：`main`）
 >
 > 调查方式：直接阅读源码：AdminPanel-Vue 路由清单（src/app/routes/manifest.ts）、管理面板入口（adminServer.js、server.js 重定向）、疑似聊天界面组件（FinalContextViewer.vue、VcpForum.vue、VcpAnimation.vue、ImmersiveCelestialPanel.vue）、WebSocketServer.js 管理通道，以及 OpenWebUISub 三个 .user.js 脚本全文
 >
-> 调查范围：判定 VCPToolBox 是否拥有最终用户聊天表面；结论为不适用。本文记录边界证据：管理面板路由逐条核对、独立进程与重定向、三类疑似聊天元素拆解、OpenWebUISub 增强层逐个核实；通用 UI 盘点（Modal/Toast/主题/动画）按类目过滤规则不纳入
+> 调查范围：最终用户聊天界面的归属与人类工具入口按页首快照核对。管理台、第三方页面增强等历史证据依据 `018cd7fa`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -16,12 +16,8 @@
 
 VCPToolBox 是 VCP（Variable & Command Protocol）协议的**服务端 + 运维 + 配置中枢**，不产出面向最终用户的聊天主界面。按 Chat UI 类目适用性门槛（项目只提供后端协议、运维面板或第三方页面增强时标记不适用），本类目对其**不适用**。以下只记录排除证据与容易被误判的疑点：
 
-- `server.js` 暴露的对话相关端点全部是纯 API，没有任何配套 HTML 聊天页面：
+- 聊天路由接受消息并返回结果。工具箱界面位于 VCPChat，服务端另设独立监听器接收人类工具请求。见 `server.js:1254-1285,1466-1493` 和[外部协作](../外部执行体与应用协作/VCPToolBox-外部执行体与应用协作调查笔记.md)。
 
-  ```
-  /v1/chat/completions（1217） /v1/chatvcp/completions（1231）
-  /v1/human/tool（1250） protocolBridge（1247）
-  ```
 - 官方桌面聊天前端是外部项目 VCPChat（`README.md:175` 前端生态、`:221`"推荐前端：VCPChat（官方）"），VCPToolBox 仓库内不包含它的源码；
 - README 自述定位："VCP 不是一个让 AI 调用工具的框架。它是给 AI 的一个能够**持续存在**的世界。"（`README.md:17`），聊天只是众多前端可以接入的表现层之一。
 

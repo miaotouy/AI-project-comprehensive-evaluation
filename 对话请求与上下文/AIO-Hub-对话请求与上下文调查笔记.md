@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/miaotouy/aio-hub`
 >
-> 调查更新日期：2026-12-10
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`b2b73fc555337cfbc44fc6ff5c165da653f93de1`（分支：`dev`）
+> 代码快照：`76334e8a4251ab846343816cf509e3e244439266`（分支：`dev`）
 >
 > 调查方式：静态追踪当前源码的入口、条件、状态流转与结果处理；未启动应用、调用真实模型或运行测试
 >
@@ -41,7 +41,7 @@
 
 每个执行作用域读取目标角色、Profile、用户档案、管道设置和外部能力端口，形成此次请求使用的配置快照。令牌计算、图片/PDF/OCR、Recall 和附件读取由后台资源作用域提供，并随取消与释放回收。依据：`src/backend/chat/pipeline-runtime.ts:createScope`、`src/background-runtime/context/services.ts`。
 
-内建列表包含 12 个处理器；实际启停和排序来自保存的管道配置，插件扩展也会加入这一选择过程。列表包含历史、正则、预设装配、Recall、VCP 上下文、转写、世界书、预算、异步任务、变量、格式化和资产解析。注册列表见 `src/backend/chat/pipeline/processor-list.ts`，执行选择见 `pipeline-runtime.ts:selectedProcessors`。
+基础列表提供 11 个处理器，VCP 模块另行提供上下文处理器和预设来源。后台将它们与扩展合并，再以保存的启用列表过滤、按配置顺序排序。因此实际运行顺序由会话执行时读取的管道决定。见 `src/backend/chat/pipeline/processor-list.ts:getContextProcessorList` 和 `src/backend/chat/pipeline-runtime.ts:217-226`。
 
 | 阶段职责 | 对最终请求的作用 |
 |---|---|
@@ -61,6 +61,8 @@
 
 流式消费按稳定内容块 ID 和偏移写入后台日志，再更新会话节点。窗口观察器维护游标及已应用版本，重连后补读；最终事件与会话保存负责完成收口。依据：`src/backend/chat/response-runtime.ts`、`generation-journal.ts`。
 
+视觉工具成功后，执行器按历史来源找回当前任务的截图。具备视觉能力的模型在续轮收到一条用户角色的图片消息，图片顺序与成功回执一致。截图只用于当前执行，持久化作品另走交付路径。见 `src/backend/chat/execution/single-node-executor.ts:468-499` 与 [生成式输出与运行时](../生成式输出与运行时/AIO-Hub-生成式输出与运行时调查笔记.md)。
+
 ## 4. 工具循环与消费方
 
 工具投递由本轮渠道、模型能力、角色配置和 VCP 分布式暴露状态共同决定。文本模式使用 VCP 标记；原生模式为四种协议生成声明，并将工具结果作为对应协议历史回注。VCP 上游可以持有解析/循环，AIO 本地执行仅负责被授权的回调方法。依据：`src/backend/chat/execution/tool-plan.ts:resolveChatToolPlan`、`native-tools.ts`。
@@ -71,6 +73,8 @@
 
 手动或阈值压缩由后台接受独立压缩任务；同一会话存在活动压缩时，重复身份返回已有接受结果，其余请求收到忙碌状态。摘要节点记录覆盖范围并遮罩旧历史，原树可回看。依据：`src/backend/chat/compression-runtime.ts:ChatCompressionRuntime`、`execution/context-compressor.ts`。
 
+按比例压缩时，后台以可用输入预算乘以百分比并向下取整，百分比限制在 1 到 100，缺省取 80%。固定阈值缺省为 80,000 Token。摘要优先使用显式绑定，未指定时沿用当前绑定。已选渠道被停用、渠道消失或模型被移除时，摘要准备会报出具体原因并停止。见 `src/shared/chat/context-compression-threshold.ts:7-24` 和 `src/backend/chat/execution/compression-summary.ts:50-64,156-162`。
+
 启用压缩后，本地文本或原生工具计划可提供 `context_compact`，模型提交非空交接正文，且该调用须独占批次。后台保存摘要检查点并重建上下文后继续任务；容量触发的异步摘要则由同一生成所有者管理，提交前复查源节点版本。VCP 托管循环另有请求边界交接。依据：`src/backend/chat/execution/agent-compaction.ts`、`agent-compaction-runtime.ts`。
 
 摘要优先复用实际发送时保留的上下文材料，匹配角色、物理模型绑定和源节点版本；缓存只保留最近四个会话。命中材料仍需按摘要模型和输出预算组装，失效时重建，实际 Provider 缓存命中由服务端用量确认。依据：`src/backend/chat/execution/compression-context-cache.ts:CompressionContextCache`、`compression-summary.ts`。
@@ -80,6 +84,8 @@
 停止按目标任务/节点定位，后台取消模型请求、等待中的工具及相关资源，再保存终态和部分结果。窗口观察中断只影响反馈；后台退出和归档恢复则会协调活动所有者，重启后活动生成明确标记中断。依据：`src/backend/chat/generation-session-runtime.ts:cancel`、`src/backend/chat/generation-journal.ts:recover`。
 
 上下文预览也在后台使用同一管道与工具计划；媒体预览显示装配后实际携带的内容，原生声明另行计入预算。实际请求通过快照记录器保留有限来源映射和变换；本地估算、Provider 用量、缓存使用与性能统计分别呈现。依据：`src/backend/chat/context-runtime.ts:ChatContextRuntime`、`execution/request-snapshot-recorder.ts`。
+
+执行器在组装前自动申请记录批次，成功后跟踪各阶段来源，在请求发送时捕获实际内容，响应后补充用量并提交。列表先读取尝试摘要，选择某次尝试才按 ID 加载详情。这样可以逐次区分工具续轮、重试和前缀变化。见 `src/backend/chat/execution/single-node-executor.ts:242-250,894-911,1263-1335` 与 `src/tools/llm-chat/services/requestSnapshots.ts:53-70`。
 
 ## 设计取舍与未验证事项
 

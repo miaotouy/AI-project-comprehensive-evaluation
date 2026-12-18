@@ -2,7 +2,7 @@
 
 > 汇总对象：`SillyTavern`
 >
-> 汇总更新日期：2026-12-11
+> 汇总更新日期：2026-12-18
 >
 > 依据：文末来源索引列出的单项目调查笔记，各类证据按笔记范围查阅
 >
@@ -84,7 +84,7 @@ SillyTavern 是自托管式 Web 聊天应用（浏览器客户端 + Node 服务�
 - **协议适配与请求代理**：浏览器不直连外部 Provider，请求打到 SillyTavern 服务端代理端点，后端按 source/type 分支构造各家 endpoint、Header、payload 与流式解析，Custom 路径兼容 OpenAI Chat Completions；服务端只做代理转发与 abort 转发，不持有会话状态。来源 [LLM 渠道管理调查笔记](../LLM渠道管理/SillyTavern-LLM渠道管理调查笔记.md)、[对话请求与上下文调查笔记](../对话请求与上下文/SillyTavern-对话请求与上下文调查笔记.md)。
 - **模型目录与能力元数据**：状态检查调用 Provider `/models`（部分 Provider 只提示用 Test Message 验证）；`model_list` 是无统一 schema 的异构上游对象数组，上下文上限为动态字段加硬编码 fallback，能力元数据直接控制多模态与推理参数；无本地成本/延迟/权重路由，见末尾小节。来源 [LLM 渠道管理调查笔记](../LLM渠道管理/SillyTavern-LLM渠道管理调查笔记.md)。
 - **凭据、Secret Manager 与安全边界**：同一种 Secret 可存多条带 UUID/标签/active 的 Key（新写入自动启用，rotate 为人工切换，无轮询/自动换 Key/熔断）；浏览器默认只见掩码，明文暴露受 `allowKeysExposure` 开关控制；Secret 明文存 `secrets.json` 原子写入无加密，全量 ZIP 默认排除 Secret。来源 [LLM 渠道管理调查笔记](../LLM渠道管理/SillyTavern-LLM渠道管理调查笔记.md)。
-- **重试、降级与故障转移边界**：普通聊天单次请求执行、失败直接返回前端，仅 `/profile-genstream` 在流式失败时用同一 Profile 降级为非流式再请求一次；OpenRouter 的 fallback/Provider order 作为参数交给上游，本地无跨 Profile failover、权重或健康调度，见末尾小节。来源 [LLM 渠道管理调查笔记](../LLM渠道管理/SillyTavern-LLM渠道管理调查笔记.md)。
+- **重试、降级与故障转移边界**　普通聊天失败后直接返回前端。专用命令 `/profile-genstream` 在流式失败且用户未取消时，用原 Profile 再发一次非流式请求。OpenRouter 的提供商名单随客户端发布，切换模型时按上游端点信息筛选已有选项。实际路由和回退由 OpenRouter 执行。来源 [LLM 渠道管理调查笔记](../LLM渠道管理/SillyTavern-LLM渠道管理调查笔记.md)。
 - **连接检测与可观测性**：连接测试可调用 `/models`、专用探测与 Test Message 并更新全局 `online_status`；结果不形成按 Profile/Key 持久化的健康表、不参与后续调度，也无私渠道层汇总 token/成本/延迟的内置观测面板，见末尾小节。来源 [LLM 渠道管理调查笔记](../LLM渠道管理/SillyTavern-LLM渠道管理调查笔记.md)。
 
 ### 独特与差异化能力
@@ -107,7 +107,7 @@ SillyTavern 是自托管式 Web 聊天应用（浏览器客户端 + Node 服务�
 
 ## 工程与基础设施摘要
 
-- **仓库分布**：Node 服务与传统浏览器前端合仓的单应用项目，非 package 化 monorepo；`public/scripts` 141,344 行为绝对主体，后端 `src/endpoints` 22,786 行；Git 跟踪 988 文件，JavaScript 占 86.1%；测试独立在 `tests`（Jest 单元 + Playwright E2E）；提供 Docker、Electron 启动器及 Deno/Bun 启动入口，无移动原生代码。来源 [仓库分布调查笔记](../仓库分布/SillyTavern-仓库分布调查笔记.md)。
+- **仓库分布**　Node 服务与浏览器前端合仓，共跟踪 1,013 个文件，JavaScript 占源码行数的 86.4%。浏览器业务脚本约 14.2 万行，后端接口约 2.3 万行。测试包使用 Jest 和 Playwright。项目提供 Docker 部署、Electron 窗口及 Deno、Bun 启动命令。来源 [仓库分布调查笔记](../仓库分布/SillyTavern-仓库分布调查笔记.md)。
 - **应用界面栈**：原生 HTML + 手写 JS（jQuery 辅助），无前端框架；弹窗基于浏览器原生 dialog 与自研 Popup（点遮罩不关闭、双击 Esc 强制关闭、支持多层堆叠）；通知统一调用 toastr（988 处、86 文件，无项目级门面）；Action Loader 处理阻塞遮罩与可停止的进度 toast。来源 [应用界面基础设施调查笔记](../应用界面基础设施/SillyTavern-应用界面基础设施调查笔记.md)。
 - **主题与视觉体系**：主题是可配置 CSS 变量集合、存服务端 JSON 并在运行时批量改写 CSS 变量，不跟随系统深浅色，无主题市场、无 light/dark 双变体、字体族硬编码（仅字号可缩放）；背景图是独立于主题色的子系统（全局/聊天级、文件夹分组、动画背景、autobg AI 选背景、bgcol 按背景图生成配色主题）。来源 [应用界面基础设施调查笔记](../应用界面基础设施/SillyTavern-应用界面基础设施调查笔记.md)。
 - **响应式与移动端**：媒体查询驱动的桌面/移动切换（主断点 1000px + 横屏/窄屏/iOS PWA 子断点），无响应式框架；末条消息的候选回复可由箭头按钮切换，也可在聊天壳内通过左右滑动触发；手势受设置、弹窗、编辑状态和按钮可见性约束；拖放分"文件拖入导入"与"jQuery UI sortable 列表排序"两套实现。来源 [应用界面基础设施调查笔记](../应用界面基础设施/SillyTavern-应用界面基础设施调查笔记.md)。

@@ -2,13 +2,13 @@
 
 > 调查对象：`VCPMobile`
 >
-> 调查更新日期：2026-12-11
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`5fa2eb09e4f4dfab299cbb609a8b904b3485b5a5`（分支：`main`）
+> 代码快照：`5d8f0de7ed1358149c03d3c4efb3113af35a65fa`（分支：`main`）
 >
 > 调查方式：静态阅读 Vue 组件、Pinia UI 状态、事件绑定与 Android 输入适配代码；轮次导航与双向历史窗口按后文单列快照复核
 >
-> 调查范围：移动聊天工作台、会话选择、Composer、流式反馈与消息操作；应用设置与视觉效果另属独立范围
+> 调查范围：分支操作与轮次导航依据页首快照，其他章节的历史证据依据 `5fa2eb09e4f4dfab299cbb609a8b904b3485b5a5`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -26,7 +26,9 @@ VCPMobile 拥有移动端 Chat UI：固定头部、可滚动消息区、底部 C
 
 Topic 列表可按标题或格式化日期过滤；它支持新建、删除、改名、锁定、置顶与未读标记。选择 owner 时把最近活动 Topic 提示与当前排序交给 Rust；后端验证 owner/Topic 仍存在后选定目标，缺少有效提示时按话题排序取首项。导航与通话共享 Rust 侧仲裁，通话中切换会话会返回提示；页面代次和导航序号使旧 WebView 或迟到请求无法重获焦点。见 [会话 Store](../../VCPMobile/src/core/stores/chatSessionStore.ts#L145-L235)、[导航服务](../../VCPMobile/src-tauri/src/vcp_modules/chat/chat_navigation.rs#L130-L220)。
 
-Agent 侧栏搜索按钮打开独立全局消息搜索页。用户可按全部、owner 或 Topic 搜索，并筛选发言 Agent、角色和时间；本地搜索结果显示摘要和高亮。点击结果携消息 ID 请求导航，后端确认消息仍存在且导航获准后，才关闭搜索页并投影锚点前后的消息窗口；目标消失或通话中则保留页面并提示。见 [侧栏入口](../../VCPMobile/src/components/layout/AgentSidebar.vue#L70-L96)、[搜索跳转](../../VCPMobile/src/features/globalsearch/GlobalSearchView.vue#L277-L301)。本次在消息模型和聊天菜单内仍未找到分支树或版本导航。
+Agent 侧栏搜索按钮打开独立全局消息搜索页。用户可按全部、owner 或 Topic 搜索，并筛选发言 Agent、角色和时间；本地搜索结果显示摘要和高亮。点击结果携消息 ID 请求导航，后端确认消息仍存在且导航获准后，才关闭搜索页并投影锚点前后的消息窗口；目标消失或通话中则保留页面并提示。见 [侧栏入口](../../VCPMobile/src/components/layout/AgentSidebar.vue#L70-L96)、[搜索跳转](../../VCPMobile/src/features/globalsearch/GlobalSearchView.vue#L277-L301)。
+
+非流式消息的菜单提供“创建分支”。确认前先核对目标消息，确认后复制该消息及此前内容到新话题，原话题保留。新话题创建后，只有导航意图仍然有效才会自动切换。见 `src/features/chat/MessageRenderer.vue:974-987`、`src/core/stores/chatHistoryStore.ts:770-813`。
 
 ## 2. Composer、草稿、附件与快捷输入
 
@@ -56,7 +58,7 @@ Composer 是单个 textarea，可输入文本，支持粘贴处理、相机、�
 
 ## 轮次目录与双向历史窗口
 
-本节依据 `5d8f0de7ed1358149c03d3c4efb3113af35a65fa`。前文的工作台、语音与键盘行为保留页首快照口径。
+轮次目录与全局搜索复用消息定位能力。目录以当前话题为范围，全局搜索可跨话题。
 
 聊天页在 Topic 内提供浮动轮次导航条和可展开的轮次目录。目录从 Rust 查询当前 Topic 的消息顺序与摘要，切换 Topic 时清空索引，迟到数据按查询代次和当前会话丢弃。目标已在窗口时直接滚动并高亮；目标在窗外时先以消息 ID 请求锚点窗口，等窗口渲染后再定位。入口与事件绑定见 `src/features/chat/ChatView.vue:76-102,404-414`，索引刷新和跳转见 `src/features/chat/composables/useTopicTurnIndex.ts:65-103,187-207`。
 

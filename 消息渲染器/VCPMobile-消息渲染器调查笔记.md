@@ -2,13 +2,13 @@
 
 > 调查对象：`VCPMobile`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`5fa2eb09e4f4dfab299cbb609a8b904b3485b5a5`（分支：`main`）
+> 代码快照：`5d8f0de7ed1358149c03d3c4efb3113af35a65fa`（分支：`main`）
 >
 > 调查方式：静态阅读 Rust 内容预渲染、SQLite 渲染缓存、Vue 消息组件、AST 执行器与附件组件
 >
-> 调查范围：聊天现场的消息、富内容、流式更新与内容承载；不覆盖请求语义和导出渲染
+> 调查范围：话题内双向分页与跳转依据页首快照，其他章节的历史证据依据 `5fa2eb09e4f4dfab299cbb609a8b904b3485b5a5`。
 >
 > 文档定位：实现学习与跨项目横向比较，不作为整改方案
 
@@ -34,7 +34,7 @@ VCPMobile 在 Rust 侧预渲染消息内容：消息写入/读取阶段把内容
 
 ## 3. 列表、消息壳与性能
 
-ChatView 分页加载而不使用传统虚拟列表，消息渲染节点自身还使用 CSS content-visibility 延后屏外布局。滚动状态机以顶部消息 ID 做锚点，以减少 prepend 历史后的跳动；这些策略只从静态代码确认，未实测长会话表现，见 `src/features/chat/ChatView.vue:236-413`。
+聊天页以有界消息窗口渲染。用户从轮次目录选择目标后，窗口内的消息直接滚动定位，窗口外的消息先加载以目标为锚点的一段历史。随后可以向较新或较旧两个方向分页。见 `src/features/chat/composables/useTopicTurnIndex.ts:187-207` 和 `src/core/stores/chatWindow.ts:146-245`。长会话滚动表现尚待真机观察。
 
 消息壳按预计算 shell 分出用户与助手视觉身份。Thinking indicator、streaming tag、时间和长按菜单被放在消息项周围；助手内容可由多个 bubble 和特种块组成，见 `src/features/chat/MessageRenderer.vue:1026-1245`。
 

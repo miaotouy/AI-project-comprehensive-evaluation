@@ -2,9 +2,9 @@
 
 > 调查对象：`https://github.com/CherryHQ/cherry-studio`
 >
-> 调查更新日期：2026-11-04
+> 调查更新日期：2026-12-18
 >
-> 代码快照：`e2fd716e569c73c1baa4ac226b6b0607792cdb9d`（分支：`main`）
+> 代码快照：`9ef321d34e58aaabea2e9d241e43ba3d4c4f0036`（分支：`main`）
 >
 > 调查方式：只读核对知识库服务、摄取任务、查询工具及 Agent 工具装配；参考已有能力汇总、独特功能和工具笔记；未运行 Electron、索引任务或模型请求
 >
@@ -27,11 +27,11 @@ Cherry Studio 的本地知识库属于“知识资产管线”与“工具化检
 
 ## 事实对象、摄取与索引
 
-知识库服务将管理、摄取、查询和 Concept 读写拆分。Base 是顶层范围；条目可被添加、删除和重新索引；索引后的内容以 chunk 支持召回，Concept 表示可按字符范围读取或 grep 的文档对象。服务还提供组织树，因此模型不必仅依赖相似度片段定位原文。接口集中在 `src/main/features/knowledge/KnowledgeService.ts:76-169`。
+知识库服务将管理、摄取、查询和 Concept 读写拆分。Base 是顶层范围；条目可被添加、删除和重新索引；索引后的内容以 chunk 支持召回，Concept 表示可按字符范围读取或 grep 的文档对象。服务还提供组织树，因此模型不必仅依赖相似度片段定位原文。接口集中在 `src/main/features/knowledge/KnowledgeService.ts:95-188`。
 
 摄取为异步任务式生命周期。初始化时注册根目录准备、文档索引、文件处理结果检查、子树删除和重新索引 handler；应用完全就绪后会恢复删除中或中断的条目。重新索引按来源重新获取内容：文件重新复制原文件，目录根重新扫描原目录，Note 从数据库内容重建快照，URL 重新获取。重取阶段失败会将对应根标为失败；若来源在入队后、锁内重置前消失，则跳过该根并保留现有向量与可搜索状态。来源解析与写入见 `src/main/features/knowledge/pipeline/sources/reacquire.ts`、`tasks/reindexSubtreeJobHandler.ts`。
 
-文档转 Markdown 与图片转文本由文件处理子系统独立承担：文件处理有自己的任务模型（`FileProcessingService` 与 `FileProcessingTaskId`），知识库摄取只通过任务 API 创建与查询任务，不再直接调用处理器；判断处理结果改为任务结算时检查一次，而不是轮询。导入来源的文件复制也被移出 Base 锁，避免长耗时复制阻塞同一知识库的其它操作。依据：`src/main/features/fileProcessing/FileProcessingService.ts`、`ingestion/KnowledgeIngestionService.ts`、`tasks/utils/jobInput.ts`。
+主进程把文档转 Markdown 和图片转文字交给独立的文件处理任务。摄取流程在任务结算时检查结果，文件复制安排在知识库锁外。见 `src/main/features/fileProcessing/FileProcessingService.ts` 和 `ingestion/KnowledgeIngestionService.ts`。
 
 ## 查询、候选与重排主链
 
@@ -48,23 +48,27 @@ Agent 静态绑定的知识库，或本回合冻结的 Composer 选择
 
 `registerKnowledgeTools` 在注册时算一次作用域，之后每次调用重读；范围为空时工具根本不存在，直调也以一个失败错误结束。常规 Agent 的有效范围是静态绑定与连接创建时冻结的 Composer 选择的组合；内置 Assistant 可明确获得 unrestricted 范围。受限范围以非空 tuple 传给共享查询核心，避免核心把空数组解释为不限制范围，见 `src/main/ai/mcp/servers/cherryKnowledgeTools.ts:93-153`。
 
-写入面比读面宽：`kb_manage` 的动作除增删改外新增 create，可在会话内新建知识库并批量加入来源（`KB_MANAGE_ADD_TYPES` 覆盖 file、url、note，批量上限与摄取管线共享）。为了让 Agent 能继续操作自己新建的库，连接内成功创建过的 Base 会被加入该连接的有效范围；这个提升只活在这条连接内，不持久化，也不影响其它会话。绑定仍是既有 Base 的上限，作用域中途变空时连新建的 Base 一并拒绝，见 `cherryKnowledgeTools.ts:104-117,145-153`、`src/shared/ai/builtinTools.ts:326-332`。
+知识工具可以创建知识库，再把本连接新建的库加入可用范围。普通文件、网址和笔记都可以单条或批量添加。调用时会重新检查访问范围，见 `src/main/ai/mcp/servers/cherryKnowledgeTools.ts:93-153`。
 
-候选的精确排序算法不在本次已读入口中展开。源码确认 `kb_search` 是语义查询入口，并携带命中所属 Base 与可读 Concept 标识；`kb_read` 可读取区段或按 pattern 搜索文档，`kb_list` 可列 Base 或展示组织树。这构成“先找候选、后扩展证据”的工具协议，而不是一次查询即把全文注入。工具注册走 MCP SDK v2 的 `McpServer.registerTool`，模型侧输出统一经 `modelOutputToMcpResult` 转成文本结果；工具描述在共享契约里压到约 120 字符，以减少每回合的固定 token 占用。见 `src/main/ai/mcp/servers/cherryKnowledgeTools.ts:122-155`、`src/main/ai/mcp/toolResult.ts`。
+模型可以先读知识库的目录树，再把来源放进指定文件夹。目录节点的 `itemId` 标识文件夹，添加时作为 `groupId` 传回。批量请求优先使用每条来源的目标目录，缺省时继承批次的目录。目录决定条目归属，知识库标识仍负责限定可访问的库。见 `src/main/features/knowledge/query/KnowledgeConceptService.ts:321-371` 和 `src/main/ai/tools/knowledgeLookup.ts:480-518,595-612`。
+
+语义搜索先返回候选及其所属知识库和 Concept 标识。模型可以继续按区段读取、用关键词查找原文，或列出组织树重新选择范围。候选的精确排序算法尚未展开。
 
 ## 阶段、反馈与结果注入
 
 查询由模型驱动：模型可在收到搜索结果后继续读 Concept、换词搜索或结束回合。当前代码没有发现组件内部把前一批命中向量、分数或摘要变成下一阶段查询的固定协议，因此不能将该路径归为检索驱动认知编排。
 
-结果通过 MCP 工具结果回注模型，不是由知识组件主动拼接进所有请求。普通聊天与 Claude Code 的外层工具循环和审批机制不同；`kb_manage` 的写操作在 Claude Code 路径依赖逐次权限提示，AI SDK 路径由 `needsApproval` 处理。这是工具调用控制面，负责调用与审批；查询结果的内容安全净化需另行确认。见 `src/main/ai/mcp/servers/cherryKnowledgeTools.ts:1-22`。
+搜索没有命中时，模型收到可继续列库或调整查询的文本。聊天工具卡识别这段文本的固定前缀，显示当前界面的本地化提示，执行错误走单独的展示分支。见 `src/main/ai/tools/knowledgeLookup.ts:210-219` 和 `src/renderer/components/chat/messages/tools/knowledge/MessageKnowledgeSearch.tsx:22-36,154-164`。
+
+Agent 通过内建 MCP 接入知识工具，连接创建时捕获本轮选择，调用时重读当前 Agent 的绑定和访问能力。Claude Code 的写入审批与普通 Assistant 的 AI SDK 审批各走所属运行时，Pi Durable 则通过桌面 MCP 客户端调用。见 `src/main/ai/runtime/agentMcpServers.ts:144-158` 和 [Agent 工具](../Agent工具/Cherry-Studio-Agent工具调查笔记.md)。
 
 ## 作用域、预算、可观测与恢复
 
-作用域在本实现中有明确约束：Base id 限制在有效 scope 内，空范围 fail-closed；但内置 Assistant 的 unrestricted 是显式授权，不能和“未绑定”混同。Composer 选择只在连接创建时冻结，修改选择需要重建连接，静态绑定部分则可在再次列工具或调用时重读。会话内新建的 Base 只提升当前连接的范围，属于有意的自治放宽而非新的授权来源。
+Agent 连接创建时记录输入区勾选的知识库，调用时重新读取角色绑定。普通角色缺少有效范围时，知识工具会被隐藏，直接调用也受限。内建角色可以显式获得全库访问权。工具创建的新库只扩展当前连接的可用范围。
 
 恢复方面，启动恢复删除中与中断条目，重建入口也存在；重建会在 mutation lock 前读取真实来源，锁内再次确认目标未进入删除态，再替换索引。取消若发生在破坏性重置前会保留旧索引；根已切到 active 状态后，调度失败或中断才由结算路径标为失败，避免永久停在处理中。查询工具接口没有传入 `AbortSignal`；本次仍未确认检索超时、候选数、chunk token 预算、Embedding 缓存身份、查询日志或质量评估。
 
-## 与相邻谱系的可比/不可比边界
+## 与相邻谱系的比较边界
 
 可与 Chatbox、Jan、Open WebUI 等模型工具化资料检索比较“绑定范围、search/read 两段协议、工具循环和结果预算”。它也可与知识资产管线比较摄取恢复和文档维护。
 
@@ -85,8 +89,8 @@ Agent 静态绑定的知识库，或本回合冻结的 Composer 选择
 - `src/main/features/knowledge/ingestion/KnowledgeIngestionService.ts`：条目导入、文件复制与处理任务衔接。
 - `src/main/features/fileProcessing/FileProcessingService.ts`：独立的文件处理任务模型。
 - `src/main/ai/mcp/servers/cherryKnowledgeTools.ts:93-153`：作用域建模、注册时机、会话内新建 Base 的范围提升与 fail-closed 调用。
-- `src/shared/ai/builtinTools.ts:326-432`：搜索、读取、grep、管理动作与命中/Concept 结果契约。
+- `src/shared/ai/builtinTools.ts:329-452`：搜索、读取、grep、管理动作与命中/Concept 结果契约。
 - `src/shared/ai/claudecode/toolRegistry.ts`：Claude Code 知识工具的范围门控与依赖关系。
-- `src/main/ai/tools/knowledgeLookup.ts:476-572`：搜索、读取、列出和管理操作的共享入口（含批量添加）。
+- `src/main/ai/tools/knowledgeLookup.ts:478-574`：搜索、读取、列出和管理操作的共享入口（含批量添加）。
 - `src/main/ai/mcp/toolResult.ts`：模型输出到 MCP 结果的统一转换。
 - `src/main/features/knowledge/pipeline/sources/reacquire.ts`、`tasks/reindexSubtreeJobHandler.ts`：真实来源重取、锁内重置与失败收口。
